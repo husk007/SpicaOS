@@ -1,0 +1,40 @@
+# Upstream source map
+
+## Linux kernel
+
+Repository: https://github.com/tom3q/spica-3.0
+
+Starting revision: `7f2697b92994821f5b6eb7723276d79b66978453`
+
+Important paths:
+
+- `arch/arm/configs/gt_i5700_defconfig`
+- `arch/arm/mach-s3c64xx/mach-gt_i5700.c`
+- `arch/arm/mach-s3c64xx/spica_bt.c`
+- `drivers/power/spica_battery.c`
+- `drivers/misc/spica_dpram.c`
+- `sound/soc/samsung/gt_i5700_ak4671_max9877.c`
+
+## OpenFIMG
+
+Repository: https://github.com/tom3q/openfimg
+
+Starting revision: `4721b4cd089c8b695a1049ce6c0cc8c08319f57d`
+
+OpenFIMG is an open implementation of an OpenGL-compatible API for Samsung FIMG-3DSE, historically tested on the Galaxy Spica/S3C6410. It is a later graphics-acceleration option, not a first-boot dependency.
+
+## Historical Android device tree
+
+Repository: https://github.com/voku/sm_android_device_samsung_spica
+
+Starting revision: `77406de77c93a38356134a59556ce17a15b8da8b`
+
+This tree is useful as documentation for board ABI, Wi-Fi firmware names, Bluetooth/GPS integration and old Android partition/image assumptions. It should not be treated as authoritative for a new Linux userspace without physical verification.
+
+## Buildroot
+
+Repository: https://github.com/buildroot/buildroot
+
+Pinned tag: `2024.02.1`
+
+Buildroot 2024.02.1 still exposes an `arm1176jzf-s` target, making it suitable for an initial modern userspace/toolchain experiment. Kernel compiler compatibility remains a separate validation item.

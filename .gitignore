@@ -1,0 +1,13 @@
+out/
+sources/
+.cache/
+*.img
+*.bin
+*.tar
+*.tar.gz
+*.cpio
+*.cpio.gz
+*.ko
+*.o
+.DS_Store
+Thumbs.db
