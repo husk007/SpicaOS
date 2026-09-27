@@ -22,6 +22,12 @@ if ! find "$DEST" -maxdepth 1 -type f | grep -q .; then
   exit 1
 fi
 
-(cd "$DEST" && sha256sum zImage rootfs.cpio.gz rootfs.tar 2>/dev/null || true) > "$DEST/SHA256SUMS"
+: > "$DEST/SHA256SUMS"
+for name in zImage rootfs.cpio.gz rootfs.tar; do
+  if [[ -f "$DEST/$name" ]]; then
+    (cd "$DEST" && sha256sum "$name") >> "$DEST/SHA256SUMS"
+  fi
+done
+
 printf 'Artifacts collected in %s\n' "$DEST"
 printf 'These files are build outputs, not yet approved flash images.\n'

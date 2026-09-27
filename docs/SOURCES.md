@@ -37,4 +37,6 @@ Repository: https://github.com/buildroot/buildroot
 
 Pinned tag: `2024.02.1`
 
-Buildroot 2024.02.1 still exposes an `arm1176jzf-s` target, making it suitable for an initial modern userspace/toolchain experiment. Kernel compiler compatibility remains a separate validation item.
+Buildroot 2024.02.1 still exposes the `arm1176jzf-s` target and permits custom Linux 3.0.x userspace headers. SpicaOS pins headers to `3.0.101` and selects uClibc-ng because modern glibc in this Buildroot release requires kernel headers >= 3.2.
+
+Kernel compiler compatibility remains a separate validation item: the GCC produced by modern Buildroot may be too new for the historical Linux 3.0 device tree.

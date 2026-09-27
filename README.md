@@ -26,7 +26,8 @@ SpicaOS starts from existing public work rather than reimplementing the board su
 - Historical Android device tree: https://github.com/voku/sm_android_device_samsung_spica
   - branch: `froyo`
   - pinned reference commit: `77406de77c93a38356134a59556ce17a15b8da8b`
-- Root filesystem builder: Buildroot `2024.02.1`, initially targeting ARM1176JZF-S.
+- Root filesystem builder: Buildroot `2024.02.1`.
+- Userspace ABI baseline: Linux `3.0.x` headers (`3.0.101`) + uClibc-ng, targeting ARM1176JZF-S.
 
 External projects are fetched into `sources/` and are not vendored into this repository.
 

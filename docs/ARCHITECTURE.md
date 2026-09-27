@@ -17,9 +17,11 @@ The `tom3q/spica-3.0` tree contains a dedicated GT-I5700 machine definition and 
 
 A later kernel-upgrade experiment is allowed, but only after the hardware matrix is understood on the baseline kernel.
 
-## Root filesystem
+## Root filesystem and ABI
 
-Buildroot is used only to construct a compact userspace/toolchain. The kernel remains a separate build so compiler compatibility problems are visible and can be solved independently.
+Buildroot is used to construct a compact userspace and cross-toolchain. The kernel remains a separate build so compiler compatibility problems are visible and can be solved independently.
+
+The target kernel is from the Linux 3.0 era, so the userspace toolchain must not silently assume a much newer kernel ABI. The initial Buildroot configuration therefore pins Linux 3.0.101 userspace headers and uClibc-ng. This is deliberately separate from the exact device-kernel source revision.
 
 The initial rootfs contains BusyBox plus a tiny diagnostic overlay. Networking daemons, SSH, graphics libraries and application frameworks should be added only when their bring-up package requires them.
 

@@ -14,7 +14,7 @@ fi
 if [[ -n "${CROSS_COMPILE:-}" ]]; then
   CROSS="$CROSS_COMPILE"
 else
-  compiler="$(find "$HOSTBIN" -maxdepth 1 -type f -name 'arm*-gcc' -print -quit 2>/dev/null || true)"
+  compiler="$(find "$HOSTBIN" -maxdepth 1 \( -type f -o -type l \) -name 'arm*-gcc' -print -quit 2>/dev/null || true)"
   if [[ -z "$compiler" ]]; then
     printf 'No ARM cross-compiler found. Run make rootfs first or set CROSS_COMPILE explicitly.\n' >&2
     exit 1
