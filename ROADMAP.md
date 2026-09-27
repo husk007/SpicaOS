@@ -85,15 +85,64 @@ The roadmap is divided into packages so work can progress in small, reviewable i
 - [ ] Add status widgets for battery/network/time.
 - [ ] Measure startup time and memory budget.
 
-## P10 - Appliance modules
+## P10 - Bike computer module (primary appliance target)
+
+Design details: [docs/BIKE_COMPUTER.md](docs/BIKE_COMPUTER.md)
+
+### P10.1 Core ride computer
+- [x] Define bike-computer product scope and hardware constraints.
+- [ ] Read position, speed, heading and time from the GPS service.
+- [ ] Implement moving/stopped detection and auto-pause.
+- [ ] Calculate current, average and maximum speed.
+- [ ] Calculate trip distance, moving time and elapsed time.
+- [ ] Add configurable ride data pages optimized for 320x480.
+- [ ] Operate all essential ride functions with physical keys.
+
+### P10.2 Ride recording
+- [ ] Record a ride as GPX on microSD.
+- [ ] Make ride logs resilient to sudden power loss.
+- [ ] Add ride summary: distance, time, avg/max speed and track.
+- [ ] Evaluate FIT export as a later compatibility option.
+
+### P10.3 Offline maps and course navigation
+- [ ] Implement a minimal offline map reader from microSD.
+- [ ] Start with preprocessed raster/MBTiles or a device-specific compact tile format.
+- [ ] Display current GPS position and heading on the map.
+- [ ] Load and draw a GPX course.
+- [ ] Calculate distance to course and off-course warning.
+- [ ] Add distance-to-next course point / cue where route data permits.
+- [ ] Evaluate track-up map rotation after basic north-up rendering is stable.
+- [ ] Evaluate a compact vector-map format after RAM/CPU measurements.
+
+### P10.4 Elevation and climbing
+- [ ] Display GPS altitude with an explicit accuracy caveat.
+- [ ] Read elevation profile from GPX/course data when present.
+- [ ] Show current position on the route elevation profile.
+- [ ] Calculate ascent remaining from precomputed route elevation.
+- [ ] Add simple climb detection from course elevation data.
+- [ ] Do not claim barometric altitude: GT-I5700 has no known barometric sensor.
+
+### P10.5 External cycling sensors
+- [ ] Document Bluetooth 2.1 / no native BLE/ANT+ limitation.
+- [ ] Define optional SpicaBridge protocol for modern BLE cycling sensors.
+- [ ] Prototype ESP32 bridge: BLE heart-rate/speed/cadence/power -> Bluetooth Classic SPP or Wi-Fi to Spica.
+- [ ] Keep the base bike computer fully usable without an external bridge.
+
+### P10.6 Power and outdoor usability
+- [ ] Measure GPS + display battery runtime on the actual device.
+- [ ] Add adaptive screen blanking/dimming modes.
+- [ ] Support external USB power during a ride.
+- [ ] Test sunlight readability and define high-contrast UI mode.
+- [ ] Design/identify a secure handlebar mount and weather-protection approach.
+
+## P11 - Other appliance modules
 
 - [ ] MQTT/Home Assistant panel.
 - [ ] Network monitor/remote-control module.
-- [ ] GPS logger.
 - [ ] Offline media/control module.
 - [ ] Define a simple module API so functions can be enabled independently.
 
-## P11 - Installation and releases
+## P12 - Installation and releases
 
 - [ ] Define safe install/upgrade strategy.
 - [ ] Add explicit backup verification before destructive operations.
@@ -102,4 +151,4 @@ The roadmap is divided into packages so work can progress in small, reviewable i
 
 ## Current next action
 
-Validate P1 on a clean Linux/WSL2 host, then build the rootfs and attempt the unmodified GT-I5700 kernel with the generated cross-toolchain. Do not flash the phone yet.
+Validate P1 on a clean Linux/WSL2 host, then build the rootfs and attempt the unmodified GT-I5700 kernel with the generated cross-toolchain. In parallel, treat the bike-computer module as the primary application target so GPS, framebuffer, physical keys and microSD receive priority during hardware bring-up. Do not flash the phone yet.
