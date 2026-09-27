@@ -1,0 +1,25 @@
+#!/bin/sh
+
+echo '=== SpicaOS device report ==='
+uname -a
+echo
+echo '--- memory ---'
+cat /proc/meminfo 2>/dev/null | head -n 8
+echo
+echo '--- framebuffer ---'
+ls -l /dev/fb* 2>/dev/null || echo 'no framebuffer device'
+echo
+echo '--- input ---'
+cat /proc/bus/input/devices 2>/dev/null || echo 'no input inventory'
+echo
+echo '--- power supplies ---'
+for p in /sys/class/power_supply/*; do
+  [ -d "$p" ] || continue
+  echo "[$p]"
+  for f in type status capacity voltage_now; do
+    [ -r "$p/$f" ] && echo "$f=$(cat "$p/$f")"
+  done
+done
+echo
+echo '--- network ---'
+cat /proc/net/dev 2>/dev/null || true

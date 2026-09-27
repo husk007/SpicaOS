@@ -1,0 +1,11 @@
+#!/bin/sh
+
+case "$1" in
+  start)
+    echo "[SpicaOS] userspace started"
+    ;;
+  stop)
+    ;;
+esac
+
+exit 0

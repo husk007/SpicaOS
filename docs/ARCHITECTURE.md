@@ -1,0 +1,34 @@
+# Architecture
+
+## Strategy
+
+SpicaOS separates the project into four layers:
+
+1. **Boot/kernel layer** - the historical Linux 3.0 GT-I5700/S3C6410 board support.
+2. **Minimal userspace** - Buildroot + BusyBox, initially without a desktop environment.
+3. **Hardware services** - small processes/scripts for networking, power, GPS, audio and sensors as those devices are validated.
+4. **Spica shell** - a full-screen 320x480 UI designed for appliance-style use.
+
+The project deliberately avoids a modern Android framework because memory, CPU and graphics overhead would work against the goal of a responsive dedicated device.
+
+## Why the old kernel first
+
+The `tom3q/spica-3.0` tree contains a dedicated GT-I5700 machine definition and `gt_i5700_defconfig`. It also contains Spica-specific support including battery, Bluetooth control, audio and other S3C6410-era drivers. Preserving that known hardware knowledge is initially more valuable than rebasing immediately onto a modern kernel.
+
+A later kernel-upgrade experiment is allowed, but only after the hardware matrix is understood on the baseline kernel.
+
+## Root filesystem and ABI
+
+Buildroot is used to construct a compact userspace and cross-toolchain. The kernel remains a separate build so compiler compatibility problems are visible and can be solved independently.
+
+The target kernel is from the Linux 3.0 era, so the userspace toolchain must not silently assume a much newer kernel ABI. The initial Buildroot configuration therefore pins Linux 3.0.101 userspace headers and uClibc-ng. This is deliberately separate from the exact device-kernel source revision.
+
+The initial rootfs contains BusyBox plus a tiny diagnostic overlay. Networking daemons, SSH, graphics libraries and application frameworks should be added only when their bring-up package requires them.
+
+## Graphics
+
+The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.
+
+## Artifact policy
+
+Early artifacts are intentionally not branded as flashable firmware. A release becomes flashable only after the exact boot image format, partition map, recovery flow and device backup procedure are tested on the actual phone.
