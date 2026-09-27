@@ -2,7 +2,7 @@
 
 SpicaOS is an experimental, lightweight Linux userspace for the Samsung Galaxy Spica GT-I5700.
 
-The goal is not to force a modern Android release onto 2009 hardware. The goal is to reuse the existing Linux board support for the S3C6410 platform and turn the phone into a small, fast, purpose-built Linux device.
+The goal is not to force a modern Android release onto 2009 hardware. The goal is to reuse the existing Linux board support for the S3C6410 platform and turn the phone into a small, fast, purpose-built Linux device. The primary appliance target is now an offline bicycle computer named **SpicaBike**.
 
 ## Target hardware
 
@@ -41,14 +41,22 @@ External projects are fetched into `sources/` and are not vendored into this rep
 6. Preserve a recovery path and a stock-firmware backup before modifying internal flash.
 7. Bring hardware up in layers: boot -> console -> framebuffer/input -> storage -> networking -> audio/GPS/sensors -> UI.
 8. Keep proprietary firmware blobs separate and document their provenance.
+9. Keep SpicaBike domain logic host-testable and hardware I/O behind narrow interfaces.
+10. Keep ride recording, course navigation and maps useful offline.
 
 ## Current status
 
-**Phase 0/1 - repository bootstrap and reproducible host build.**
+**Bootstrap / reproducible-host-build preparation.**
 
-The repository now contains the host-side build skeleton. The next objective is to validate the toolchain and produce the first kernel/rootfs artifacts without flashing a phone.
+The repository contains the initial build skeleton and design documentation. It does **not** yet claim a successful physical-device SpicaOS boot.
 
-See [ROADMAP.md](ROADMAP.md) for implementation packages and [AGENTS.md](AGENTS.md) for development rules.
+See:
+- [docs/STATUS.md](docs/STATUS.md) for the evidence-backed implementation state,
+- [ROADMAP.md](ROADMAP.md) for work packages and priorities,
+- [AGENTS.md](AGENTS.md) for autonomous-development rules,
+- [docs/BIKE_COMPUTER.md](docs/BIKE_COMPUTER.md) for the SpicaBike concept.
+
+The recurring development runner works through one small ROADMAP package at a time. Destructive or physical-device work is explicitly separated as MANUAL.
 
 ## Quick start
 
@@ -68,6 +76,18 @@ Generated files go to `out/`; downloaded sources go to `sources/`.
 
 There is intentionally no `make flash` target. Do not flash generated artifacts until the device inventory, backup and recovery procedure in `docs/BRINGUP.md` has been completed on the actual GT-I5700.
 
-## Possible end uses
+## Primary end use: SpicaBike
 
-After the base system is reliable, SpicaOS can become a dedicated Home Assistant/MQTT panel, network monitor, remote control, GPS logger, offline media player or another lightweight appliance-style device.
+The intended first complete appliance experience includes:
+
+- GPS speed, distance, moving/elapsed time and auto-pause,
+- GPX ride recording,
+- physical-key-friendly 320x480 data pages,
+- offline course navigation,
+- offline maps from microSD,
+- course elevation/profile features,
+- optional later bridge support for modern cycling sensors.
+
+## Other possible end uses
+
+After the base system is reliable, SpicaOS can also become a dedicated Home Assistant/MQTT panel, network monitor, remote control, GPS logger, offline media player or another lightweight appliance-style device.

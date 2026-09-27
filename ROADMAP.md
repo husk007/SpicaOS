@@ -1,154 +1,429 @@
 # SpicaOS ROADMAP
 
-The roadmap is divided into packages so work can progress in small, reviewable increments.
+The roadmap is an execution queue for small, reviewable work packages. One autonomous runner cycle handles at most one `WP-...` package.
 
-## P0 - Research and safety baseline
+Legend:
 
-- [x] Create SpicaOS repository.
-- [x] Identify the GT-I5700 Linux 3.0 development tree.
-- [x] Pin the initial kernel revision.
-- [x] Confirm a GT-I5700 defconfig exists.
-- [x] Record the historical Android device tree and OpenFIMG references.
-- [ ] Inventory the actual phone: current firmware, recovery, bootloader behavior and USB modes.
-- [ ] Document a tested stock recovery/restore path.
-- [ ] Create a backup checklist before any internal-flash experiment.
+- ✅ DONE — repository-side scope completed with truthful evidence
+- 🟡 PARTIAL — useful work exists but agent-actionable scope remains
+- ⬜ TODO — ready for autonomous work when its gate/dependencies allow it
+- 🧑 MANUAL — requires the owner, physical GT-I5700 or destructive/external action
+- ⛔ BLOCKED — dependency not yet satisfied
+- ⏸ DEFERRED — intentionally later
+- 🔁 ONGOING — recurring rule, not a next task
 
-## P1 - Reproducible host environment
+## Selection rule
 
-- [x] Add dependency checker.
-- [x] Add pinned source fetcher.
-- [x] Add ARM1176JZF-S Buildroot configuration.
-- [x] Add rootfs build script.
-- [x] Add kernel build script.
-- [x] Add artifact packager.
-- [ ] Run and fix `make doctor` on a clean Linux/WSL2 host.
-- [ ] Produce the first rootfs successfully.
-- [ ] Determine whether the modern Buildroot cross-compiler can build the Linux 3.0 tree.
-- [ ] If necessary, pin a legacy GCC toolchain and document it.
+The generic runner selects the first `⬜ TODO` or `🟡 PARTIAL` package in the earliest open gate that is executable without violating `AGENTS.md`. It does not pick individual checkboxes.
 
-## P2 - Kernel baseline
+Manual packages do not block selection of a later agent-actionable package when the roadmap explicitly separates repository work from physical evidence. A later gate may start only when its stated repository dependencies are satisfied.
 
-- [ ] Build `gt_i5700_defconfig` without local modifications.
-- [ ] Record kernel image size and module set.
-- [ ] Add only the minimum compatibility patches needed by the selected host toolchain.
-- [ ] Preserve patches as small commits with upstream-source references.
-- [ ] Produce reproducible `zImage` + modules artifacts.
+---
 
-## P3 - Minimal root filesystem
+## GATE 0A — Repository, safety and reproducible host build
 
-- [ ] Boot BusyBox userspace with `/proc`, `/sys` and `/dev` mounted.
-- [ ] Confirm RAM usage after idle boot.
-- [ ] Confirm physical keys/input devices are visible.
-- [ ] Confirm framebuffer device is visible.
-- [ ] Add a minimal local diagnostics shell.
+### ✅ WP-0A-01 — Bootstrap and pinned-source baseline
 
-## P4 - Non-destructive device bring-up
+- repository skeleton,
+- pinned Linux 3.0 GT-I5700 kernel source,
+- pinned historical device/OpenFIMG references,
+- Buildroot ARM1176JZF-S baseline,
+- source fetch/build/package scripts,
+- minimal rootfs overlay and diagnostics,
+- initial hardware/architecture/bring-up documentation.
 
-- [ ] Determine the safest temporary/test boot path available on the GT-I5700.
-- [ ] Validate that a failed test does not destroy the stock recovery route.
-- [ ] Capture early kernel logs from the physical device.
-- [ ] Document exact boot arguments and partition assumptions.
+### ✅ WP-0A-02 — Agent governance and incremental execution model
 
-## P5 - Display and input
+- canonical `AGENTS.md`,
+- work-package/gate roadmap,
+- `docs/STATUS.md` source of truth,
+- one-package-per-run rule,
+- safe GitHub write/retry behavior,
+- physical/destructive work separated into MANUAL packages.
 
-- [ ] Display a known framebuffer test pattern.
-- [ ] Map touchscreen coordinates.
-- [ ] Map all physical keys.
-- [ ] Add a lightweight input/event abstraction for the future UI.
+### ⬜ WP-0A-03 — Repository quality/preflight checks
 
-## P6 - Storage and USB
+Goal: make mistakes cheap before expensive cross-builds.
 
-- [ ] Mount microSD reliably.
-- [ ] Measure read/write behavior.
-- [ ] Validate USB device modes supported by the kernel baseline.
-- [ ] Add safe removable-storage handling.
+Scope:
+- extend `make check` to validate pinned-source/config invariants without network access,
+- shell syntax/static checks for host scripts where practical,
+- validate generated directories stay ignored,
+- validate required docs/config paths,
+- deterministic test fixtures for version/config parsing,
+- document actual checks in STATUS.
 
-## P7 - Networking
+### ⬜ WP-0A-04 — Buildroot/rootfs reproducibility hardening
 
-- [ ] Identify required Wi-Fi firmware/NVRAM files without redistributing proprietary blobs.
-- [ ] Bring up Wi-Fi and DHCP.
-- [ ] Bring up Bluetooth/rfkill.
-- [ ] Add optional SSH/dropbear only after networking is stable.
+Scope:
+- audit current Buildroot config for ARMv6/Linux-3.0 compatibility,
+- remove accidental target-side dependencies not needed for first boot,
+- make rootfs packaging deterministic where practical,
+- document artifact layout and hashes,
+- add host-side checks that do not require the phone.
 
-## P8 - Audio, GPS and sensors
+### ⬜ WP-0A-05 — Legacy kernel toolchain compatibility plan
 
-- [ ] Validate audio codec/output/input.
-- [ ] Validate GPS path and required userspace pieces.
-- [ ] Validate accelerometer/compass.
-- [ ] Decide whether camera support is worth maintaining.
+Scope:
+- audit Linux 3.0 build assumptions against the selected compiler/binutils,
+- encode known compiler/version constraints,
+- prepare minimal compatibility patches only when justified,
+- keep each patch attributable and reversible,
+- do not silently switch toolchains.
 
-## P9 - Spica shell/UI
+### 🧑 MANUAL WP-0A-06 — Clean host cross-build evidence
 
-- [ ] Select the lightest viable rendering path: framebuffer first, accelerated rendering later.
-- [ ] Build a 320x480 full-screen launcher.
-- [ ] Add touch + physical-key navigation.
-- [ ] Add status widgets for battery/network/time.
-- [ ] Measure startup time and memory budget.
+Requires Linux/WSL2 build environment with adequate toolchain/network/cache.
 
-## P10 - Bike computer module (primary appliance target)
+Verify:
+- `make doctor`,
+- pinned source fetch,
+- first successful rootfs,
+- unmodified `gt_i5700_defconfig` kernel attempt,
+- kernel/rootfs artifact hashes and sizes,
+- document exact host/toolchain versions.
 
-Design details: [docs/BIKE_COMPUTER.md](docs/BIKE_COMPUTER.md)
+### 🧑 MANUAL WP-0A-07 — Physical device inventory and recovery baseline
 
-### P10.1 Core ride computer
-- [x] Define bike-computer product scope and hardware constraints.
-- [ ] Read position, speed, heading and time from the GPS service.
-- [ ] Implement moving/stopped detection and auto-pause.
-- [ ] Calculate current, average and maximum speed.
-- [ ] Calculate trip distance, moving time and elapsed time.
-- [ ] Add configurable ride data pages optimized for 320x480.
-- [ ] Operate all essential ride functions with physical keys.
+Before any internal flash:
+- current firmware/build,
+- recovery and download/USB modes,
+- partition/layout evidence,
+- known-good stock restore procedure,
+- backup checklist and recovery media,
+- record exact device observations in `docs/BRINGUP.md`.
 
-### P10.2 Ride recording
-- [ ] Record a ride as GPX on microSD.
-- [ ] Make ride logs resilient to sudden power loss.
-- [ ] Add ride summary: distance, time, avg/max speed and track.
-- [ ] Evaluate FIT export as a later compatibility option.
+---
 
-### P10.3 Offline maps and course navigation
-- [ ] Implement a minimal offline map reader from microSD.
-- [ ] Start with preprocessed raster/MBTiles or a device-specific compact tile format.
-- [ ] Display current GPS position and heading on the map.
-- [ ] Load and draw a GPX course.
-- [ ] Calculate distance to course and off-course warning.
-- [ ] Add distance-to-next course point / cue where route data permits.
-- [ ] Evaluate track-up map rotation after basic north-up rendering is stable.
-- [ ] Evaluate a compact vector-map format after RAM/CPU measurements.
+## GATE 0B — Host-testable hardware-service foundations
 
-### P10.4 Elevation and climbing
-- [ ] Display GPS altitude with an explicit accuracy caveat.
-- [ ] Read elevation profile from GPX/course data when present.
-- [ ] Show current position on the route elevation profile.
-- [ ] Calculate ascent remaining from precomputed route elevation.
-- [ ] Add simple climb detection from course elevation data.
-- [ ] Do not claim barometric altitude: GT-I5700 has no known barometric sensor.
+Repository-side work in this gate may proceed before physical bring-up when hardware access is abstracted behind interfaces and replay fixtures.
 
-### P10.5 External cycling sensors
-- [ ] Document Bluetooth 2.1 / no native BLE/ANT+ limitation.
-- [ ] Define optional SpicaBridge protocol for modern BLE cycling sensors.
-- [ ] Prototype ESP32 bridge: BLE heart-rate/speed/cadence/power -> Bluetooth Classic SPP or Wi-Fi to Spica.
-- [ ] Keep the base bike computer fully usable without an external bridge.
+### ⬜ WP-0B-01 — Service/API skeleton and simulator boundary
 
-### P10.6 Power and outdoor usability
-- [ ] Measure GPS + display battery runtime on the actual device.
-- [ ] Add adaptive screen blanking/dimming modes.
-- [ ] Support external USB power during a ride.
-- [ ] Test sunlight readability and define high-contrast UI mode.
-- [ ] Design/identify a secure handlebar mount and weather-protection approach.
+Scope:
+- define small interfaces for GPS, input, framebuffer/display, storage, battery/power and clock,
+- provide host simulation/replay adapters,
+- keep target adapters separate,
+- define lifecycle/error semantics,
+- add a tiny host harness to exercise services without GT-I5700 hardware.
 
-## P11 - Other appliance modules
+### ⬜ WP-0B-02 — GPS/NMEA service with replay tests
 
-- [ ] MQTT/Home Assistant panel.
-- [ ] Network monitor/remote-control module.
-- [ ] Offline media/control module.
-- [ ] Define a simple module API so functions can be enabled independently.
+Scope:
+- ingest representative NMEA sentences/stream framing,
+- expose position, UTC time, speed, heading, altitude and fix quality,
+- reject/flag invalid or stale fixes,
+- deterministic replay fixtures,
+- no Samsung proprietary GPS dependency in the domain API.
 
-## P12 - Installation and releases
+### ⬜ WP-0B-03 — Input event abstraction
 
-- [ ] Define safe install/upgrade strategy.
-- [ ] Add explicit backup verification before destructive operations.
-- [ ] Produce versioned release bundles with SHA-256 manifests.
-- [ ] Write end-user installation and recovery documentation.
+Scope:
+- logical actions independent of Linux event-code details,
+- touch and physical-key mapping layer,
+- host event replay,
+- long-press/repeat behavior defined,
+- no unverified GT-I5700 key code claimed as physical evidence.
 
-## Current next action
+### ⬜ WP-0B-04 — Framebuffer-compatible rendering core
 
-Validate P1 on a clean Linux/WSL2 host, then build the rootfs and attempt the unmodified GT-I5700 kernel with the generated cross-toolchain. In parallel, treat the bike-computer module as the primary application target so GPS, framebuffer, physical keys and microSD receive priority during hardware bring-up. Do not flash the phone yet.
+Scope:
+- 320x480 software surface abstraction,
+- bitmap/font primitives needed by the appliance UI,
+- clipping and bounded drawing,
+- host-rendered frame/snapshot fixtures,
+- no mandatory heavyweight GUI toolkit.
+
+### ⬜ WP-0B-05 — Storage and crash-safe file primitives
+
+Scope:
+- atomic replace helper for small settings/state,
+- append/checkpoint strategy for ride logs,
+- removable-storage error handling contract,
+- host failure/interruption tests,
+- microSD physical behavior remains MANUAL evidence.
+
+### ⬜ WP-0B-06 — Battery/power state contract
+
+Scope:
+- normalized battery/charging state model,
+- stale/unavailable sensor handling,
+- policy hooks for dim/blank decisions,
+- host fixtures,
+- no invented physical battery sysfs paths.
+
+### 🧑 MANUAL WP-0B-07 — Physical minimal-OS bring-up
+
+Verify on the actual phone, non-destructively where possible:
+- boot/test path,
+- early kernel log,
+- BusyBox userspace,
+- `/proc`, `/sys`, `/dev`,
+- framebuffer discovery,
+- input discovery,
+- microSD discovery,
+- RAM usage and startup timing.
+
+---
+
+## GATE 1 — SpicaBike MVP
+
+Dependency: repository-side Gate 0B foundations required by each package.
+
+### ⬜ WP-1-01 — Ride state machine and core metrics
+
+Scope:
+- explicit ride states: idle/ready/recording/paused/stopped,
+- current/average/max speed,
+- trip distance,
+- elapsed and moving time,
+- moving/stopped detection and configurable auto-pause,
+- deterministic GPS replay tests including bad/stale fixes and stop/start sequences.
+
+### ⬜ WP-1-02 — Crash-resilient GPX ride recording
+
+Scope:
+- GPX track points from accepted GPS fixes,
+- periodic flush/checkpoint behavior,
+- recovery after interrupted write where feasible,
+- final ride summary metadata,
+- host tests for partial/corrupt tail handling.
+
+### ⬜ WP-1-03 — 320x480 ride data pages
+
+Scope:
+- high-contrast full-screen pages,
+- current speed prominent,
+- configurable secondary fields,
+- battery/GPS/recording indicators,
+- layout snapshots at 320x480,
+- sunlight-friendly mode without relying on color alone.
+
+### ⬜ WP-1-04 — Physical-key-first navigation
+
+Scope:
+- all essential ride flows operable through logical key actions,
+- start/pause/resume/stop confirmation,
+- page switching,
+- map/data-page switching,
+- touch remains optional convenience rather than a hard requirement.
+
+### ⬜ WP-1-05 — GPX course parser and course geometry
+
+Scope:
+- load a course from microSD/file,
+- bounded parsing suitable for low RAM,
+- distance along route and nearest-segment calculation,
+- distance-to-course/off-course threshold,
+- deterministic route fixtures.
+
+### ⬜ WP-1-06 — Offline raster map pack and reader
+
+Scope:
+- define a Spica-friendly offline tile-pack format,
+- host pack/preprocess tool,
+- bounded target-side tile lookup/cache strategy,
+- north-up rendering first,
+- current position/course overlay contract,
+- no online map dependency during a ride.
+
+### ⬜ WP-1-07 — Course guidance and off-course UI
+
+Scope:
+- draw loaded course on map,
+- current position/heading,
+- distance to course,
+- off-course warning with hysteresis,
+- distance to next route point/cue when data permits,
+- replay/simulated route tests.
+
+### ⬜ WP-1-08 — Elevation profile and climb calculations
+
+Scope:
+- GPS altitude displayed with accuracy caveat,
+- use course elevation when provided,
+- current position on profile,
+- ascent remaining from route data,
+- simple climb segmentation/calculation,
+- no barometric-altitude claim.
+
+### ⬜ WP-1-09 — Settings and local persistence
+
+Scope:
+- versioned settings schema,
+- units, auto-pause threshold and display preferences,
+- safe defaults/migration,
+- atomic persistence using Gate 0B storage primitive,
+- no cloud/backend dependency.
+
+### 🧑 MANUAL WP-1-10 — SpicaBike physical ride validation
+
+Verify on GT-I5700:
+- real GPS fixes,
+- screen/key usability,
+- GPX recording to microSD,
+- 30+ minute ride stability,
+- battery/runtime observations,
+- sunlight readability,
+- mount/weather practical notes.
+
+---
+
+## GATE 2 — Connectivity and optional sensor expansion
+
+This gate is intentionally after a useful offline bike-computer MVP.
+
+### ⬜ WP-2-01 — Wi-Fi/Bluetooth userspace contracts
+
+Scope:
+- isolate connectivity state from application domain,
+- explicit offline-first behavior,
+- bounded reconnect/backoff policy,
+- no proprietary blob redistribution,
+- host state-machine tests.
+
+### ⬜ WP-2-02 — SpicaBridge protocol
+
+Goal: optional bridge for modern BLE cycling sensors without making the base product dependent on it.
+
+Scope:
+- documented protocol for heart rate, speed, cadence and power,
+- transport-neutral framing/versioning,
+- Bluetooth Classic SPP or Wi-Fi adapter boundary,
+- invalid/stale sensor handling,
+- replay fixtures and compatibility notes.
+
+### ⬜ WP-2-03 — External sensor data integration
+
+Scope:
+- merge optional sensor data into ride model,
+- source precedence/fallback rules,
+- data pages for HR/cadence/power,
+- ride remains usable when bridge disappears,
+- no false native BLE/ANT+ claim for GT-I5700.
+
+### 🧑 MANUAL WP-2-04 — Physical connectivity/sensor evidence
+
+- Wi-Fi firmware/NVRAM obtained legally by owner,
+- Wi-Fi DHCP,
+- Bluetooth/rfkill,
+- optional ESP32 bridge test,
+- reconnect/power observations.
+
+---
+
+## GATE 3 — Appliance shell and polish
+
+### ⬜ WP-3-01 — Minimal SpicaOS launcher/shell
+
+Scope:
+- full-screen 320x480 launcher,
+- SpicaBike as primary module,
+- status strip for battery/time/connectivity,
+- physical-key navigation,
+- fast startup and low memory design.
+
+### ⬜ WP-3-02 — Power/outdoor behavior
+
+Scope:
+- dim/blank policy,
+- wake on essential input,
+- external USB-power state,
+- ride-safe prevention of accidental sleep/exit,
+- high-contrast mode and burn/power-conscious refresh behavior.
+
+### ⬜ WP-3-03 — Diagnostics and support bundle
+
+Scope:
+- safe device report without secrets,
+- build/version/source-revision display,
+- log-size bounds/rotation,
+- export diagnostics to microSD,
+- never include personal ride data by default.
+
+### 🧑 MANUAL WP-3-04 — Resource/performance acceptance
+
+Measure on device:
+- idle and active RAM,
+- startup time,
+- GPS+display runtime,
+- map rendering responsiveness,
+- thermal behavior,
+- storage usage.
+
+---
+
+## GATE 4 — Installation and releases
+
+### ⬜ WP-4-01 — Release artifact contract
+
+Scope:
+- versioned bundle layout,
+- kernel/rootfs/app/build metadata,
+- SHA-256 manifest,
+- exact pinned source revisions,
+- reproducible packaging instructions,
+- distinguish experimental build from physically verified candidate.
+
+### ⬜ WP-4-02 — Safe installation/recovery documentation
+
+Scope:
+- backup prerequisites,
+- restore/recovery decision tree,
+- explicit destructive-step warnings,
+- no unattended flash command,
+- artifact/hash verification before any manual install.
+
+### 🧑 MANUAL WP-4-03 — Installation/upgrade/recovery evidence
+
+Requires owner and actual GT-I5700:
+- tested backup,
+- tested restore,
+- install candidate,
+- failed-boot recovery exercise,
+- upgrade path with retained user data where applicable.
+
+---
+
+## FUTURE / OPTIONAL APPLIANCE MODULES
+
+### ⏸ WP-FUTURE-01 — Home Assistant/MQTT panel
+
+Only after the base shell and networking are stable.
+
+### ⏸ WP-FUTURE-02 — Network monitor / remote control
+
+Only after the base shell and networking are stable.
+
+### ⏸ WP-FUTURE-03 — Offline media/control module
+
+Only after audio/storage support is physically verified.
+
+---
+
+## ONGOING RULES
+
+### 🔁 WP-X-01 — Documentation/status synchronization
+
+Every functional package updates affected docs and `docs/STATUS.md`.
+
+### 🔁 WP-X-02 — Evidence honesty
+
+Never promote static/host/cross-build evidence to physical-device evidence.
+
+### 🔁 WP-X-03 — Low-resource review
+
+Every target-side feature considers ARMv6 CPU, RAM, storage, startup time and battery impact.
+
+### 🔁 WP-X-04 — Recovery-path protection
+
+No autonomous change may weaken the no-flash/no-destructive safeguards.
+
+---
+
+## Current next autonomous package
+
+`WP-0A-03 — Repository quality/preflight checks`.
+
+The first physical action remains `WP-0A-07` and is MANUAL. The autonomous runner must not flash the phone.
