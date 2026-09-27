@@ -1,53 +1,169 @@
 # AGENTS.md
 
-This file defines the working rules for autonomous or AI-assisted development of SpicaOS.
+This file is the canonical working contract for autonomous or AI-assisted development of SpicaOS.
 
-## Operating model
+## 1. Read first
 
-1. Read `ROADMAP.md` before changing code.
-2. Work on the earliest actionable unchecked item unless the user explicitly chooses another package.
-3. Keep one coherent package per branch/PR where practical.
-4. Update `ROADMAP.md` in the same change when progress or assumptions change.
-5. Prefer small, reversible steps over large rewrites.
+Before changing code, read in this order:
 
-## Safety rules
+1. `AGENTS.md`
+2. `docs/STATUS.md`
+3. `ROADMAP.md`
+4. `docs/ARCHITECTURE.md`
+5. `docs/HARDWARE.md`
+6. `docs/BIKE_COMPUTER.md` when the change touches the bike-computer path
+7. `docs/BRINGUP.md` when the change touches physical-device work
 
-- Never add an automatic flashing step without an explicit user request and a reviewed recovery procedure.
-- Never erase or repartition the phone as part of an unattended script.
-- Before any internal-flash experiment, require a documented stock-firmware backup/recovery path.
-- Device tests that can brick hardware must be clearly marked MANUAL and must not run from CI.
-- Do not commit proprietary Samsung firmware blobs, radio images, keys or user data.
+The explicit user request wins over roadmap priority. If it conflicts with a safety invariant, preserve the safety invariant and implement the closest safe interpretation.
 
-## Build rules
+## 2. Mission
 
-- Pin all external source revisions in `config/versions.env`.
-- `sources/` and `out/` are generated and must stay untracked.
-- Host scripts must use `set -euo pipefail`.
-- A build script must fail loudly rather than silently selecting an unverified target, compiler or image layout.
-- The initial kernel baseline is `tom3q/spica-3.0` with `gt_i5700_defconfig`.
-- The initial userspace target is ARM1176JZF-S/ARMv6 with a Linux 3.0 userspace ABI baseline.
-- Keep the root filesystem minimal until memory and storage measurements are taken on real hardware.
+SpicaOS turns the Samsung Galaxy Spica GT-I5700 into a small purpose-built Linux appliance. The primary application target is a self-contained offline bicycle computer.
 
-## Testing rules
+The project deliberately favors a small Linux/BusyBox system and host-testable components over a modern Android stack or a large desktop-style UI framework.
 
-- Run `make check` for every change.
-- Run `make doctor` before build work.
-- When hardware is unavailable, record device tests as BLOCKED rather than claiming success.
-- Record exact artifact hashes for anything tested on a physical phone.
-- For each bring-up step, capture the result in `docs/BRINGUP.md` or a dedicated test note.
+## 3. Work-package model
 
-## GitHub Actions
+The unit of autonomous work is one complete `WP-...` package from `ROADMAP.md`, not one checkbox.
 
-Do not add recurring GitHub Actions by default. This project should remain buildable locally/under WSL2 and should not consume Actions minutes unless CI is explicitly requested later.
+For an open-ended instruction such as "continue", "run the runner" or an automated execution:
 
-## Documentation
+1. Inspect open pull requests first.
+2. If an open PR already belongs to the selected WP, continue or repair that PR instead of creating a duplicate.
+3. Select the first agent-actionable `⬜ TODO` or `🟡 PARTIAL` package from the earliest open gate.
+4. Respect dependencies written in the roadmap.
+5. Never select `🧑 MANUAL`, `⛔ BLOCKED`, `⏸ DEFERRED` or `🔁 ONGOING` as the next autonomous package unless that package explicitly contains an agent-actionable sub-scope.
+6. Work on one package at a time on a short-lived branch.
+7. Finish the coherent safe scope: code, tests/fixtures, docs and status update.
+8. Create or update one focused PR for that package.
+9. Merge only after the available non-destructive verification is satisfactory and no real blocker remains.
+10. After merge, confirm `main` contains the updated package status.
 
-- Keep README focused on setup/status.
-- Put architecture decisions in `docs/ARCHITECTURE.md`.
-- Put hardware facts and uncertain assumptions in `docs/HARDWARE.md`.
-- Put physical-device procedures/results in `docs/BRINGUP.md`.
-- Distinguish confirmed facts from hypotheses.
+Do not start several packages in parallel merely to increase throughput. "Slowly" means small, reviewable, reversible increments.
 
-## Definition of done for a roadmap item
+## 4. Architecture invariants
 
-An item is complete only when its code/configuration is committed, documentation is updated, and the relevant non-hardware tests pass. Hardware-only acceptance criteria remain open until verified on the actual GT-I5700.
+- Initial kernel baseline: `tom3q/spica-3.0`, `gt_i5700_defconfig`.
+- Initial userspace target: ARM1176JZF-S / ARMv6, Linux 3.0 userspace ABI baseline.
+- Buildroot and all external source revisions are pinned in `config/versions.env`.
+- `sources/` and `out/` are generated and remain untracked.
+- Root filesystem stays minimal until real RAM/storage measurements exist.
+- The bike-computer domain logic must be separable from hardware I/O so it can be tested on a host.
+- Hardware-facing code should expose small interfaces/adapters. Use replay fixtures or simulated input before hardware is verified.
+- The first UI/rendering target is direct framebuffer-compatible rendering for 320x480. Do not add a large GUI framework without an explicit architecture decision.
+- Offline operation is a primary requirement for ride data, GPX recording, course navigation and maps.
+
+## 5. Safety invariants
+
+These are hard boundaries for autonomous work:
+
+- Never add automatic flashing.
+- Never erase, repartition or write bootloader/radio/recovery/internal flash from unattended code.
+- Never run a destructive device command from CI or an automation.
+- Never mark a physical-device acceptance criterion as passed without actual GT-I5700 evidence.
+- Before any internal-flash experiment, require a documented and tested stock backup/recovery route.
+- Do not commit proprietary Samsung firmware blobs, modem/radio images, keys, credentials or user data.
+- Do not invent hardware support. If a peripheral path is not verified, keep the adapter behind an interface and mark hardware evidence as pending.
+- A build artifact is not proof that it is safe to flash.
+
+Any package involving bootloader, partition table, recovery replacement, internal flashing or destructive storage writes is `🧑 MANUAL` unless the owner explicitly changes the rule.
+
+## 6. Bike-computer priorities
+
+When multiple agent-actionable packages are available at the same gate, prioritize work that unlocks the bicycle-computer path:
+
+1. host-testable GPS/NMEA contract and replay,
+2. ride metrics and auto-pause,
+3. crash-resilient GPX recording,
+4. 320x480 data pages and key navigation,
+5. GPX course parsing/navigation,
+6. offline map tooling/reader,
+7. elevation/profile logic,
+8. optional connectivity and external sensors.
+
+Do not claim barometric altitude; no verified barometric sensor is known for this device.
+
+## 7. Build and code rules
+
+- Host shell scripts use `set -euo pipefail` when written for bash.
+- Fail loudly rather than silently selecting an unverified compiler, target or image layout.
+- Pin external revisions instead of relying on floating branches/tags.
+- Prefer portable C/C++ and small POSIX utilities for target-side components unless a package documents another choice.
+- Keep target dependencies conservative enough for ARMv6 and the selected userspace.
+- Avoid runtime allocation and background polling when a bounded/static design is practical.
+- Keep data formats versioned once persistent user data exists.
+- Sudden power loss must be considered for ride logs and settings.
+- New host tooling may use a modern language only when it does not become a target runtime dependency.
+
+## 8. Verification and evidence
+
+For every change:
+
+- run `make check` when the execution environment is available;
+- run package-specific host tests/linters when available;
+- run `make doctor` before real build work;
+- inspect the diff and generated-data boundaries;
+- add deterministic fixtures for parsers/calculations where practical.
+
+If the current execution environment cannot run the command, do not report it as passed. Record the verification as unavailable and rely only on checks actually performed.
+
+Evidence levels must stay distinct:
+
+- static review / repository invariants,
+- host unit/integration test,
+- cross-build,
+- emulator/simulation/replay,
+- physical GT-I5700,
+- destructive/install/recovery evidence.
+
+A lower level never implies a higher one.
+
+## 9. GitHub Actions and autonomous runner
+
+The recurring development runner is external to this repository. Do not create a scheduled GitHub Action that writes code or opens PRs.
+
+GitHub Actions may later be used for bounded CI/build checks, but they are not a prerequisite for autonomous progress while Actions capacity is unavailable. Do not rerun or wait for exhausted Actions merely to unblock a package.
+
+Lack of Actions is not proof that code is correct. When CI is unavailable:
+
+- perform every available static/repository check;
+- add tests even if they cannot run in the current environment;
+- never claim an unexecuted build/test as successful;
+- keep cross-build or physical evidence in a separate manual/evidence package where appropriate.
+
+## 10. Documentation ownership
+
+Update documentation in the same WP when behavior or assumptions change.
+
+- `README.md`: setup and high-level state.
+- `docs/STATUS.md`: implemented state, evidence and current blockers.
+- `ROADMAP.md`: future work, dependencies and package status.
+- `docs/ARCHITECTURE.md`: architectural boundaries/decisions.
+- `docs/HARDWARE.md`: hardware facts versus hypotheses.
+- `docs/BIKE_COMPUTER.md`: bike-computer product/technical design.
+- `docs/BRINGUP.md`: physical-device procedures and evidence.
+
+Do not rewrite historical evidence to make the project look more complete.
+
+## 11. Definition of done
+
+An agent-actionable WP may become `✅ DONE` only when:
+
+- its coherent implementation/configuration scope is committed;
+- relevant deterministic tests/fixtures exist;
+- every verification actually available to the agent has been performed and recorded truthfully;
+- docs and `docs/STATUS.md` are synchronized;
+- `ROADMAP.md` reflects the real state;
+- no non-manual acceptance criterion remains hidden inside the package.
+
+Hardware/store/destructive evidence belongs in separate `🧑 MANUAL` packages so repository-side work can finish without pretending the hardware was tested.
+
+## 12. Error recovery for GitHub writes
+
+Transient connector failures are not code failures.
+
+1. On one failed file write, refetch the target file, refresh its blob SHA and retry once.
+2. On PR-creation failure, search for an existing PR from the same branch before retrying once.
+3. On a transient mergeability/ref-propagation failure, refetch the PR and retry once if there is no real conflict or protection failure.
+4. Never create empty commits just to trigger another attempt.
+5. If the write still fails, preserve the branch/PR state and leave the WP `🟡 PARTIAL` for the next run.
