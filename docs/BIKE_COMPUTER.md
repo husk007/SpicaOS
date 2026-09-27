@@ -1,0 +1,261 @@
+# SpicaOS Bike Computer
+
+## Goal
+
+Turn the Samsung Galaxy Spica GT-I5700 into a self-contained offline bicycle computer, not merely a phone running a cycling app.
+
+The base product should work without a SIM card, cloud account or paired smartphone. Core ride data, route display and recording should continue to work offline.
+
+## Why this target fits the hardware
+
+The GT-I5700 combines several useful components in one enclosure:
+
+- 320x480 color touchscreen;
+- physical buttons and D-pad suitable for use while riding;
+- built-in GPS;
+- compass and accelerometer;
+- microSD storage;
+- removable battery and microUSB power;
+- an 800 MHz ARM11-class application processor.
+
+The main constraints are old Bluetooth, limited memory, an old display that may be difficult in direct sunlight, and the lack of a barometric altimeter.
+
+## Product concept
+
+SpicaBike should boot directly to a high-contrast ride dashboard rather than a general-purpose desktop.
+
+A typical ride flow:
+
+1. Power on.
+2. Acquire GPS.
+3. Select a saved GPX route or choose free ride.
+4. Press START using a physical key.
+5. Ride with one-button page switching.
+6. Automatically pause when stationary.
+7. Record the track to microSD.
+8. STOP and save a ride summary.
+
+Touch is useful for setup and map interaction, but every essential riding action should be possible with physical keys.
+
+## Core data fields
+
+### Directly feasible from GPS/time
+
+- current speed;
+- average speed;
+- maximum speed;
+- trip distance;
+- elapsed time;
+- moving time;
+- current coordinates;
+- GPS heading/course;
+- UTC/local ride time;
+- satellite/fix status if exposed by the GPS stack;
+- GPS altitude, clearly marked as non-barometric.
+
+Speed should be derived from the GPS receiver's reported ground speed when available, rather than differentiating successive coordinates in userspace.
+
+### Derived metrics
+
+- distance remaining on a loaded route;
+- estimated time to route end;
+- pace relative to a target average;
+- off-course distance;
+- bearing to the next route point;
+- automatic stop/start;
+- laps or manual segments;
+- route progress percentage.
+
+## Dashboard pages
+
+### Page 1 - Ride
+Large values for:
+- speed;
+- distance;
+- moving time;
+- average speed.
+
+### Page 2 - Navigation
+- offline map;
+- current-position marker;
+- GPX route line;
+- direction of travel;
+- distance remaining;
+- off-course warning.
+
+### Page 3 - Route profile
+- elevation graph from the loaded route;
+- current position on the profile;
+- ascent remaining;
+- next climb;
+- distance to summit.
+
+This page should use route elevation data rather than pretending the phone has a barometric altimeter.
+
+### Page 4 - Ride details
+- max speed;
+- elapsed vs moving time;
+- coordinates;
+- GPS fix quality;
+- battery level.
+
+## Offline maps
+
+### Recommended first implementation
+
+Use maps prepared on a PC and copied to microSD.
+
+The first implementation should favor simple rendering over generality:
+- raster tiles, MBTiles, or a Spica-specific preprocessed tile pack;
+- north-up map first;
+- a small number of zoom levels around the selected riding region;
+- GPX overlay rendered separately from the base map.
+
+This avoids requiring Internet access or expensive on-device OSM parsing.
+
+### Later implementation
+
+A compact vector-map format is realistic once framebuffer performance and available RAM are measured. The source OSM data can be converted on a PC into a format optimized for Spica.
+
+Vector maps would provide:
+- smaller regional map packages;
+- cleaner zooming;
+- dynamic styling;
+- possible street/path names;
+- track-up rotation without rotating raster images.
+
+Full on-device route calculation should not be an MVP requirement. Following a preloaded GPX route is much cheaper and more reliable on this hardware.
+
+## Navigation
+
+MVP:
+- show loaded GPX route;
+- snap visual progress to nearest route segment;
+- show distance remaining;
+- off-route warning;
+- arrow/bearing back to the course.
+
+Later:
+- course-point instructions from GPX/TCX when available;
+- automatically generated simple turn cues during route preprocessing on a PC;
+- optional local route recalculation only if benchmarks show it is practical.
+
+## Elevation
+
+The GT-I5700 does not provide a known pressure/barometric sensor, so GPS-derived altitude will be noisy.
+
+A better cycling solution is to preprocess the planned GPX route on a PC using elevation data. The phone can then display:
+- route profile;
+- ascent remaining;
+- current climb;
+- climb length;
+- distance to summit;
+- average gradient for the upcoming section.
+
+For free rides, total ascent should be treated as approximate unless a robust GPS-altitude filter is developed.
+
+## Recording
+
+Initial format: GPX.
+
+Requirements:
+- append-safe recording;
+- periodic flush to microSD;
+- recover a ride after power loss;
+- timestamped files;
+- ride summary stored separately.
+
+FIT export can be added later for easier import into cycling services, but GPX is simpler for initial bring-up.
+
+## Sensors and connectivity
+
+### Built into the phone
+
+Expected useful inputs:
+- GPS;
+- compass;
+- accelerometer;
+- physical keys;
+- battery status.
+
+Possible accelerometer uses:
+- wake screen on movement;
+- crash/event marker experiments;
+- rough-surface logging experiments.
+
+### Modern external cycling sensors
+
+The phone's Bluetooth generation predates BLE, and it has no native ANT+ radio. Therefore modern BLE/ANT+ heart-rate, speed, cadence and power sensors should not be part of the base MVP.
+
+Optional later solution: **SpicaBridge**.
+
+A small ESP32-class bridge can:
+1. pair with BLE heart-rate/speed/cadence/power sensors;
+2. normalize the readings;
+3. send a tiny telemetry stream to Spica over Bluetooth Classic SPP or Wi-Fi.
+
+Example protocol:
+
+```text
+HR,142
+CAD,88
+SPD,27.4
+PWR,214
+```
+
+This preserves Spica as the display/logger while delegating modern radio compatibility to inexpensive external hardware.
+
+## UI principles
+
+- 320x480 portrait first.
+- Very large digits.
+- High contrast.
+- No small touch targets while moving.
+- Physical-key page changes.
+- Minimal animation.
+- Screen refresh only as often as useful.
+- Map rendering and telemetry acquisition must be independent so map lag cannot interrupt ride recording.
+
+## Power
+
+The original battery is small by modern navigation standards and will likely have aged significantly.
+
+Power strategy:
+- keep cellular modem disabled unless explicitly required;
+- disable Wi-Fi/Bluetooth when unused;
+- GPS at a practical update interval;
+- reduced display brightness where readable;
+- screen-off data recording mode;
+- external USB power for long rides.
+
+Actual runtime must be measured on the user's physical battery; estimates should not be treated as product requirements.
+
+## Outdoor limitations
+
+The display is the largest practical risk. Independent historical reviews describe weak sunlight legibility.
+
+Therefore the bike UI should include:
+- white/black high-contrast themes;
+- very large typography;
+- optional mostly-text dashboard;
+- map page used when navigation is needed rather than permanently displayed;
+- physical buttons so operation does not depend on touchscreen visibility.
+
+Weather resistance and a secure handlebar mount are also hardware tasks, not software problems.
+
+## MVP definition
+
+SpicaBike v0.1 is successful when the physical GT-I5700 can:
+
+- boot SpicaOS;
+- acquire GPS;
+- show current speed;
+- show distance/time/average speed;
+- load a GPX route from microSD;
+- display that route over an offline map or simplified map layer;
+- show current position;
+- record a complete GPX ride;
+- save a ride summary;
+- perform START/STOP/page changes with physical buttons.
+
+No BLE sensor support, live Internet, route recalculation or barometric altitude is required for v0.1.
