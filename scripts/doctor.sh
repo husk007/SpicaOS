@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-required=(git make gcc g++ bc perl tar gzip bzip2 xz patch awk sed file rsync cpio unzip sha256sum)
+required=(git make gcc g++ bc perl tar gzip bzip2 xz patch awk sed file rsync cpio unzip sha256sum wget find getconf)
 missing=()
 
 for cmd in "${required[@]}"; do

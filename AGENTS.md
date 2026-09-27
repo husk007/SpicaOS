@@ -25,13 +25,13 @@ This file defines the working rules for autonomous or AI-assisted development of
 - Host scripts must use `set -euo pipefail`.
 - A build script must fail loudly rather than silently selecting an unverified target, compiler or image layout.
 - The initial kernel baseline is `tom3q/spica-3.0` with `gt_i5700_defconfig`.
-- The initial userspace target is ARM1176JZF-S/ARMv6.
+- The initial userspace target is ARM1176JZF-S/ARMv6 with a Linux 3.0 userspace ABI baseline.
 - Keep the root filesystem minimal until memory and storage measurements are taken on real hardware.
 
 ## Testing rules
 
+- Run `make check` for every change.
 - Run `make doctor` before build work.
-- Run shell syntax checks for changed shell scripts.
 - When hardware is unavailable, record device tests as BLOCKED rather than claiming success.
 - Record exact artifact hashes for anything tested on a physical phone.
 - For each bring-up step, capture the result in `docs/BRINGUP.md` or a dedicated test note.
