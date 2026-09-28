@@ -41,3 +41,7 @@ The next package is `WP-0A-03`: strengthen repository/preflight checks. Subseque
 ## Safety status
 
 There is intentionally no autonomous flash path. Any future operation that writes bootloader, radio, recovery, partition table or internal flash remains owner-controlled and MANUAL.
+
+## WP-0A-03
+
+Status: PARTIAL. Validation fixtures were added; the remaining repository preflight changes still need to be committed.
