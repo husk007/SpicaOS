@@ -29,7 +29,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-`WP-0A-03` repository/preflight checks are implemented in PR #4, but the package remains PARTIAL until ROADMAP/STATUS are synchronized and the PR is merged. `WP-0A-04` must not start before that.
+`WP-0A-03` repository/preflight checks are complete in PR #4. The next agent-actionable package after merge is `WP-0A-04`: Buildroot/rootfs reproducibility hardening.
 
 ## Current manual dependencies
 
@@ -44,4 +44,4 @@ There is intentionally no autonomous flash path. Any future operation that write
 
 ## WP-0A-03
 
-Status: PARTIAL pending documentation synchronization and merge of PR #4. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. Fresh host verification passed `make check`, `tests/preflight.sh` and `bash -n`; ShellCheck was not installed. `make doctor` was run and reported missing `bc`, so no cross-build was attempted. No physical GT-I5700 or install/recovery evidence is claimed.
+Status: DONE on merge of PR #4. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. In a fresh local checkout, `make check` passed, including `tests/preflight.sh` and `bash -n`. ShellCheck was unavailable. `make doctor` ran and reported missing `bc` and `cpio`, so no cross-build was attempted. No physical GT-I5700 or install/recovery evidence is claimed.
