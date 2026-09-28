@@ -29,7 +29,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-The next package is `WP-0A-04`: harden Buildroot/rootfs reproducibility. Subsequent autonomous work should move through host-testable service foundations and SpicaBike domain logic in `ROADMAP.md`.
+The next package is `WP-0A-03`: finish and merge repository/preflight checks. Subsequent autonomous work should move through host-testable service foundations and SpicaBike domain logic in `ROADMAP.md`.
 
 ## Current manual dependencies
 
@@ -44,4 +44,4 @@ There is intentionally no autonomous flash path. Any future operation that write
 
 ## WP-0A-03
 
-Status: DONE. Offline repository checks and deterministic validation fixtures are implemented.
+Status: PARTIAL. Offline repository checks and deterministic validation fixtures are implemented and host-tested; the package remains open until its branch state is merged consistently.
