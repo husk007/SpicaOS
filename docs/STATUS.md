@@ -29,7 +29,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-The next package is `WP-0A-03`: strengthen repository/preflight checks. Subsequent autonomous work should move through host-testable service foundations and SpicaBike domain logic in `ROADMAP.md`.
+`WP-0A-03` repository/preflight checks are complete in PR #4. The next agent-actionable package after merge is `WP-0A-04`: Buildroot/rootfs reproducibility hardening.
 
 ## Current manual dependencies
 
@@ -41,3 +41,7 @@ The next package is `WP-0A-03`: strengthen repository/preflight checks. Subseque
 ## Safety status
 
 There is intentionally no autonomous flash path. Any future operation that writes bootloader, radio, recovery, partition table or internal flash remains owner-controlled and MANUAL.
+
+## WP-0A-03
+
+Status: DONE on merge of PR #4. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. In a fresh local checkout, `make check` passed, including `tests/preflight.sh` and `bash -n`. ShellCheck was unavailable. `make doctor` ran and reported missing `bc` and `cpio`, so no cross-build was attempted. No physical GT-I5700 or install/recovery evidence is claimed.

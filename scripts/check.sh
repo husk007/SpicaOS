@@ -2,17 +2,26 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/scripts/lib/preflight.sh"
 
 while IFS= read -r -d '' script; do
   bash -n "$script"
-done < <(find "$ROOT/scripts" -type f -name '*.sh' -print0)
+done < <(find "$ROOT/scripts" "$ROOT/tests" -type f -name '*.sh' -print0)
 
-grep -qx 'BR2_arm=y' "$ROOT/config/buildroot_defconfig"
-grep -qx 'BR2_arm1176jzf_s=y' "$ROOT/config/buildroot_defconfig"
-grep -qx 'BR2_TOOLCHAIN_BUILDROOT_UCLIBC=y' "$ROOT/config/buildroot_defconfig"
-grep -qx 'BR2_DEFAULT_KERNEL_VERSION="3.0.101"' "$ROOT/config/buildroot_defconfig"
-grep -qx 'BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_3_0=y' "$ROOT/config/buildroot_defconfig"
+if command -v shellcheck >/dev/null 2>&1; then
+  mapfile -d '' shell_files < <(find "$ROOT/scripts" "$ROOT/tests" -type f -name '*.sh' -print0)
+  if (("${#shell_files[@]}")); then
+    shellcheck "${shell_files[@]}"
+  fi
+  printf 'ShellCheck: OK\n'
+else
+  printf 'ShellCheck: not installed; bash -n syntax checks completed.\n'
+fi
 
-grep -qx 'SPICA_KERNEL_REF=7f2697b92994821f5b6eb7723276d79b66978453' "$ROOT/config/versions.env"
+preflight_validate_versions "$ROOT/config/versions.env"
+preflight_validate_buildroot "$ROOT/config/buildroot_defconfig"
+preflight_validate_required_paths "$ROOT"
+preflight_validate_generated_ignores "$ROOT"
+bash "$ROOT/tests/preflight.sh"
 
 printf 'Repository checks: OK\n'
