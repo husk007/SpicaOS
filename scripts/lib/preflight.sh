@@ -69,10 +69,12 @@ preflight_validate_buildroot() {
   preflight_require_line "$file" 'BR2_arm=y' || return 1
   preflight_require_line "$file" 'BR2_arm1176jzf_s=y' || return 1
   preflight_require_line "$file" 'BR2_TOOLCHAIN_BUILDROOT_UCLIBC=y' || return 1
+  preflight_require_line "$file" 'BR2_REPRODUCIBLE=y' || return 1
   preflight_require_line "$file" 'BR2_KERNEL_HEADERS_VERSION=y' || return 1
   preflight_require_line "$file" 'BR2_DEFAULT_KERNEL_VERSION="3.0.101"' || return 1
   preflight_require_line "$file" 'BR2_PACKAGE_HOST_LINUX_HEADERS_CUSTOM_3_0=y' || return 1
   preflight_require_line "$file" 'BR2_INIT_BUSYBOX=y' || return 1
+  preflight_require_line "$file" '# BR2_UCLIBC_INSTALL_UTILS is not set' || return 1
   preflight_require_line "$file" 'BR2_TARGET_ROOTFS_CPIO=y' || return 1
 
   if grep -Eq '^BR2_TOOLCHAIN_BUILDROOT_(GLIBC|MUSL)=y$' "$file"; then
