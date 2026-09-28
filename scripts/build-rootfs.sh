@@ -24,7 +24,7 @@ grep -Fqx "BR2_ROOTFS_OVERLAY=\"$ROOT/rootfs/overlay\"" "$OUT/.config" || {
 }
 make -C "$BR" O="$OUT" -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
 
-"$ROOT/scripts/rootfs-manifest.sh" "$OUT" "$BR" "$ROOT/config/buildroot_defconfig"
+bash "$ROOT/scripts/rootfs-manifest.sh" "$OUT" "$BR" "$ROOT/config/buildroot_defconfig"
 
 printf 'Rootfs artifacts:\n'
 find "$OUT/images" -maxdepth 1 -type f -printf '  %f\n' | sort
