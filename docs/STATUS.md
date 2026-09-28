@@ -17,6 +17,7 @@ The primary product target is now the offline `SpicaBike` bicycle computer. Repo
 - minimal rootfs overlay with boot message and `spica-info`,
 - hardware, architecture, bring-up and bike-computer design notes,
 - canonical agent rules and package-based ROADMAP.
+- Buildroot reproducibility setting, post-configuration guard, and rootfs build hash manifest.
 
 ## Evidence currently available
 
@@ -29,7 +30,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-`WP-0A-03` repository/preflight checks are complete in PR #4. The next agent-actionable package after merge is `WP-0A-04`: Buildroot/rootfs reproducibility hardening.
+`WP-0A-04` repository work is complete. The next agent-actionable package is `WP-0A-05`: legacy kernel toolchain compatibility plan.
 
 ## Current manual dependencies
 
@@ -45,3 +46,9 @@ There is intentionally no autonomous flash path. Any future operation that write
 ## WP-0A-03
 
 Status: DONE on merge of PR #4. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. In a fresh local checkout, `make check` passed, including `tests/preflight.sh` and `bash -n`. ShellCheck was unavailable. `make doctor` ran and reported missing `bc` and `cpio`, so no cross-build was attempted. No physical GT-I5700 or install/recovery evidence is claimed.
+
+## WP-0A-04
+
+Repository scope: Buildroot 2024.02.1 configuration remains ARM1176JZF-S, uClibc-ng and Linux 3.0.101 headers. Explicitly enabled its experimental `BR2_REPRODUCIBLE` option and disabled the optional target-side uClibc utilities. The rootfs script checks the effective configuration after `olddefconfig`, rejects lost baseline settings, and writes `out/buildroot/images/BUILD-MANIFEST.txt` only after both expected images exist. The manifest records the Buildroot source commit plus SHA-256 of the input defconfig, effective `.config`, `rootfs.cpio.gz` and `rootfs.tar`. A failed build removes the previous manifest before starting.
+
+Host evidence: `make check` passed, including positive/negative config fixtures and a repeatable manifest test that also rejects a missing image. `bash -n` passed for the host scripts. ShellCheck was unavailable. `make doctor` was run and found missing `bc` and `cpio`; no rootfs cross-build, two-build byte comparison or GT-I5700 test was performed. Buildroot labels reproducibility experimental and limits it to matching output paths. Full build evidence remains in MANUAL WP-0A-06.
