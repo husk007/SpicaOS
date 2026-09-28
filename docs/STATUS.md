@@ -29,7 +29,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-The current package remains `WP-0A-03`: repository/preflight checks are implemented and host-verified, but PR #4 has not yet merged into `main`. Subsequent autonomous work should begin `WP-0A-04` only after that merge.
+`WP-0A-03` repository/preflight checks are complete in PR #4. The next autonomous package after merge is `WP-0A-04`.
 
 ## Current manual dependencies
 
@@ -44,4 +44,4 @@ There is intentionally no autonomous flash path. Any future operation that write
 
 ## WP-0A-03
 
-Status: PARTIAL until PR #4 is merged into `main`. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. A fresh isolated host reconstruction of the current preflight code passed `make check`; ShellCheck was not installed, and no cross-build or physical GT-I5700 evidence is claimed.
+Status: DONE for repository-side scope. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. Fresh host verification passed `make check`, `tests/preflight.sh` and `bash -n`; ShellCheck was not installed. `make doctor` was run and reported missing `bc`, so no cross-build was attempted. No physical GT-I5700 or install/recovery evidence is claimed.
