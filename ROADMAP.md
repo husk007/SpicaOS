@@ -41,7 +41,7 @@ Manual packages do not block selection of a later agent-actionable package when 
 - safe GitHub write/retry behavior,
 - physical/destructive work separated into MANUAL packages.
 
-### 🟡 WP-0A-03 — Repository quality/preflight checks
+### ✅ WP-0A-03 — Repository quality/preflight checks
 
 Goal: make mistakes cheap before expensive cross-builds.
 
@@ -424,6 +424,6 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0A-03 — Repository quality/preflight checks` remains the current package until PR #4 has synchronized status documentation and is merged into `main`.
+`WP-0A-04 — Buildroot/rootfs reproducibility hardening` is the next autonomous package after PR #4 is merged.
 
 The first physical action remains `WP-0A-07` and is MANUAL. The autonomous runner must not flash the phone.
