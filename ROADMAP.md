@@ -41,7 +41,7 @@ Manual packages do not block selection of a later agent-actionable package when 
 - safe GitHub write/retry behavior,
 - physical/destructive work separated into MANUAL packages.
 
-### ⬜ WP-0A-03 — Repository quality/preflight checks
+### 🟡 WP-0A-03 — Repository quality/preflight checks
 
 Goal: make mistakes cheap before expensive cross-builds.
 
