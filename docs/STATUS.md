@@ -29,7 +29,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-The next package is `WP-0A-04`: harden Buildroot/rootfs reproducibility. Subsequent autonomous work should move through host-testable service foundations and SpicaBike domain logic in `ROADMAP.md`.
+The current package remains `WP-0A-03`: repository/preflight checks are implemented and host-verified, but PR #4 has not yet merged into `main`. Subsequent autonomous work should begin `WP-0A-04` only after that merge.
 
 ## Current manual dependencies
 
@@ -44,4 +44,4 @@ There is intentionally no autonomous flash path. Any future operation that write
 
 ## WP-0A-03
 
-Status: DONE. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. A fresh isolated host reconstruction of the current preflight code passed `make check`; ShellCheck was not installed, and no cross-build or physical GT-I5700 evidence is claimed.
+Status: PARTIAL until PR #4 is merged into `main`. Offline repository checks, shell syntax validation, generated-directory checks and deterministic version/Buildroot fixtures are implemented. A fresh isolated host reconstruction of the current preflight code passed `make check`; ShellCheck was not installed, and no cross-build or physical GT-I5700 evidence is claimed.
