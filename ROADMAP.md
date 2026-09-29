@@ -53,7 +53,7 @@ Scope:
 - deterministic test fixtures for version/config parsing,
 - document actual checks in STATUS.
 
-### ⬜ WP-0A-04 — Buildroot/rootfs reproducibility hardening
+### ✅ WP-0A-04 — Buildroot/rootfs reproducibility hardening
 
 Scope:
 - audit current Buildroot config for ARMv6/Linux-3.0 compatibility,
@@ -424,6 +424,6 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0A-04 — Buildroot/rootfs reproducibility hardening` is the next autonomous package after PR #4 is merged.
+`WP-0A-05 — Legacy kernel toolchain compatibility plan` is the next autonomous package.
 
 The first physical action remains `WP-0A-07` and is MANUAL. The autonomous runner must not flash the phone.

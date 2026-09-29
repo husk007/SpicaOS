@@ -11,6 +11,13 @@ if preflight_validate_versions "$ROOT/tests/fixtures/versions-invalid.env" >/dev
 fi
 
 preflight_validate_buildroot "$ROOT/tests/fixtures/buildroot-valid.config"
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+sed '/^BR2_REPRODUCIBLE=y$/d' "$ROOT/tests/fixtures/buildroot-valid.config" > "$tmp"
+if preflight_validate_buildroot "$tmp" >/dev/null 2>&1; then
+  printf 'Expected missing reproducibility option to be rejected.\n' >&2
+  exit 1
+fi
 if preflight_validate_buildroot "$ROOT/tests/fixtures/buildroot-invalid.config" >/dev/null 2>&1; then
   printf 'Expected invalid Buildroot fixture to be rejected.\n' >&2
   exit 1

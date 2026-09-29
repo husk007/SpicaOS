@@ -23,5 +23,6 @@ preflight_validate_buildroot "$ROOT/config/buildroot_defconfig"
 preflight_validate_required_paths "$ROOT"
 preflight_validate_generated_ignores "$ROOT"
 bash "$ROOT/tests/preflight.sh"
+bash "$ROOT/tests/rootfs-manifest.sh"
 
 printf 'Repository checks: OK\n'

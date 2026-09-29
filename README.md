@@ -72,6 +72,8 @@ make package
 
 Generated files go to `out/`; downloaded sources go to `sources/`.
 
+After a successful rootfs build, `out/buildroot/images/` contains `rootfs.cpio.gz`, `rootfs.tar` and `BUILD-MANIFEST.txt`. The manifest records the exact Buildroot checkout commit and SHA-256 hashes for the input/effective configuration and both images. `out/artifacts/SHA256SUMS` records the images copied by `make package`. Run `make check` for offline config and manifest tests. The Buildroot reproducibility setting is experimental; matching hashes across independent builds have not yet been demonstrated.
+
 ## Important safety rule
 
 There is intentionally no `make flash` target. Do not flash generated artifacts until the device inventory, backup and recovery procedure in `docs/BRINGUP.md` has been completed on the actual GT-I5700.
