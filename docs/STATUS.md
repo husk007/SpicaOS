@@ -66,4 +66,6 @@ A full repository/ROADMAP comparison found and corrected these mismatches:
 - the SpicaBike MVP lacked explicit work packages for course selection/storage UX and direct appliance startup,
 - design-only later items (built-in motion/orientation sensors, laps/segments/turn cues, FIT export and vector/local-routing experiments) are now tracked as deferred work instead of remaining unowned prose.
 
+Verification performed for this audit: the modified preflight validator was syntax-checked and exercised in a local minimal fixture harness; the valid ARM1176/EABI/VFPv2 configuration passed, while configurations with EABI or VFPv2 removed were rejected. A full repository `make check` was not rerun from the private GitHub checkout in this environment.
+
 No application feature was marked complete by this audit. The next normal autonomous package remains WP-0A-05.
