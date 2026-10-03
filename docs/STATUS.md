@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-09-28
+Last updated: 2026-10-03
 
 ## Project state
 
@@ -16,15 +16,16 @@ The primary product target is now the offline `SpicaBike` bicycle computer. Repo
 - source-fetch, rootfs, kernel and packaging script skeletons,
 - minimal rootfs overlay with boot message and `spica-info`,
 - hardware, architecture, bring-up and bike-computer design notes,
-- canonical agent rules and package-based ROADMAP.
-- Buildroot reproducibility setting, post-configuration guard, and rootfs build hash manifest.
+- canonical agent rules and package-based ROADMAP,
+- Buildroot reproducibility setting, post-configuration guard, and rootfs build hash manifest,
+- explicit Buildroot ARM EABI + VFPv2 post-configuration guards and negative fixtures.
 
 ## Evidence currently available
 
 - Repository/static evidence: present for the checked-in bootstrap/configuration.
 - Host build evidence: not yet recorded as a clean successful rootfs + kernel build.
-- Physical GT-I5700 evidence: none for SpicaOS.
-- Flash/install/recovery evidence: none.
+- Physical GT-I5700 evidence: limited non-destructive USB evidence exists. Normal Android boot enumerated as Samsung `04e8:681c` with `ttyACM0`; Download Mode enumerated as `04e8:6601`. Heimdall detected the device but its PIT/protocol initialization failed with `Unexpected handshake response!`. No SpicaOS boot is claimed.
+- Flash/install/recovery evidence: none; no internal write was performed.
 
 Do not infer a successful build or device boot from the existence of scripts/configuration.
 
@@ -35,9 +36,10 @@ Do not infer a successful build or device boot from the existence of scripts/con
 ## Current manual dependencies
 
 - clean Linux/WSL2 cross-build evidence,
-- inventory of the actual GT-I5700,
+- remaining physical inventory: firmware/baseband/build, recovery-mode behavior, partition/layout evidence and exact boot/recovery constraints,
 - tested stock recovery/restore procedure before any internal flash,
-- physical framebuffer/input/GPS/microSD/power evidence.
+- physical framebuffer/input/GPS/microSD/power evidence,
+- verified GT-I5700 target-adapter bindings after that evidence is captured.
 
 ## Safety status
 
@@ -49,6 +51,19 @@ Status: DONE on merge of PR #4. Offline repository checks, shell syntax validati
 
 ## WP-0A-04
 
-Repository scope: Buildroot 2024.02.1 configuration remains ARM1176JZF-S, uClibc-ng and Linux 3.0.101 headers. Explicitly enabled its experimental `BR2_REPRODUCIBLE` option and disabled the optional target-side uClibc utilities. The rootfs script checks the effective configuration after `olddefconfig`, rejects lost baseline settings, and writes `out/buildroot/images/BUILD-MANIFEST.txt` only after both expected images exist. The manifest records the Buildroot source commit plus SHA-256 of the input defconfig, effective `.config`, `rootfs.cpio.gz` and `rootfs.tar`. A failed build removes the previous manifest before starting.
+Repository scope: Buildroot 2024.02.1 configuration remains ARM1176JZF-S, ARM EABI with VFPv2, uClibc-ng and Linux 3.0.101 headers. Explicitly enabled its experimental `BR2_REPRODUCIBLE` option and disabled the optional target-side uClibc utilities. The rootfs script checks the effective configuration after `olddefconfig`, including the ARM EABI/VFPv2 selections, rejects lost baseline settings, and writes `out/buildroot/images/BUILD-MANIFEST.txt` only after both expected images exist. The manifest records the Buildroot source commit plus SHA-256 of the input defconfig, effective `.config`, `rootfs.cpio.gz` and `rootfs.tar`. A failed build removes the previous manifest before starting.
 
 Host evidence: `make check` passed, including positive/negative config fixtures and a repeatable manifest test that also rejects a missing image. `bash -n` passed for the host scripts. ShellCheck was unavailable. `make doctor` was run and found missing `bc` and `cpio`; no rootfs cross-build, two-build byte comparison or GT-I5700 test was performed. Buildroot labels reproducibility experimental and limits it to matching output paths. Full build evidence remains in MANUAL WP-0A-06.
+
+## Audit 2026-10-03 — ROADMAP/code alignment
+
+A full repository/ROADMAP comparison found and corrected these mismatches:
+
+- the effective Buildroot validator did not enforce the configured ARM EABI and VFPv2 selections; guards and negative fixtures were added,
+- `apps/bike/README.md` still referenced the retired pre-WP roadmap label `P10`,
+- physical USB/Download Mode evidence from 2026-09-29 was missing from bring-up/status documentation,
+- the roadmap lacked the post-bring-up package that binds host-tested services to verified GT-I5700 device paths,
+- the SpicaBike MVP lacked explicit work packages for course selection/storage UX and direct appliance startup,
+- design-only later items (built-in motion/orientation sensors, laps/segments/turn cues, FIT export and vector/local-routing experiments) are now tracked as deferred work instead of remaining unowned prose.
+
+No application feature was marked complete by this audit. The next normal autonomous package remains WP-0A-05.
