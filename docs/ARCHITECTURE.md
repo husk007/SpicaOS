@@ -6,7 +6,7 @@ SpicaOS separates the project into four layers:
 
 1. **Boot/kernel layer** - the historical Linux 3.0 GT-I5700/S3C6410 board support.
 2. **Minimal userspace** - Buildroot + BusyBox, initially without a desktop environment.
-3. **Hardware services** - small processes/scripts for networking, power, GPS, audio and sensors as those devices are validated.
+3. **Hardware services** - small interfaces plus host replay/simulation adapters and, only after physical evidence exists, GT-I5700 target adapters for networking, power, GPS, input, display, storage, audio and sensors.
 4. **Spica shell** - a full-screen 320x480 UI designed for appliance-style use.
 
 The project deliberately avoids a modern Android framework because memory, CPU and graphics overhead would work against the goal of a responsive dedicated device.
@@ -28,6 +28,10 @@ The initial rootfs contains BusyBox plus a tiny diagnostic overlay. Networking d
 ## Graphics
 
 The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.
+
+Hardware-facing paths such as framebuffer nodes, input event devices, battery sysfs entries and GPS protocol/device bindings must come from recorded GT-I5700 bring-up evidence. Domain code and host tests must not depend on guessed Linux device numbers or Samsung-specific userspace behavior.
+
+For the first SpicaBike release, the minimal userspace may start SpicaBike directly. A general multi-module SpicaOS launcher is a later shell/polish feature and is not required to prove the bicycle-computer MVP.
 
 ## Artifact policy
 
