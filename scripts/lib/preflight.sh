@@ -95,14 +95,26 @@ preflight_validate_required_paths() {
     ROADMAP.md
     config/buildroot_defconfig
     config/versions.env
+    apps/bike/README.md
     docs/ARCHITECTURE.md
     docs/BIKE_COMPUTER.md
+    docs/BRINGUP.md
     docs/HARDWARE.md
+    docs/SOURCES.md
     docs/STATUS.md
+    rootfs/overlay/etc/init.d/S10spicaos
+    rootfs/overlay/etc/motd
+    rootfs/overlay/usr/bin/spica-info
+    scripts/build-kernel.sh
+    scripts/build-rootfs.sh
     scripts/check.sh
     scripts/doctor.sh
     scripts/fetch-sources.sh
+    scripts/lib/preflight.sh
+    scripts/package-artifacts.sh
+    scripts/rootfs-manifest.sh
     tests/preflight.sh
+    tests/rootfs-manifest.sh
     tests/fixtures/buildroot-valid.config
     tests/fixtures/buildroot-invalid.config
     tests/fixtures/versions-valid.env
