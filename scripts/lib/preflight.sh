@@ -68,6 +68,8 @@ preflight_validate_buildroot() {
 
   preflight_require_line "$file" 'BR2_arm=y' || return 1
   preflight_require_line "$file" 'BR2_arm1176jzf_s=y' || return 1
+  preflight_require_line "$file" 'BR2_ARM_EABI=y' || return 1
+  preflight_require_line "$file" 'BR2_ARM_FPU_VFPV2=y' || return 1
   preflight_require_line "$file" 'BR2_TOOLCHAIN_BUILDROOT_UCLIBC=y' || return 1
   preflight_require_line "$file" 'BR2_REPRODUCIBLE=y' || return 1
   preflight_require_line "$file" 'BR2_KERNEL_HEADERS_VERSION=y' || return 1
