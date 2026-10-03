@@ -162,8 +162,22 @@ Verify on the actual phone, non-destructively where possible:
 - `/proc`, `/sys`, `/dev`,
 - framebuffer discovery,
 - input discovery,
-- microSD discovery,
+- microSD/block-device discovery,
+- GPS device/protocol/NMEA availability discovery,
+- battery/charging/power-supply path discovery,
 - RAM usage and startup timing.
+
+### ⛔ BLOCKED WP-0B-08 — Verified GT-I5700 target adapters
+
+Dependency: physical paths/protocols required by each adapter must first be recorded by WP-0B-07. Host/domain work must not guess them.
+
+Scope:
+- implement target adapters for the verified framebuffer, input, storage, battery/power, clock and GPS paths,
+- keep target bindings behind the Gate 0B service interfaces,
+- preserve host simulation/replay adapters,
+- fail explicitly when a verified device/service is unavailable,
+- add integration checks that can run against captured/replayed device evidence where practical,
+- do not hard-code guessed event numbers, sysfs paths or proprietary GPS behavior.
 
 ---
 
@@ -233,8 +247,9 @@ Scope:
 Scope:
 - draw loaded course on map,
 - current position/heading,
-- distance to course,
+- distance to course and bearing/back-to-course guidance,
 - off-course warning with hysteresis,
+- distance remaining, route progress and estimated time to route end when route data permits,
 - distance to next route point/cue when data permits,
 - replay/simulated route tests.
 
@@ -257,10 +272,33 @@ Scope:
 - atomic persistence using Gate 0B storage primitive,
 - no cloud/backend dependency.
 
-### 🧑 MANUAL WP-1-10 — SpicaBike physical ride validation
+### ⬜ WP-1-10 — Course selection and ride-storage UX
+
+Scope:
+- list/select GPX courses from microSD/local storage,
+- explicit free-ride path with no course selected,
+- remember the last/recent course without making it mandatory,
+- clear handling for missing/corrupt course files and unavailable/full storage,
+- deterministic ride-file naming and saved-summary metadata presentation,
+- physical-key-first selection flow with touch as an optional convenience.
+
+### ⬜ WP-1-11 — Direct SpicaBike appliance startup
+
+Scope:
+- start SpicaBike directly from the minimal userspace once required services are available,
+- keep a safe diagnostic/fallback path when the application cannot start,
+- do not require a desktop environment or network service,
+- preserve bounded startup and low-memory behavior,
+- keep the later multi-module SpicaOS launcher optional rather than an MVP dependency.
+
+### 🧑 MANUAL WP-1-12 — SpicaBike physical ride validation
+
+Dependency: verified target adapters from WP-0B-08 plus the repository-side Gate 1 packages used by the ride flow.
 
 Verify on GT-I5700:
 - real GPS fixes,
+- direct boot/start into the SpicaBike ride flow,
+- route selection from microSD and free-ride flow,
 - screen/key usability,
 - GPX recording to microSD,
 - 30+ minute ride stability,
@@ -272,9 +310,9 @@ Verify on GT-I5700:
 
 ## GATE 2 — Connectivity and optional sensor expansion
 
-This gate is intentionally after a useful offline bike-computer MVP.
+This gate is intentionally post-MVP and non-blocking for the first offline SpicaBike release. Its autonomous packages stay deferred until an offline release candidate has reached Gate 4, unless the user explicitly selects this gate.
 
-### ⬜ WP-2-01 — Wi-Fi/Bluetooth userspace contracts
+### ⏸ WP-2-01 — Wi-Fi/Bluetooth userspace contracts
 
 Scope:
 - isolate connectivity state from application domain,
@@ -283,7 +321,7 @@ Scope:
 - no proprietary blob redistribution,
 - host state-machine tests.
 
-### ⬜ WP-2-02 — SpicaBridge protocol
+### ⏸ WP-2-02 — SpicaBridge protocol
 
 Goal: optional bridge for modern BLE cycling sensors without making the base product dependent on it.
 
@@ -294,7 +332,7 @@ Scope:
 - invalid/stale sensor handling,
 - replay fixtures and compatibility notes.
 
-### ⬜ WP-2-03 — External sensor data integration
+### ⏸ WP-2-03 — External sensor data integration
 
 Scope:
 - merge optional sensor data into ride model,
@@ -303,11 +341,21 @@ Scope:
 - ride remains usable when bridge disappears,
 - no false native BLE/ANT+ claim for GT-I5700.
 
-### 🧑 MANUAL WP-2-04 — Physical connectivity/sensor evidence
+### ⏸ WP-2-04 — Built-in compass/accelerometer integration
+
+Scope:
+- expose optional orientation/motion data behind a small service interface,
+- use compass heading only where it improves low-speed/navigation behavior and physical evidence supports it,
+- keep accelerometer uses such as wake-on-movement or ride-event markers optional,
+- add replay/simulation fixtures,
+- do not make motion sensors a dependency for core GPS ride recording.
+
+### 🧑 MANUAL WP-2-05 — Physical connectivity/sensor evidence
 
 - Wi-Fi firmware/NVRAM obtained legally by owner,
 - Wi-Fi DHCP,
 - Bluetooth/rfkill,
+- built-in compass/accelerometer device evidence,
 - optional ESP32 bridge test,
 - reconnect/power observations.
 
@@ -328,8 +376,10 @@ Scope:
 
 Scope:
 - dim/blank policy,
+- screen-off ride recording without losing GPS/log state,
 - wake on essential input,
 - external USB-power state,
+- keep cellular/network radios disabled unless an enabled feature needs them,
 - ride-safe prevention of accidental sleep/exit,
 - high-contrast mode and burn/power-conscious refresh behavior.
 
@@ -399,6 +449,22 @@ Only after the base shell and networking are stable.
 ### ⏸ WP-FUTURE-03 — Offline media/control module
 
 Only after audio/storage support is physically verified.
+
+### ⏸ WP-FUTURE-04 — Advanced ride/navigation features
+
+Later, after the MVP is stable:
+- target-average/pace comparison,
+- laps and manual segments,
+- richer GPX/TCX course-point instructions,
+- host-side generation of simple turn cues.
+
+### ⏸ WP-FUTURE-05 — FIT and service-friendly export
+
+Add FIT or other export formats only after GPX recording/recovery is stable and resource cost is measured.
+
+### ⏸ WP-FUTURE-06 — Vector maps and local-routing experiments
+
+Only after framebuffer/RAM benchmarks exist. Keep raster/offline course navigation as the supported MVP path; local route calculation remains experimental.
 
 ---
 
