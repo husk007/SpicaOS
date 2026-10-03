@@ -243,6 +243,23 @@ Therefore the bike UI should include:
 
 Weather resistance and a secure handlebar mount are also hardware tasks, not software problems.
 
+## Roadmap traceability
+
+The product requirements above are tracked explicitly in `ROADMAP.md`:
+
+- GPS/NMEA and host replay: WP-0B-02; verified phone bindings: WP-0B-08 after physical bring-up.
+- Ride state, speed, distance and time metrics: WP-1-01.
+- Crash-resilient GPX recording and ride summary: WP-1-02.
+- 320x480 dashboard and physical-key operation: WP-1-03 and WP-1-04.
+- GPX course parsing, offline maps, route progress/off-course guidance and elevation: WP-1-05 through WP-1-08.
+- Settings/persistence plus route selection and ride-storage UX: WP-1-09 and WP-1-10.
+- Direct appliance-style startup into SpicaBike: WP-1-11.
+- Physical ride acceptance: WP-1-12.
+- Wi-Fi/Bluetooth, SpicaBridge, external sensors and optional built-in compass/accelerometer use: deferred Gate 2.
+- Laps/segments, richer turn cues, FIT export and vector/local-routing experiments: deferred FUTURE packages.
+
+This mapping keeps design ideas from silently becoming untracked requirements.
+
 ## MVP definition
 
 SpicaBike v0.1 is successful when the physical GT-I5700 can:
