@@ -185,7 +185,7 @@ Scope:
 
 ## GATE 1 — SpicaBike MVP
 
-Dependency: repository-side Gate 0B foundations required by each package.
+Dependency: the host-testable Gate 0B foundations required by each package. Repository-side SpicaBike work may continue while WP-0B-08 is blocked on physical evidence; only physical ride validation (WP-1-12) explicitly requires the verified target adapters.
 
 ### ⬜ WP-1-01 — Ride state machine and core metrics
 
@@ -408,6 +408,8 @@ Measure on device:
 
 ## GATE 4 — Installation and releases
 
+Repository packaging/documentation may proceed before every MANUAL check is complete, but no artifact may be described as a physically verified/flashable SpicaBike release candidate until WP-0A-07 recovery prerequisites and WP-1-12 physical ride validation are complete.
+
 ### ⬜ WP-4-01 — Release artifact contract
 
 Scope:
@@ -428,6 +430,8 @@ Scope:
 - artifact/hash verification before any manual install.
 
 ### 🧑 MANUAL WP-4-03 — Installation/upgrade/recovery evidence
+
+Dependency: completed recovery baseline from WP-0A-07 and a physically validated SpicaBike flow from WP-1-12.
 
 Requires owner and actual GT-I5700:
 - tested backup,
