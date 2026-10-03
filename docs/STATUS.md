@@ -60,6 +60,7 @@ Host evidence: `make check` passed, including positive/negative config fixtures 
 A full repository/ROADMAP comparison found and corrected these mismatches:
 
 - the effective Buildroot validator did not enforce the configured ARM EABI and VFPv2 selections; guards and negative fixtures were added,
+- the required-path repository check omitted several canonical build/bring-up/overlay files; its inventory was expanded,
 - `apps/bike/README.md` still referenced the retired pre-WP roadmap label `P10`,
 - physical USB/Download Mode evidence from 2026-09-29 was missing from bring-up/status documentation,
 - the roadmap lacked the post-bring-up package that binds host-tested services to verified GT-I5700 device paths,
