@@ -85,6 +85,8 @@ Verify:
 
 ### 🧑 MANUAL WP-0A-07 — Physical device inventory and recovery baseline
 
+Partial evidence already exists: normal-boot and Download Mode USB enumeration plus the failed Heimdall PIT/protocol handshake are recorded in `docs/BRINGUP.md`. The package remains incomplete.
+
 Before any internal flash:
 - current firmware/build,
 - recovery and download/USB modes,
@@ -492,4 +494,4 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 `WP-0A-05 — Legacy kernel toolchain compatibility plan` is the next autonomous package.
 
-The first physical action remains `WP-0A-07` and is MANUAL. The autonomous runner must not flash the phone.
+The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.
