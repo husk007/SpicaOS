@@ -15,6 +15,8 @@ Important paths:
 - `drivers/misc/spica_dpram.c`
 - `sound/soc/samsung/gt_i5700_ak4671_max9877.c`
 
+The pinned tree identifies itself as Linux 3.0.101. Its GT-I5700 defconfig enables ARMv6, AEABI, VFP, stack protector and ARM unwind support. The ARM build logic uses normal kbuild compiler-option probes; modern-toolchain compatibility still requires a real cross-build.
+
 ## OpenFIMG
 
 Repository: https://github.com/tom3q/openfimg
@@ -39,4 +41,6 @@ Pinned tag: `2024.02.1`
 
 Buildroot 2024.02.1 still exposes the `arm1176jzf-s` target and permits custom Linux 3.0.x userspace headers. SpicaOS pins headers to `3.0.101` and selects uClibc-ng because modern glibc in this Buildroot release requires kernel headers >= 3.2.
 
-Kernel compiler compatibility remains a separate validation item: the GCC produced by modern Buildroot may be too new for the historical Linux 3.0 device tree.
+For the kernel-build baseline, the Buildroot configuration explicitly selects GCC 12.x and binutils 2.40. In Buildroot 2024.02.1 those choices resolve to GCC 12.3.0 and GNU binutils 2.40. These versions are a reproducible first-attempt baseline, not yet successful-kernel-build evidence.
+
+See `docs/KERNEL_TOOLCHAIN.md` for the compatibility, fallback and patch policy.
