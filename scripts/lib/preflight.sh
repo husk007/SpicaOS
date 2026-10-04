@@ -71,6 +71,8 @@ preflight_validate_buildroot() {
   preflight_require_line "$file" 'BR2_ARM_EABI=y' || return 1
   preflight_require_line "$file" 'BR2_ARM_FPU_VFPV2=y' || return 1
   preflight_require_line "$file" 'BR2_TOOLCHAIN_BUILDROOT_UCLIBC=y' || return 1
+  preflight_require_line "$file" 'BR2_GCC_VERSION_12_X=y' || return 1
+  preflight_require_line "$file" 'BR2_BINUTILS_VERSION_2_40_X=y' || return 1
   preflight_require_line "$file" 'BR2_REPRODUCIBLE=y' || return 1
   preflight_require_line "$file" 'BR2_KERNEL_HEADERS_VERSION=y' || return 1
   preflight_require_line "$file" 'BR2_DEFAULT_KERNEL_VERSION="3.0.101"' || return 1
@@ -81,6 +83,14 @@ preflight_validate_buildroot() {
 
   if grep -Eq '^BR2_TOOLCHAIN_BUILDROOT_(GLIBC|MUSL)=y$' "$file"; then
     preflight_fail "Buildroot libc changed away from the pinned uClibc baseline"
+    return 1
+  fi
+  if grep -Eq '^BR2_GCC_VERSION_(11_X|13_X)=y$' "$file"; then
+    preflight_fail "Buildroot GCC changed away from the pinned 12.x baseline"
+    return 1
+  fi
+  if grep -Eq '^BR2_BINUTILS_VERSION_(2_39_X|2_41_X)=y$' "$file"; then
+    preflight_fail "Buildroot binutils changed away from the pinned 2.40 baseline"
     return 1
   fi
 }
@@ -100,6 +110,7 @@ preflight_validate_required_paths() {
     docs/BIKE_COMPUTER.md
     docs/BRINGUP.md
     docs/HARDWARE.md
+    docs/KERNEL_TOOLCHAIN.md
     docs/SOURCES.md
     docs/STATUS.md
     rootfs/overlay/etc/init.d/S10spicaos
