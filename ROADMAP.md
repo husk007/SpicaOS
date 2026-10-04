@@ -62,7 +62,7 @@ Scope:
 - document artifact layout and hashes,
 - add host-side checks that do not require the phone.
 
-### ⬜ WP-0A-05 — Legacy kernel toolchain compatibility plan
+### ✅ WP-0A-05 — Legacy kernel toolchain compatibility plan
 
 Scope:
 - audit Linux 3.0 build assumptions against the selected compiler/binutils,
@@ -496,6 +496,6 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0A-05 — Legacy kernel toolchain compatibility plan` is the next autonomous package.
+`WP-0B-01 — Service/API skeleton and simulator boundary` is the next autonomous package.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.
