@@ -1,12 +1,12 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-03
+Last updated: 2026-10-04
 
 ## Project state
 
 SpicaOS is in repository/bootstrap and host-build preparation. No physical-device SpicaOS boot, flash or ride test is claimed.
 
-The primary product target is now the offline `SpicaBike` bicycle computer. Repository work should prefer host-testable domain logic and hardware abstractions so progress can continue safely before the GT-I5700 bring-up is complete.
+The primary product target is the offline `SpicaBike` bicycle computer. Repository work should prefer host-testable domain logic and hardware abstractions so progress can continue safely before the GT-I5700 bring-up is complete.
 
 ## Implemented in the repository
 
@@ -18,11 +18,13 @@ The primary product target is now the offline `SpicaBike` bicycle computer. Repo
 - hardware, architecture, bring-up and bike-computer design notes,
 - canonical agent rules and package-based ROADMAP,
 - Buildroot reproducibility setting, post-configuration guard, and rootfs build hash manifest,
-- explicit Buildroot ARM EABI + VFPv2 post-configuration guards and negative fixtures.
+- explicit Buildroot ARM EABI + VFPv2 post-configuration guards and negative fixtures,
+- explicit GCC 12.x/binutils 2.40 Buildroot toolchain pinning for the first legacy-kernel attempt,
+- deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting.
 
 ## Evidence currently available
 
-- Repository/static evidence: present for the checked-in bootstrap/configuration.
+- Repository/static evidence: present for the checked-in bootstrap/configuration and toolchain policy.
 - Host build evidence: not yet recorded as a clean successful rootfs + kernel build.
 - Physical GT-I5700 evidence: limited non-destructive USB evidence exists. Normal Android boot enumerated as Samsung `04e8:681c` with `ttyACM0`; Download Mode enumerated as `04e8:6601`. Heimdall detected the device but its PIT/protocol initialization failed with `Unexpected handshake response!`. No SpicaOS boot is claimed.
 - Flash/install/recovery evidence: none; no internal write was performed.
@@ -31,7 +33,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-`WP-0A-04` repository work is complete. The next agent-actionable package is `WP-0A-05`: legacy kernel toolchain compatibility plan.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. The next agent-actionable package is `WP-0B-01`: service/API skeleton and simulator boundary. The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -55,6 +57,26 @@ Repository scope: Buildroot 2024.02.1 configuration remains ARM1176JZF-S, ARM EA
 
 Host evidence: `make check` passed, including positive/negative config fixtures and a repeatable manifest test that also rejects a missing image. `bash -n` passed for the host scripts. ShellCheck was unavailable. `make doctor` was run and found missing `bc` and `cpio`; no rootfs cross-build, two-build byte comparison or GT-I5700 test was performed. Buildroot labels reproducibility experimental and limits it to matching output paths. Full build evidence remains in MANUAL WP-0A-06.
 
+## WP-0A-05
+
+Status: DONE for repository scope on this branch, pending PR merge.
+
+Audit results:
+- the pinned kernel is Linux 3.0.101,
+- `gt_i5700_defconfig` enables ARMv6, AEABI, VFP, stack protector and ARM unwind,
+- the ARM kbuild logic explicitly selects ARM mode/ARMv6 and uses compiler-option probes,
+- Buildroot 2024.02.1 defaults selected for this target resolve to GCC 12.3.0 and binutils 2.40.
+
+Repository changes:
+- `config/buildroot_defconfig` now explicitly selects GCC 12.x and binutils 2.40 instead of relying on release defaults,
+- preflight rejects loss/change of those selections and fixtures cover the pins,
+- `scripts/build-kernel.sh` no longer silently takes an arbitrary first `arm*-gcc`; zero or multiple Buildroot candidates fail loudly,
+- an explicit `CROSS_COMPILE` override remains possible but is clearly identified as an override,
+- the default Buildroot path verifies ARM target, GCC 12.x and binutils 2.40 and records the exact compiler/linker fingerprint in `out/kernel/TOOLCHAIN.txt`,
+- `docs/KERNEL_TOOLCHAIN.md` defines the failure, fallback and minimal-patch policy.
+
+Verification performed for this package: `make check` passed in an isolated local reconstruction using the current branch scripts/config/fixtures and the repository required-path contract; `bash -n scripts/build-kernel.sh` passed. ShellCheck was not available in that environment. No rootfs/kernel cross-build was performed, so GCC 12.3.0/binutils 2.40 remain a reproducible first-attempt baseline rather than proven kernel-build compatibility. No compatibility patch was added because no concrete compiler failure has yet been observed. Cross-build evidence remains MANUAL WP-0A-06.
+
 ## Audit 2026-10-03 — ROADMAP/code alignment
 
 A full repository/ROADMAP comparison found and corrected these mismatches:
@@ -67,6 +89,6 @@ A full repository/ROADMAP comparison found and corrected these mismatches:
 - the SpicaBike MVP lacked explicit work packages for course selection/storage UX and direct appliance startup,
 - design-only later items (built-in motion/orientation sensors, laps/segments/turn cues, FIT export and vector/local-routing experiments) are now tracked as deferred work instead of remaining unowned prose.
 
-Verification performed for this audit: the modified preflight validator was syntax-checked and exercised in a local minimal fixture harness; the valid ARM1176/EABI/VFPv2 configuration passed, while configurations with EABI or VFPv2 removed were rejected. A full repository `make check` was not rerun from the private GitHub checkout in this environment.
+Verification performed for that audit: the modified preflight validator was syntax-checked and exercised in a local minimal fixture harness; the valid ARM1176/EABI/VFPv2 configuration passed, while configurations with EABI or VFPv2 removed were rejected. A full repository `make check` was not rerun from the private GitHub checkout in that environment.
 
-No application feature was marked complete by this audit. The next normal autonomous package remains WP-0A-05.
+No application feature was marked complete by that audit.
