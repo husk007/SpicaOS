@@ -25,6 +25,14 @@ The target kernel is from the Linux 3.0 era, so the userspace toolchain must not
 
 The initial rootfs contains BusyBox plus a tiny diagnostic overlay. Networking daemons, SSH, graphics libraries and application frameworks should be added only when their bring-up package requires them.
 
+## Hardware-service boundary
+
+SpicaBike talks to hardware through small C interfaces for clock, storage, display, logical input, power and GPS. The interface layer owns lifecycle/error semantics while adapters own device-specific I/O.
+
+The repository provides a bounded deterministic host simulator for these services. Replay/simulation can therefore exercise application logic before the physical GT-I5700 paths are known. The simulator is evidence for the interface behavior only; it is not evidence that a phone framebuffer, key, battery, storage or GPS binding works.
+
+Target adapters remain separate and must use only paths/protocols recorded during physical bring-up. No guessed event numbers, sysfs nodes or proprietary GPS assumptions belong in the domain layer.
+
 ## Graphics
 
 The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.
