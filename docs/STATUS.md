@@ -20,7 +20,8 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - Buildroot reproducibility setting, post-configuration guard, and rootfs build hash manifest,
 - explicit Buildroot ARM EABI + VFPv2 post-configuration guards and negative fixtures,
 - explicit GCC 12.x/binutils 2.40 Buildroot toolchain pinning for the first legacy-kernel attempt,
-- deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting,\n- host-testable SpicaBike service contracts plus a bounded deterministic simulator.
+- deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting,
+- host-testable SpicaBike service contracts plus a bounded deterministic simulator.
 
 ## Evidence currently available
 
