@@ -34,7 +34,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`, and `WP-0B-01` provides the host-testable service/simulator foundation. The next agent-actionable package is `WP-0B-02`: GPS/NMEA service with replay tests. The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. `WP-0B-01` provides the host-testable service/simulator foundation and `WP-0B-02` adds the GPS/NMEA replay adapter. The next agent-actionable package is `WP-0B-03`: input event abstraction. The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -93,3 +93,9 @@ A full repository/ROADMAP comparison found and corrected these mismatches:
 Verification performed for that audit: the modified preflight validator was syntax-checked and exercised in a local minimal fixture harness; the valid ARM1176/EABI/VFPv2 configuration passed, while configurations with EABI or VFPv2 removed were rejected. A full repository `make check` was not rerun from the private GitHub checkout in that environment.
 
 No application feature was marked complete by that audit.
+
+## WP-0B-02 — GPS/NMEA service with replay tests
+
+Repository scope is complete: bounded RMC/GGA parsing, checksum/framing validation, GPS fix fields, invalid/stale handling, deterministic replay fixtures and a generic byte-source boundary without GT-I5700-specific assumptions.
+
+Verification: `make -C apps/bike/gps test` was run against this branch implementation and returned `Spica NMEA GPS host tests: OK` using C99 with `-Wall -Wextra -Werror -pedantic -O2`. A fresh full `make check` could not be run later because the local checkout could not resolve `github.com`, so it is not recorded as passed. No cross-build or physical GT-I5700 GPS test was performed.
