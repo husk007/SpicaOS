@@ -110,7 +110,7 @@ Scope:
 - define lifecycle/error semantics,
 - add a tiny host harness to exercise services without GT-I5700 hardware.
 
-### ⬜ WP-0B-02 — GPS/NMEA service with replay tests
+### ✅ WP-0B-02 — GPS/NMEA service with replay tests
 
 Scope:
 - ingest representative NMEA sentences/stream framing,
@@ -118,6 +118,12 @@ Scope:
 - reject/flag invalid or stale fixes,
 - deterministic replay fixtures,
 - no Samsung proprietary GPS dependency in the domain API.
+
+Repository evidence:
+- bounded RMC/GGA decoder behind a generic byte-source adapter,
+- checksum/framing validation, invalid-fix handling and monotonic stale reporting,
+- deterministic host replay fixture covering GP/GN talkers, RMC/GGA field fusion and invalid status,
+- no device node, Samsung library or proprietary GPS path is assumed.
 
 ### ⬜ WP-0B-03 — Input event abstraction
 
@@ -496,6 +502,6 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0B-02 — GPS/NMEA service with replay tests` is the next autonomous package.
+`WP-0B-03 — Input event abstraction` is the next autonomous package.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.

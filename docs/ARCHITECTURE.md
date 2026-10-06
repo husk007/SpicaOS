@@ -33,6 +33,8 @@ The repository provides a bounded deterministic host simulator for these service
 
 Target adapters remain separate and must use only paths/protocols recorded during physical bring-up. No guessed event numbers, sysfs nodes or proprietary GPS assumptions belong in the domain layer.
 
+The first GPS implementation follows that boundary: a bounded NMEA RMC/GGA decoder consumes a generic byte source, fuses position/time/speed/course/altitude/fix-quality fields into the common GPS fix, validates NMEA checksums, and uses the monotonic clock service to flag stale data. The byte source is intentionally not bound to a device node or Samsung library; the physical GT-I5700 binding remains deferred until bring-up records what the phone actually exposes.
+
 ## Graphics
 
 The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.
