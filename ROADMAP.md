@@ -101,7 +101,7 @@ Before any internal flash:
 
 Repository-side work in this gate may proceed before physical bring-up when hardware access is abstracted behind interfaces and replay fixtures.
 
-### ⬜ WP-0B-01 — Service/API skeleton and simulator boundary
+### ✅ WP-0B-01 — Service/API skeleton and simulator boundary
 
 Scope:
 - define small interfaces for GPS, input, framebuffer/display, storage, battery/power and clock,
@@ -496,6 +496,6 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0B-01 — Service/API skeleton and simulator boundary` is the next autonomous package.
+`WP-0B-02 — GPS/NMEA service with replay tests` is the next autonomous package.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.

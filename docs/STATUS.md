@@ -20,12 +20,13 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - Buildroot reproducibility setting, post-configuration guard, and rootfs build hash manifest,
 - explicit Buildroot ARM EABI + VFPv2 post-configuration guards and negative fixtures,
 - explicit GCC 12.x/binutils 2.40 Buildroot toolchain pinning for the first legacy-kernel attempt,
-- deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting.
+- deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting,
+- host-testable SpicaBike service contracts plus a bounded deterministic simulator.
 
 ## Evidence currently available
 
 - Repository/static evidence: present for the checked-in bootstrap/configuration and toolchain policy.
-- Host build evidence: not yet recorded as a clean successful rootfs + kernel build.
+- Host build evidence: the WP-0B-01 service package compiles and its deterministic host test passes; a clean rootfs + kernel cross-build is still not recorded.
 - Physical GT-I5700 evidence: limited non-destructive USB evidence exists. Normal Android boot enumerated as Samsung `04e8:681c` with `ttyACM0`; Download Mode enumerated as `04e8:6601`. Heimdall detected the device but its PIT/protocol initialization failed with `Unexpected handshake response!`. No SpicaOS boot is claimed.
 - Flash/install/recovery evidence: none; no internal write was performed.
 
@@ -33,7 +34,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. The next agent-actionable package is `WP-0B-01`: service/API skeleton and simulator boundary. The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`, and `WP-0B-01` provides the host-testable service/simulator foundation. The next agent-actionable package is `WP-0B-02`: GPS/NMEA service with replay tests. The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -59,7 +60,7 @@ Host evidence: `make check` passed, including positive/negative config fixtures 
 
 ## WP-0A-05
 
-Status: DONE for repository scope on this branch, pending PR merge.
+Status: DONE on merge of PR #7.
 
 Audit results:
 - the pinned kernel is Linux 3.0.101,

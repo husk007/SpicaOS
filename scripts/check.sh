@@ -24,5 +24,6 @@ preflight_validate_required_paths "$ROOT"
 preflight_validate_generated_ignores "$ROOT"
 bash "$ROOT/tests/preflight.sh"
 bash "$ROOT/tests/rootfs-manifest.sh"
+make -C "$ROOT/apps/bike/services" test
 
 printf 'Repository checks: OK\n'

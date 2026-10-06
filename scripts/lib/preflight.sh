@@ -106,6 +106,13 @@ preflight_validate_required_paths() {
     config/buildroot_defconfig
     config/versions.env
     apps/bike/README.md
+    apps/bike/services/README.md
+    apps/bike/services/Makefile
+    apps/bike/services/include/spica_services.h
+    apps/bike/services/src/spica_services.c
+    apps/bike/services/sim/spica_sim.h
+    apps/bike/services/sim/spica_sim.c
+    apps/bike/services/tests/test_services.c
     docs/ARCHITECTURE.md
     docs/BIKE_COMPUTER.md
     docs/BRINGUP.md
