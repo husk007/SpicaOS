@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-04
+Last updated: 2026-10-09
 
 ## Project state
 
@@ -34,7 +34,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. `WP-0B-01` provides the host-testable service/simulator foundation and `WP-0B-02` adds the GPS/NMEA replay adapter. The next agent-actionable package is `WP-0B-03`: input event abstraction. The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. `WP-0B-01` provides the host-testable service/simulator foundation and `WP-0B-02` adds the GPS/NMEA replay adapter. `WP-0B-03` is implemented on this branch; next after merge is `WP-0B-04` (framebuffer rendering). The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -99,3 +99,9 @@ No application feature was marked complete by that audit.
 Repository scope is complete: bounded RMC/GGA parsing, checksum/framing validation, GPS fix fields, invalid/stale handling, deterministic replay fixtures and a generic byte-source boundary without GT-I5700-specific assumptions.
 
 Verification: `make -C apps/bike/gps test` was run against this branch implementation and returned `Spica NMEA GPS host tests: OK` using C99 with `-Wall -Wextra -Werror -pedantic -O2`. A fresh full `make check` could not be run later because the local checkout could not resolve `github.com`, so it is not recorded as passed. No cross-build or physical GT-I5700 GPS test was performed.
+
+## WP-0B-03 — Input event abstraction
+
+Repository implementation: key/touch mapping to logical actions, monotonic long-press/repeat, bounded queue with backpressure, synthetic event replay fixture and deterministic tests. Fixture IDs are synthetic, not GT-I5700 key codes.
+
+Executed host checks (2026-10-09): `make -C apps/bike/input test` PASS (C99, `-Wall -Wextra -Werror -pedantic -O2`), `Spica input host tests: OK`. Independent UBSan host run PASS. Local test reconstruction used the committed C source, fixture and test; test Git blob hash was verified. The full repository `make check` was not run because remote cloning fails DNS resolution; cross-build and GT-I5700 physical input tests were not run. Physical key/touch binding and install/recovery remain MANUAL.
