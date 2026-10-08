@@ -26,5 +26,6 @@ bash "$ROOT/tests/preflight.sh"
 bash "$ROOT/tests/rootfs-manifest.sh"
 make -C "$ROOT/apps/bike/services" test
 make -C "$ROOT/apps/bike/gps" test
+make -C "$ROOT/apps/bike/input" test
 
 printf 'Repository checks: OK\n'
