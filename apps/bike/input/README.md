@@ -23,5 +23,5 @@ Behavior:
   or `MS TICK`, with `#` comments. The parser rejects invalid tokens
   and unsigned integer overflow.
 
-Once the host test is committed, run `make -C apps/bike/input test`.
+Run the committed host test with `make -C apps/bike/input test`.
 This is repository/host evidence only; it does not prove real device input.
