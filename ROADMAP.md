@@ -125,7 +125,7 @@ Repository evidence:
 - deterministic host replay fixture covering GP/GN talkers, RMC/GGA field fusion and invalid status,
 - no device node, Samsung library or proprietary GPS path is assumed.
 
-### ⬜ WP-0B-03 — Input event abstraction
+### ✅ WP-0B-03 — Input event abstraction
 
 Scope:
 - logical actions independent of Linux event-code details,
@@ -133,6 +133,11 @@ Scope:
 - host event replay,
 - long-press/repeat behavior defined,
 - no unverified GT-I5700 key code claimed as physical evidence.
+
+Repository evidence:
+- bounded key/touch zone mapping to logical actions, monotonic hold and repeat with queue backpressure,
+- deterministic synthetic replay fixture, C99 host tests and host sanitizer checks,
+- no claimed physical GT-I5700 input codes, event paths or touchscreen binding; physical evidence remains MANUAL.
 
 ### ⬜ WP-0B-04 — Framebuffer-compatible rendering core
 
@@ -502,6 +507,6 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0B-03 — Input event abstraction` is the next autonomous package.
+`WP-0B-04 — Framebuffer-compatible rendering core` is the next autonomous package.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.

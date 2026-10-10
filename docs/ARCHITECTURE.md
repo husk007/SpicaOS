@@ -35,6 +35,8 @@ Target adapters remain separate and must use only paths/protocols recorded durin
 
 The first GPS implementation follows that boundary: a bounded NMEA RMC/GGA decoder consumes a generic byte source, fuses position/time/speed/course/altitude/fix-quality fields into the common GPS fix, validates NMEA checksums, and uses the monotonic clock service to flag stale data. The byte source is intentionally not bound to a device node or Samsung library; the physical GT-I5700 binding remains deferred until bring-up records what the phone actually exposes.
 
+The input mapper likewise converts configurable, abstract key IDs and rectangular touch zones into logical key actions. Hold timing, repeats, bounded queue/backpressure and deterministic event replay are pure host-testable logic. The adapter deliberately contains no presumed GT-I5700 event codes, device paths or touchscreen driver assumptions; target binding is reserved for physical bring-up evidence.
+
 ## Graphics
 
 The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.
