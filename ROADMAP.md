@@ -139,7 +139,7 @@ Repository evidence:
 - deterministic synthetic replay fixture, C99 host tests and host sanitizer checks,
 - no claimed physical GT-I5700 input codes, event paths or touchscreen binding; physical evidence remains MANUAL.
 
-### 🟡 WP-0B-04 — Framebuffer-compatible rendering core
+### ✅ WP-0B-04 — Framebuffer-compatible rendering core
 
 Scope:
 - 320x480 software surface abstraction,
@@ -507,6 +507,8 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0B-04 — Framebuffer-compatible rendering core` is PARTIAL on its existing branch; synchronize central tests/STATUS and merge its PR before selecting WP-0B-05.
+`WP-0B-05 — Storage and crash-safe file primitives` is the next agent-actionable package.
+
+`WP-0B-04 — Framebuffer-compatible rendering core` is complete in repository/host-test scope. Physical framebuffer binding and performance evidence remain MANUAL under the later bring-up/target-adapter packages.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.
