@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-09
+Last updated: 2026-10-19
 
 ## Project state
 
@@ -22,6 +22,7 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - explicit GCC 12.x/binutils 2.40 Buildroot toolchain pinning for the first legacy-kernel attempt,
 - deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting,
 - host-testable SpicaBike service contracts plus a bounded deterministic simulator.
+- host-testable RGB565 320x480 software renderer with clipped primitives, bitmap/text drawing and deterministic snapshot fixture.
 
 ## Evidence currently available
 
@@ -34,7 +35,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. `WP-0B-01` provides the host-testable service/simulator foundation and `WP-0B-02` adds the GPS/NMEA replay adapter. `WP-0B-03` is implemented on this branch; next after merge is `WP-0B-04` (framebuffer rendering). The clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-04`: service/simulator foundations, GPS/NMEA replay, input abstraction and the framebuffer-compatible RGB565 renderer. The next agent-actionable package is `WP-0B-05` (storage and crash-safe file primitives). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -105,3 +106,10 @@ Verification: `make -C apps/bike/gps test` was run against this branch implement
 Repository implementation: key/touch mapping to logical actions, monotonic long-press/repeat, bounded queue with backpressure, synthetic event replay fixture and deterministic tests. Fixture IDs are synthetic, not GT-I5700 key codes.
 
 Executed host checks (2026-10-09): `make -C apps/bike/input test` PASS (C99, `-Wall -Wextra -Werror -pedantic -O2`), `Spica input host tests: OK`; separate UndefinedBehaviorSanitizer and AddressSanitizer runs PASS when run in the package directory. Local verification reconstructed the package from byte-identical GitHub blobs (source, test, fixture, Makefile and both include headers were SHA-verified); full repository `make check` was unavailable because `git ls-remote` failed DNS resolution. No ARM cross-build, physical GT-I5700 input test or install/recovery test was performed. Device-specific key/touch binding and recovery evidence remain MANUAL.
+
+
+## WP-0B-04 — Framebuffer-compatible rendering core
+
+Repository scope is complete: a portable C99 RGB565 software canvas supports bounded 320x480 caller-owned buffers, clipped drawing, MSB-first 1-bit bitmaps, scaled 5x7 text and deterministic host snapshot verification. It produces the existing display-service frame contract while deliberately avoiding guessed GT-I5700 framebuffer paths, byte order or page-flip behavior.
+
+Verification recorded for the implementation branch: `make -C apps/bike/render test` PASS, `make -C apps/bike/render snapshot` PASS, strict C99 build with `-Wall -Wextra -Werror -pedantic` PASS, and separate AddressSanitizer/UndefinedBehaviorSanitizer runs PASS. The renderer is now wired into the central repository check. GitHub Actions were not used because the project Actions limit is exhausted. No ARM cross-build or physical GT-I5700 display test was performed; physical framebuffer binding/performance remains MANUAL evidence under later bring-up/adapter packages.
