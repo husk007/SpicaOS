@@ -1,0 +1,138 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_storage.h"
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
+
+static void assert_ok(spica_store_status_t r) { assert(r.code == SPICA_STORE_OK); }
+
+static void read_state(int dirfd, const char *name, const char *expect)
+{
+    char buf[100];
+    int fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW);
+    ssize_t got;
+    assert(fd >= 0);
+    got = read(fd, buf, sizeof(buf));
+    assert(got >= 0 && (size_t)got == strlen(expect));
+    assert(memcmp(buf, expect, (size_t)got) == 0);
+    assert(close(fd) == 0);
+}
+
+static void test_errno_mapping(void)
+{
+    assert(spica_store_from_errno(ENOSPC).code == SPICA_STORE_NO_SPACE);
+    assert(spica_store_from_errno(EDQUOT).code == SPICA_STORE_NO_SPACE);
+    assert(spica_store_from_errno(EROFS).code == SPICA_STORE_READ_ONLY);
+    assert(spica_store_from_errno(EACCES).code == SPICA_STORE_READ_ONLY);
+    assert(spica_store_from_errno(ENODEV).code == SPICA_STORE_UNAVAILABLE);
+    assert(spica_store_from_errno(ENOMEDIUM).code == SPICA_STORE_UNAVAILABLE);
+    assert(spica_store_from_errno(ENOENT).code == SPICA_STORE_MISSING);
+    assert(spica_store_from_errno(EEXIST).code == SPICA_STORE_BUSY);
+    assert(spica_store_from_errno(EIO).code == SPICA_STORE_IO);
+    assert(spica_store_from_errno(ENOSPC).sys_errno == ENOSPC);
+}
+
+static void test_atomic(int dirfd)
+{
+    const char *old = "v1 settings";
+    const char *next = "v2 settings\n";
+    uint8_t oversized[SPICA_STORE_MAX_STATE + 1u] = {0};
+    int fd;
+    assert_ok(spica_store_atomic_replace(dirfd, "settings.cfg", old, strlen(old)));
+    read_state(dirfd, "settings.cfg", old);
+    assert(spica_store_atomic_replace(dirfd, "../oops", next, strlen(next)).code == SPICA_STORE_INVALID);
+    assert(spica_store_atomic_replace(dirfd, "..", next, strlen(next)).code == SPICA_STORE_INVALID);
+    assert(spica_store_atomic_replace(dirfd, "settings.cfg", oversized, sizeof(oversized)).code == SPICA_STORE_INVALID);
+    assert(spica_store_atomic_replace(dirfd, "settings.cfg", NULL, 1).code == SPICA_STORE_INVALID);
+    fd = openat(dirfd, ".settings.cfg.pending", O_CREAT | O_EXCL | O_WRONLY, 0600);
+    assert(fd >= 0 && write(fd, "partial", 7) == 7 && close(fd) == 0);
+    assert(spica_store_atomic_replace(dirfd, "settings.cfg", next, strlen(next)).code == SPICA_STORE_BUSY);
+    read_state(dirfd, "settings.cfg", old);
+    assert_ok(spica_store_discard_pending(dirfd, "settings.cfg"));
+    assert(spica_store_discard_pending(dirfd, "settings.cfg").code == SPICA_STORE_MISSING);
+    assert_ok(spica_store_atomic_replace(dirfd, "settings.cfg", next, strlen(next)));
+    read_state(dirfd, "settings.cfg", next);
+    assert(faccessat(dirfd, ".settings.cfg.pending", F_OK, 0) == -1 && errno == ENOENT);
+    assert(symlinkat("settings.cfg", dirfd, "unsafe") == 0);
+    assert(spica_store_atomic_replace(dirfd, "unsafe", next, strlen(next)).code == SPICA_STORE_INVALID);
+    assert_ok(spica_store_atomic_replace(dirfd, "empty", NULL, 0));
+    assert(unlinkat(dirfd, "unsafe", 0) == 0);
+    assert(unlinkat(dirfd, "settings.cfg", 0) == 0);
+    assert(unlinkat(dirfd, "empty", 0) == 0);
+}
+
+static void test_log(int dirfd)
+{
+    spica_store_log_t log = {.fd = -1, .dirfd = -1, .failed = false};
+    uint64_t end = 999;
+    size_t count = 999;
+    int fd;
+    assert(spica_store_log_scan(dirfd, "ride.log", &end, &count).code == SPICA_STORE_MISSING);
+    assert_ok(spica_store_log_open(&log, dirfd, "ride.log"));
+    assert(spica_store_log_open(&log, dirfd, "ride.log").code == SPICA_STORE_INVALID);
+    assert(spica_store_log_append(&log, "", 0).code == SPICA_STORE_INVALID);
+    assert(spica_store_log_append(&log, "012345", SPICA_STORE_MAX_RECORD + 1u).code == SPICA_STORE_INVALID);
+    assert_ok(spica_store_log_append(&log, "one", 3));
+    assert_ok(spica_store_log_append(&log, "two", 3));
+    assert_ok(spica_store_log_checkpoint(&log));
+    assert_ok(spica_store_log_close(&log));
+    assert_ok(spica_store_log_scan(dirfd, "ride.log", &end, &count));
+    assert(end == 26 && count == 2);
+    fd = openat(dirfd, "ride.log", O_RDWR);
+    assert(fd >= 0);
+    assert(ftruncate(fd, 25) == 0 && close(fd) == 0);
+    assert(spica_store_log_scan(dirfd, "ride.log", &end, &count).code == SPICA_STORE_TORN_TAIL);
+    assert(end == 13 && count == 1);
+    assert(spica_store_log_open(&log, dirfd, "ride.log").code == SPICA_STORE_TORN_TAIL);
+    assert(log.fd == -1);
+    assert_ok(spica_store_log_recover(dirfd, "ride.log", &end));
+    assert(end == 13);
+    assert_ok(spica_store_log_open(&log, dirfd, "ride.log"));
+    assert_ok(spica_store_log_append(&log, "three", 5));
+    assert_ok(spica_store_log_checkpoint(&log));
+    assert_ok(spica_store_log_close(&log));
+    assert_ok(spica_store_log_scan(dirfd, "ride.log", &end, &count));
+    assert(end == 28 && count == 2);
+    fd = openat(dirfd, "ride.log", O_RDWR);
+    assert(fd >= 0);
+    assert(pwrite(fd, "X", 1, 10) == 1 && close(fd) == 0);
+    assert(spica_store_log_scan(dirfd, "ride.log", &end, &count).code == SPICA_STORE_CORRUPT);
+    assert(spica_store_log_recover(dirfd, "ride.log", &end).code == SPICA_STORE_CORRUPT);
+    assert(spica_store_log_open(&log, dirfd, "ride.log").code == SPICA_STORE_CORRUPT);
+    assert(unlinkat(dirfd, "ride.log", 0) == 0);
+    assert_ok(spica_store_log_open(&log, dirfd, "ride.log"));
+    assert_ok(spica_store_log_append(&log, "keep", 4));
+    assert_ok(spica_store_log_checkpoint(&log));
+    assert_ok(spica_store_log_close(&log));
+    fd = openat(dirfd, "ride.log", O_WRONLY | O_APPEND);
+    assert(fd >= 0 && write(fd, "SRL", 3) == 3 && close(fd) == 0);
+    assert(spica_store_log_scan(dirfd, "ride.log", &end, &count).code == SPICA_STORE_TORN_TAIL);
+    assert(end == 14 && count == 1);
+    assert_ok(spica_store_log_recover(dirfd, "ride.log", &end));
+    assert(end == 14);
+    assert(unlinkat(dirfd, "ride.log", 0) == 0);
+}
+
+int main(void)
+{
+    char template_dir[] = "/tmp/spica-storage-XXXXXX";
+    char *dir = mkdtemp(template_dir);
+    int dirfd;
+    assert(dir != NULL);
+    dirfd = open(dir, O_RDONLY | O_DIRECTORY);
+    assert(dirfd >= 0);
+    test_errno_mapping();
+    test_atomic(dirfd);
+    test_log(dirfd);
+    assert(close(dirfd) == 0);
+    assert(rmdir(dir) == 0);
+    puts("Spica storage host tests: OK");
+    return 0;
+}
