@@ -1,0 +1,21 @@
+# WP-0B-05 — Bounded local storage primitives
+
+Portable C99/POSIX file helpers for future SpicaBike settings and ride logging. They are **host-tested primitives**, not a physical GT-I5700 microSD adapter or the final GPX recorder (WP-1-02).
+
+## Atomic settings replacement
+
+`spica_store_atomic_replace(dirfd, name, data, len)` accepts an already-open directory and a single simple filename (maximum 60 ASCII characters, no paths or traversal). It writes at most 4096 bytes into an exclusive `.<name>.pending` file (0600), fsyncs it, renames it inside the same directory and fsyncs the directory. It rejects non-regular destinations and does not follow symlinks. If a pending file exists, the operation returns `BUSY` without touching the previously committed destination; callers may explicitly inspect/discard only that regular pending file via `spica_store_discard_pending`.
+
+An error on the final directory fsync returns `DURABILITY_UNKNOWN`: the rename may be visible, but persistence across power loss is not proven. Filesystem support for directory sync and real device behavior still require physical testing.
+
+## Append/checkpoint ride journal
+
+The single-writer, allocation-free journal uses versioned records: `SRL1` magic, little-endian 16-bit payload length, little-endian 32-bit FNV-1a payload checksum, and a payload of at most 512 bytes. These records are not GPX; later code will supply its own payload schema. `spica_store_log_append` does not guarantee durability; callers must invoke `spica_store_log_checkpoint` (fsync of file and directory) at a deliberate interval. A failed append invalidates that writer until it is closed and recovered.
+
+`spica_store_log_scan` provides the last verified byte offset and record count. `spica_store_log_open` refuses damaged journals. Explicit `spica_store_log_recover` truncates **only an incomplete final record** and syncs the result; magic/checksum corruption is reported as `CORRUPT` and is not silently discarded. Multiple concurrent writers are not supported.
+
+## Removable-storage error contract
+
+Status values preserve `sys_errno`. `ENOSPC`/`EDQUOT` map to `NO_SPACE`; `EROFS`/`EACCES`/`EPERM` to `READ_ONLY`; `ENODEV`/`ENXIO`/`ENOMEDIUM`/`ESTALE` to `UNAVAILABLE`; `ENOENT` to `MISSING`. Others remain `IO`. Hot unplug can also surface as generic `EIO` or `ENOENT`, and even successful fsync may not prove a microSD card honors cache flushes.
+
+Run `make -C apps/bike/storage test` for deterministic host tests of interrupted pending writes, truncated journal header/payload, checksum corruption, invalid paths/symlinks and errno classification. No physical microSD, ARM cross-build, phone flash, recovery or destructive device operation is claimed.
