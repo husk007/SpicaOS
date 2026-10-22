@@ -148,7 +148,7 @@ Scope:
 - host-rendered frame/snapshot fixtures,
 - no mandatory heavyweight GUI toolkit.
 
-### ⬜ WP-0B-05 — Storage and crash-safe file primitives
+### ✅ WP-0B-05 — Storage and crash-safe file primitives
 
 Scope:
 - atomic replace helper for small settings/state,
@@ -156,6 +156,8 @@ Scope:
 - removable-storage error handling contract,
 - host failure/interruption tests,
 - microSD physical behavior remains MANUAL evidence.
+
+Repository evidence (completed on merge): bounded caller-dirfd C99/POSIX state replacement, exclusive pending file with fsync/rename/parent fsync, versioned checksummed append journal, explicit checkpoints and conservative torn-tail recovery. Deterministic host fixtures and a central `scripts/check.sh` hook are included. GCC, Clang, ASan and UBSan package tests passed on a recovered local bundle with GitHub-matched implementation/header/Makefile; the latest GitHub test source and full fresh-checkout `make check` could not be rerun because github.com DNS was unavailable. No ARM cross-build or physical GT-I5700/microSD evidence is claimed.
 
 ### ⬜ WP-0B-06 — Battery/power state contract
 
@@ -507,8 +509,8 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-0B-05 — Storage and crash-safe file primitives` is the next agent-actionable package.
+`WP-0B-06 — Battery/power state contract` is the next agent-actionable package.
 
-`WP-0B-04 — Framebuffer-compatible rendering core` is complete in repository/host-test scope. Physical framebuffer binding and performance evidence remain MANUAL under the later bring-up/target-adapter packages.
+`WP-0B-05 — Storage and crash-safe file primitives` is complete in repository/host-test scope on merge. Physical microSD/power-loss evidence remains MANUAL under later bring-up/target-adapter packages.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.

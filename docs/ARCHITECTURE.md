@@ -37,6 +37,12 @@ The first GPS implementation follows that boundary: a bounded NMEA RMC/GGA decod
 
 The input mapper likewise converts configurable, abstract key IDs and rectangular touch zones into logical key actions. Hold timing, repeats, bounded queue/backpressure and deterministic event replay are pure host-testable logic. The adapter deliberately contains no presumed GT-I5700 event codes, device paths or touchscreen driver assumptions; target binding is reserved for physical bring-up evidence.
 
+## Crash-safe local storage
+
+WP-0B-05 provides host-testable C99/POSIX storage primitives behind the hardware-service boundary. It takes a caller-opened directory handle rather than discovering a presumed GT-I5700 microSD path. For small settings it uses a bounded same-directory pending file, file fsync, atomic rename and directory fsync; a stale pending file requires explicit owner cleanup rather than automatic removal of unknown data. Post-rename directory-sync failure reports uncertain durability.
+
+Ride data uses a single-writer, versioned, checksummed append journal with explicit checkpoints. Scanning distinguishes an incomplete final record from corrupted data: recovery may truncate only a torn tail and must not silently discard checksum/magic corruption. An append without checkpoint is not a durable record. The GPX serialization/ride policy is deferred to WP-1-02; device-specific microSD handling, filesystem flush reliability and power-loss behavior require later physical GT-I5700 evidence.
+
 ## Graphics
 
 The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.

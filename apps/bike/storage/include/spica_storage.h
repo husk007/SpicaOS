@@ -1,0 +1,63 @@
+#ifndef SPICA_STORAGE_H
+#define SPICA_STORAGE_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define SPICA_STORE_MAX_STATE 4096u
+#define SPICA_STORE_MAX_RECORD 512u
+#define SPICA_STORE_MAX_NAME 60u
+
+typedef enum {
+    SPICA_STORE_OK = 0,
+    SPICA_STORE_INVALID,
+    SPICA_STORE_MISSING,
+    SPICA_STORE_READ_ONLY,
+    SPICA_STORE_NO_SPACE,
+    SPICA_STORE_UNAVAILABLE,
+    SPICA_STORE_BUSY,
+    SPICA_STORE_IO,
+    SPICA_STORE_TORN_TAIL,
+    SPICA_STORE_CORRUPT,
+    SPICA_STORE_DURABILITY_UNKNOWN
+} spica_store_code_t;
+
+typedef struct {
+    spica_store_code_t code;
+    int sys_errno; /* Positive errno for OS failures, 0 for logical outcomes. */
+} spica_store_status_t;
+
+typedef struct {
+    int fd; /* -1 when closed; set to -1 before first open. */
+    int dirfd; /* Borrowed; caller keeps directory open until close. */
+    bool failed; /* A partial record may exist; close and recover before reuse. */
+} spica_store_log_t;
+
+spica_store_status_t spica_store_from_errno(int err);
+
+/* dirfd must be a caller-opened directory, name one simple filename. */
+/* Write <=4 KiB to .<name>.pending, fsync, rename, fsync directory. */
+/* BUSY for a stale pending file: committed state is not touched. */
+spica_store_status_t spica_store_atomic_replace(int dirfd, const char *name,
+                                                const void *data, size_t len);
+/* Explicitly discard only a validated regular pending file after a crash. */
+spica_store_status_t spica_store_discard_pending(int dirfd, const char *name);
+
+/* Single-writer append journal; no allocation; caller calls checkpoint. */
+/* Open scans entire bounded-record journal and refuses corrupt/torn tails. */
+spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
+                                          const char *name);
+/* A record is NOT durable until checkpoint returns OK. */
+spica_store_status_t spica_store_log_append(spica_store_log_t *log,
+                                            const void *data, size_t len);
+spica_store_status_t spica_store_log_checkpoint(spica_store_log_t *log);
+spica_store_status_t spica_store_log_close(spica_store_log_t *log);
+/* Analyze journal; outputs last verified byte offset and record count. */
+spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
+                                          uint64_t *good_end, size_t *records);
+/* Truncate only an incomplete final record; reject checksum corruption. */
+spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
+                                             uint64_t *good_end);
+
+#endif

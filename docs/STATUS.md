@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-19
+Last updated: 2026-10-22
 
 ## Project state
 
@@ -35,7 +35,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-04`: service/simulator foundations, GPS/NMEA replay, input abstraction and the framebuffer-compatible RGB565 renderer. The next agent-actionable package is `WP-0B-05` (storage and crash-safe file primitives). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-04`: service/simulator foundations, GPS/NMEA replay, input abstraction and the framebuffer-compatible RGB565 renderer. With the WP-0B-05 repository implementation completed on merge, the next agent-actionable package is `WP-0B-06` (battery/power state contract). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -113,3 +113,11 @@ Executed host checks (2026-10-09): `make -C apps/bike/input test` PASS (C99, `-W
 Repository scope is complete: a portable C99 RGB565 software canvas supports bounded 320x480 caller-owned buffers, clipped drawing, MSB-first 1-bit bitmaps, scaled 5x7 text and deterministic host snapshot verification. It produces the existing display-service frame contract while deliberately avoiding guessed GT-I5700 framebuffer paths, byte order or page-flip behavior.
 
 Verification recorded for the implementation branch: `make -C apps/bike/render test` PASS, `make -C apps/bike/render snapshot` PASS, strict C99 build with `-Wall -Wextra -Werror -pedantic` PASS, and separate AddressSanitizer/UndefinedBehaviorSanitizer runs PASS. The renderer is now wired into the central repository check. GitHub Actions were not used because the project Actions limit is exhausted. No ARM cross-build or physical GT-I5700 display test was performed; physical framebuffer binding/performance remains MANUAL evidence under later bring-up/adapter packages.
+
+## WP-0B-05 — Storage and crash-safe file primitives
+
+Repository scope completed on merge: bounded POSIX/C99 atomic state replacement (exclusive pending file, fsync+rename+directory fsync), versioned checksummed append journal, explicit checkpoint and torn-tail recovery, conservative removable-storage errno mapping, and integration into `scripts/check.sh`. All paths are confined to caller-provided directories and explicitly named regular files; no device autodetection, phone writes, or flashing is implemented.
+
+Host evidence (2026-10-22): `make -C apps/bike/storage test` using GCC and Clang PASS; standalone AddressSanitizer PASS and UndefinedBehaviorSanitizer PASS in an isolated local copy recovered from the package bundle. The C implementation, public header and Makefile matched the GitHub branch blob SHAs; the local test source was an earlier, behavior-equivalent revision rather than byte-identical with GitHub's current test file. GitHub's current tests and the complete repository `make check` could not be executed from a fresh GitHub checkout because DNS lookup for github.com failed in the container. Previous WP branch reports also recorded PASS for its tests; these are separate from the checks performed today. GitHub Actions deliberately not run due to exhausted capacity.
+
+Evidence not claimed: ARM/rootfs cross-build, real microSD removal/fault injection, fsync durability under actual power loss, physical GT-I5700 and install/recovery. Filesystem-specific behavior stays MANUAL. WP-1-02 owns actual GPX serialization and ride persistence policy.
