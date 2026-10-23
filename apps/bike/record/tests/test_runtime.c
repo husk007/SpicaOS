@@ -1,0 +1,198 @@
+#include "spica_record_runtime.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static spica_record_startup_kind_t next_kind;
+static spica_store_code_t next_scan_code;
+static spica_store_code_t next_recovery_code;
+static spica_result_t next_owner_code;
+static unsigned scans, fresh, continuations, recoveries;
+
+static spica_store_status_t stored(spica_store_code_t code)
+{
+    spica_store_status_t result = {code, 0};
+    return result;
+}
+
+static spica_owner_result_t owned(spica_result_t code)
+{
+    spica_owner_result_t result = {code, {SPICA_STORE_OK, 0}};
+    return result;
+}
+
+void spica_ride_owner_init(spica_ride_owner_t *owner)
+{
+    memset(owner, 0, sizeof(*owner));
+    owner->state = SPICA_OWNER_NEW;
+}
+
+spica_store_status_t spica_record_startup_scan(int dirfd, const char *name,
+                                                spica_record_startup_t *startup)
+{
+    assert(dirfd == 12 && name && strcmp(name, "old.srl") == 0);
+    ++scans;
+    startup->scanned = next_scan_code == SPICA_STORE_OK ||
+                       next_scan_code == SPICA_STORE_MISSING ||
+                       next_scan_code == SPICA_STORE_TORN_TAIL;
+    startup->dirfd = dirfd;
+    startup->kind = next_kind;
+    return stored(next_scan_code);
+}
+
+spica_owner_result_t spica_record_startup_new_ride(
+    const spica_record_startup_t *startup, spica_ride_owner_t *owner,
+    const char *name, const char *gpx, const char *summary,
+    bool approved, const spica_ride_config_t *ride,
+    const spica_gpx_config_t *codec, uint32_t interval, uint64_t now)
+{
+    assert(startup->scanned && owner && name && gpx && summary);
+    assert(ride && codec && interval == 1000u && now == 2000u);
+    if (startup->kind == SPICA_STARTUP_CLEAN_UNFINISHED ||
+        startup->kind == SPICA_STARTUP_TORN_UNFINISHED) assert(approved);
+    ++fresh;
+    if (next_owner_code == SPICA_OK) owner->state = SPICA_OWNER_ACTIVE;
+    return owned(next_owner_code);
+}
+
+spica_owner_result_t spica_record_startup_continue(
+    const spica_record_startup_t *startup, spica_ride_owner_t *owner,
+    const char *gpx, const char *summary, bool approved,
+    const spica_ride_config_t *ride, const spica_gpx_config_t *codec,
+    uint32_t interval, uint64_t now)
+{
+    assert(startup->scanned && owner && gpx && summary && approved);
+    assert(ride && codec && interval == 1000u && now == 2000u);
+    ++continuations;
+    if (next_owner_code == SPICA_OK) owner->state = SPICA_OWNER_ACTIVE;
+    return owned(next_owner_code);
+}
+
+spica_store_status_t spica_record_startup_recover(
+    const spica_record_startup_t *startup, const char *gpx,
+    const char *summary, bool approved,
+    spica_record_publish_info_t *publication)
+{
+    assert(startup->scanned && gpx && summary && approved && publication);
+    ++recoveries;
+    if (next_recovery_code == SPICA_STORE_OK) publication->recovered = true;
+    return stored(next_recovery_code);
+}
+
+static void reset(spica_record_startup_kind_t kind, spica_store_code_t code)
+{
+    next_kind = kind;
+    next_scan_code = code;
+    next_owner_code = SPICA_OK;
+    next_recovery_code = SPICA_STORE_OK;
+    scans = fresh = continuations = recoveries = 0u;
+}
+
+static void startup_matrix(void)
+{
+    spica_record_runtime_t r;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    reset(SPICA_STARTUP_CLEAN_UNFINISHED, SPICA_STORE_OK);
+    spica_record_runtime_init(&r);
+    assert(r.state == SPICA_RUNTIME_UNSCANNED);
+    assert(spica_record_runtime_continue(&r, "ride.gpx", "ride.summary", true,
+        &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_OK);
+    assert(r.state == SPICA_RUNTIME_AWAITING_CHOICE && scans == 1u);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_INVALID);
+    assert(scans == 1u);
+    assert(spica_record_runtime_continue(&r, "ride.gpx", "ride.summary", false,
+        &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_runtime_new_ride(&r, "new.srl", "ride.gpx",
+        "ride.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_runtime_recover(&r, "ride.gpx", "ride.summary",
+        false).code == SPICA_STORE_INVALID);
+    assert(continuations == 0u && fresh == 0u && recoveries == 0u);
+    assert(r.state == SPICA_RUNTIME_AWAITING_CHOICE);
+    assert(spica_record_runtime_continue(&r, "ride.gpx", "ride.summary", true,
+        &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+    assert(r.state == SPICA_RUNTIME_RECORDING && r.owner.state == SPICA_OWNER_ACTIVE);
+    assert(continuations == 1u);
+    assert(spica_record_runtime_recover(&r, "ride.gpx", "ride.summary",
+        true).code == SPICA_STORE_INVALID);
+    assert(spica_record_runtime_new_ride(&r, "new.srl", "ride.gpx",
+        "ride.summary", true, &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(fresh == 0u && recoveries == 0u);
+}
+
+static void recovered_and_torn(void)
+{
+    spica_record_runtime_t r;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    reset(SPICA_STARTUP_TORN_UNFINISHED, SPICA_STORE_TORN_TAIL);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_TORN_TAIL);
+    assert(spica_record_runtime_continue(&r, "x.gpx", "x.summary", true,
+        &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(continuations == 0u);
+    assert(spica_record_runtime_recover(&r, "x.gpx", "x.summary", true).code == SPICA_STORE_OK);
+    assert(r.state == SPICA_RUNTIME_RECOVERED && r.publication.recovered);
+    assert(recoveries == 1u);
+    assert(spica_record_runtime_recover(&r, "y.gpx", "y.summary", true).code == SPICA_STORE_INVALID);
+    assert(recoveries == 1u);
+}
+
+static void fresh_and_failures(void)
+{
+    spica_record_runtime_t r;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_MISSING);
+    assert(spica_record_runtime_new_ride(&r, "new.srl", "new.gpx",
+        "new.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+    assert(r.state == SPICA_RUNTIME_RECORDING && fresh == 1u);
+
+    reset(SPICA_STARTUP_FINISHED, SPICA_STORE_OK);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_OK);
+    assert(spica_record_runtime_recover(&r, "x.gpx", "x.summary", true).code == SPICA_STORE_INVALID);
+    assert(spica_record_runtime_new_ride(&r, "new.srl", "new.gpx",
+        "new.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+
+    reset(SPICA_STARTUP_UNSAFE, SPICA_STORE_CORRUPT);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_CORRUPT);
+    assert(r.state == SPICA_RUNTIME_FAILED);
+    assert(spica_record_runtime_new_ride(&r, "new.srl", "new.gpx",
+        "new.summary", true, &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(fresh == 0u);
+
+    reset(SPICA_STARTUP_CLEAN_UNFINISHED, SPICA_STORE_OK);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_OK);
+    next_owner_code = SPICA_ERR_IO;
+    assert(spica_record_runtime_continue(&r, "x.gpx", "x.summary", true,
+        &ride, &codec, 1000u, 2000u).code == SPICA_ERR_IO);
+    assert(r.state == SPICA_RUNTIME_FAILED && continuations == 1u);
+    assert(spica_record_runtime_continue(&r, "x.gpx", "x.summary", true,
+        &ride, &codec, 1000u, 2000u).code == SPICA_ERR_INVALID);
+    assert(continuations == 1u);
+
+    reset(SPICA_STARTUP_TORN_UNFINISHED, SPICA_STORE_TORN_TAIL);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_TORN_TAIL);
+    next_recovery_code = SPICA_STORE_DURABILITY_UNKNOWN;
+    assert(spica_record_runtime_recover(&r, "x.gpx", "x.summary", true).code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(r.state == SPICA_RUNTIME_FAILED);
+    assert(spica_record_runtime_recover(&r, "x.gpx", "x.summary", true).code == SPICA_STORE_INVALID);
+    assert(recoveries == 1u);
+}
+
+int main(void)
+{
+    startup_matrix();
+    recovered_and_torn();
+    fresh_and_failures();
+    puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
+    return 0;
+}

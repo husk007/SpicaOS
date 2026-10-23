@@ -304,3 +304,12 @@ restart. Completed GPX output gets a summary with
 `status=continued_after_restart` and `metrics=unavailable`. Torn tails
 require an independent, authorized repair; automatic boot-to-resume is not
 implemented. Device input, screen and microSD paths remain unverified.
+
+## Host startup decision hand-off (WP-1-02 partial)
+
+The one-shot `spica_record_runtime` API now lets a host simulation or a
+future 320x480 chooser display the scanned journal category and dispatch
+exactly one explicitly approved action. Successful continuation hands back a
+ride owner with only post-restart session metrics; recovery publishes a GPX
+plus metrics-unavailable summary without starting a new ride. No automatic
+selection, device input mapping or physical startup binding exists yet.

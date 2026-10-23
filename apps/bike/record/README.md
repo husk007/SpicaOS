@@ -357,3 +357,22 @@ this runtime could not clone the private repository because github.com DNS
 resolution/connectivity is unavailable. GitHub Actions were intentionally
 not used (quota exhausted). Added fixture != demonstrated integration pass.
 ARM cross-build, GT-I5700 and microSD power-loss evidence remain MANUAL.
+
+## Host-testable startup hand-off (WP-1-02)
+
+`spica_record_runtime_init` + `spica_record_runtime_scan` now provide a
+single inspected startup state for a caller-owned storage directory. A UI or
+host simulator can then call exactly one of `spica_record_runtime_new_ride`,
+`spica_record_runtime_continue` or `spica_record_runtime_recover` with
+explicit approval where required. A rejected/absent approval leaves the
+choice available; a delegated write error is terminal for this instance, as
+outputs may exist with uncertain durability. Only CLEAN unfinished journals
+can continue. A resumed owner's metrics describe the new session only.
+
+No loop, device path, framebuffer prompt, automatic boot decision, file
+truncation or phone binding is introduced. The deterministic `test_runtime.c`
+uses contract-compatible mocked startup/owner/recovery dependencies; it
+checks the one-choice policy but is **not** real-source integration evidence.
+Use `make -C apps/bike/record test` for both this mock fixture and the
+previously added real-source GPX restart fixture when a complete checkout is
+available. Hardware and real microSD power-loss evidence remain MANUAL.

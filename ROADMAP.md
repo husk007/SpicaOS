@@ -393,10 +393,25 @@ test source against a reviewed API declaration shim; Git blob hash matches.
 DNS/connectivity prevents a full private checkout. Neither complete
 `make check` nor GitHub Actions ran.
 
+Fourteenth coherent subpackage (2026-10-24): a one-shot C99
+`spica_record_runtime` startup hand-off links read-only startup inspection
+to exactly one owner-approved fresh ride, clean continuation or recovered-GPX
+publication. It refuses action before scanning, requires approval before
+abandoning an unfinished journal, does not continue torn journals, and locks
+the decision instance after a successful action or any delegated write
+failure (including uncertain durability). No automatic retry, device path,
+input binding or target boot hook is introduced. The mock-dependency fixture
+in `test_runtime.c` was run locally with strict GCC 14 and Clang 17 C99,
+Clang ASan, UBSan and static analysis (all PASS); the exact authored source,
+header and fixture were tested against a contract-compatible declaration
+shim, not all real project modules. The real-source integration suite and
+full checkout `make check` were not run due to unavailable GitHub DNS.
+Actions skipped (quota); no ARM or phone acceptance is claimed.
+
 Remaining agent TODO in WP-1-02: execute the actual linked integration
 fixture and full checks on a complete checkout, fix any discoveries, and
-attach the explicit startup decision API to the host-testable SpicaBike
-runtime call site. Mock-only evidence does not prove real integration.
+connect the hand-off to a concrete simulated SpicaBike runtime loop/UI
+only after relevant host verification. Mock-only evidence does not prove real integration.
 No target boot hook or verified hardware adapter is wired. Physical GT-I5700,
 ARM and microSD power-loss acceptance stay MANUAL, and no automatic
 phone modification is authorized. The package remains PARTIAL.

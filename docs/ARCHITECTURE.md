@@ -268,3 +268,13 @@ GPX after continuation uses an explicit `continued_after_restart` summary
 with unknown full-trip metrics, not guessed historic values. Unknown or torn
 sources are never automatically truncated. This is portable host logic,
 not a phone boot hook and not evidence of real microSD power-loss safety.
+
+## SpicaBike startup runtime hand-off (WP-1-02 partial)
+
+A one-shot `spica_record_runtime` holds a read-only startup inspection and
+exposes distinct, explicit caller-driven actions: start a separate ride,
+continue an unchanged clean unfinished journal or recover a GPX with unknown
+whole-trip metrics. It never guesses an old monotonic clock or launches a
+ride automatically. After a delegated mutation error, its state becomes
+FAILED so a UI cannot silently retry a potentially half-published file.
+No event loop, hardware adapter or device-specific boot path is present.
