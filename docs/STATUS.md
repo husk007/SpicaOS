@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract) on merge of the current package. `WP-1-02` is PARTIAL: the bounded GPX 1.1 codec is merged or pending merge, but durable journal recording, finalization, recovery and summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX 1.1 codec is implemented on its focused branch, but durable journal recording, finalization, recovery and summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
