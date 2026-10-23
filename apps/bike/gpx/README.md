@@ -14,7 +14,7 @@ order; no `.gpx` file is persisted by this codec yet.
   breaks after GPS gaps or when the caller reports pause/resume. Rejected
   samples do not modify the last accepted anchor.
 - UTC output uses a Gregorian integer conversion, avoiding the 32-bit `time_t`
-  limit around 2038. Negative coordinates and optional GPS elevation use
+  limit around 2038. Negative coordinates and GPS elevation (only with nonzero fix quality) use
   bounded decimal formatting. No user-controlled XML strings are interpolated.
 - `SPICA_ERR_AGAIN` means filtered sample or too-small output buffer;
   `*written=0` and the last accepted point is not advanced. The host caller
