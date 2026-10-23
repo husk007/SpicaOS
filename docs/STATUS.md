@@ -390,3 +390,47 @@ Remaining agent TODO: integrate the C journal/probe/restart/publish/summary
 flow with the ride lifecycle and add end-to-end interruption/restart tests.
 ARM cross-build, actual GT-I5700 and microSD electrical power-loss
 durability/install evidence remain MANUAL and are not claimed.
+
+## WP-1-02 — One-shot new-ride owner lifecycle (2026-10-23)
+
+Status: **PARTIAL**. Ninth coherent repository subpackage adds
+`apps/bike/record/include/spica_record_owner.h` and
+`src/spica_record_owner.c`, a bounded C99 one-shot owner for **new** rides.
+It validates caller-provided relative filenames, creates and checkpoints the
+SRL1 journal before moving from READY to RECORDING, forwards normalized
+GPS to the ride engine and then the GPX writer, preserves GPX segment breaks
+and checkpoints on manual/automatic pauses, and handles explicit resume,
+monotonic tick, normal stop and interruption. A successful stop orders
+ride STOPPED -> GPX footer/checkpoint -> writer close -> no-clobber GPX
+publication -> versioned finished metrics summary. The borrowed directory
+descriptor remains caller-owned. No target device binding is assumed.
+
+I/O failures fail closed; the original journal and any already-created GPX
+or summary are never silently removed or overwritten. In particular, a
+post-publication or directory-sync failure requires inspection, not an
+automatic second publish attempt. An intentional interruption leaves an
+unfinished journal without inventing a footer. Invalid GPS UTC samples may
+be rejected by GPX without making previously accepted ride metrics durable.
+
+**Checks actually performed:** locally executed the exact newly authored
+header, source and mock-dependency fixture bytes on GCC C99 and Clang C99,
+both PASS. Standalone Clang AddressSanitizer and UndefinedBehaviorSanitizer
+runs PASS, and Clang static analysis PASS. Git blob SHAs were compared with
+the committed feature-branch files (all three equal). The mock fixture
+covers new ride, manual and automatic pause, filtered/invalid GPS samples,
+normal completion, explicit interruption, output-name validation and
+injected failures at journal begin/append/checkpoint/finish/close, GPX
+publish and summary. The repository's real package Makefile now compiles
+this fixture against the real API headers as part of its `test` target,
+but that actual in-repository target was **not executed**. Full
+`make check` likewise could not run: the execution container cannot
+resolve github.com to clone the private repository. GitHub Actions were
+deliberately not run due to exhausted quota. No ARM cross-build, physical
+GT-I5700, microSD electrical power-loss or flash/recovery test is claimed.
+
+**Still agent TODO:** connect read-only startup probe, explicit clean
+restart and owner-authorized torn-tail recovery to the ride owner's
+startup decisions, preserving unknown odometry after a reboot; exercise
+real journal + ride + GPX + publisher + summary cross-module restart
+and failure fixtures. This module is not an installed appliance entrypoint.
+Physical bring-up and durability remain MANUAL.
