@@ -15,7 +15,7 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(SOURCES) $(LDLIBS) -o $(TEST_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(PROBE_SOURCES) $(LDLIBS) -o $(PROBE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SOURCES) $(LDLIBS) -o $(RESUME_BIN)
-	@trap 'rm -f $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(RESUME_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
+	@trap 'rm -f $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
 
 clean:
-	rm -f $(TEST_BIN) $(PROBE_BIN)
+	rm -f $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN)
