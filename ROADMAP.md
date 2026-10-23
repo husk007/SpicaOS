@@ -381,13 +381,25 @@ was unavailable because the test container could not resolve github.com.
 GitHub Actions intentionally not used due to exhausted quota. No ARM or
 physical-device evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: a real cross-module restart and
-interruption/fault-injection test with storage, codec, publisher and summary
-linked together, and eventual integration into the application startup
-call site. Do not report mock-only tests as full integration. No user-visible boot or hardware
-adapter is yet wired. Physical GT-I5700, ARM and real microSD power-loss
-acceptance stays MANUAL; no automatic phone modification is authorized.
-The package remains PARTIAL.
+Thirteenth coherent subpackage (2026-10-24): a deterministic
+**real-source** C99/POSIX fixture was added to the record Makefile,
+linking ride, codec, SRL1 storage, recorder, probe, startup/recovery,
+publisher and summary. It covers finish, consent-gated clean restart,
+unknown earlier metrics, torn-tail salvage, changed snapshot, corrupt
+complete record, summary collision and no-clobber publication.
+GCC/Clang strict-C99 syntax-only and Clang analyzer passed for the new
+test source against a reviewed API declaration shim; Git blob hash matches.
+**The all-real-source binary was NOT linked or run** because github.com
+DNS/connectivity prevents a full private checkout. Neither complete
+`make check` nor GitHub Actions ran.
+
+Remaining agent TODO in WP-1-02: execute the actual linked integration
+fixture and full checks on a complete checkout, fix any discoveries, and
+attach the explicit startup decision API to the host-testable SpicaBike
+runtime call site. Mock-only evidence does not prove real integration.
+No target boot hook or verified hardware adapter is wired. Physical GT-I5700,
+ARM and microSD power-loss acceptance stay MANUAL, and no automatic
+phone modification is authorized. The package remains PARTIAL.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 

@@ -335,3 +335,25 @@ or appliance boot integration is installed.
 This continuation API does not solve the uncooperative-writer race (advisory
 locks do not block arbitrary file writes). The added owner/startup/summary
 contract regression cases are part of the existing record `make test` target.
+
+
+## Full-source GPX restart fixture (2026-10-24)
+
+Run `make -C apps/bike/record test` on a complete checkout. The new
+`tests/test_integration.c` target links the actual ride engine, GPX codec,
+SRL1 storage, record writer/probe/clean resume, startup/recovery,
+no-clobber publisher and versioned summary (no internal dependency mocks).
+Deterministic host POSIX cases cover normal finish, clean restart with
+explicit consent and unknown previous trip metrics, a simulated torn
+SRL1 tail and authorized recovery, stale inspection, corrupt full record,
+pre-existing summary collision and no-clobber output. Only temporary
+`mkdtemp` host directories are mutated and removed.
+
+At introduction, GCC/Clang strict-C99 syntax-only and Clang static analysis
+passed for the new test source against a small API declaration shim;
+tested Git blob: `7856f822c394002784cab2c93004849d596df76d`.
+The linked real-source executable and full `make check` were **not run**:
+this runtime could not clone the private repository because github.com DNS
+resolution/connectivity is unavailable. GitHub Actions were intentionally
+not used (quota exhausted). Added fixture != demonstrated integration pass.
+ARM cross-build, GT-I5700 and microSD power-loss evidence remain MANUAL.
