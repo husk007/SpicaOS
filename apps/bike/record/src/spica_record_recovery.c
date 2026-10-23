@@ -82,10 +82,10 @@ spica_store_status_t spica_record_recovery_inspect(
     if (!view) return status(SPICA_STORE_INVALID, 0);
     memset(view, 0, sizeof(*view));
     view->probe_code = SPICA_STORE_INVALID;
-    if (dirfd < 0 || !journal_name ||
-        fstatat(dirfd, journal_name, &before, AT_SYMLINK_NOFOLLOW) < 0)
-        return dirfd < 0 || !journal_name ? status(SPICA_STORE_INVALID, 0) :
-               spica_store_from_errno(errno);
+    if (dirfd < 0 || !simple_name(journal_name, ""))
+        return status(SPICA_STORE_INVALID, 0);
+    if (fstatat(dirfd, journal_name, &before, AT_SYMLINK_NOFOLLOW) < 0)
+        return spica_store_from_errno(errno);
     if (!S_ISREG(before.st_mode) || before.st_nlink != 1 ||
         before.st_size < 0) return status(SPICA_STORE_INVALID, 0);
     memset(&source, 0, sizeof(source));
