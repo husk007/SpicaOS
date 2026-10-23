@@ -109,6 +109,21 @@ int main(void)
     assert(fd>=0 && pwrite(fd,"X",1,0)==1 && close(fd)==0);
     assert_code(dirfd,SPICA_STORE_CORRUPT);
 
+    /* Complete payload checksum error must never be treated as torn tail. */
+    reset(dirfd);append(dirfd,"G1P:",P1);
+    fd=openat(dirfd,"ride.srl",O_RDWR);
+    assert(fd>=0 && pwrite(fd,"Y",1,(off_t)(10+4+strlen(HEAD)+10+4+8))==1 && close(fd)==0);
+    assert_code(dirfd,SPICA_STORE_CORRUPT);
+
+    /* A partially written payload preserves only its verified prefix. */
+    reset(dirfd);append(dirfd,"G1P:",P1);
+    fd=openat(dirfd,"ride.srl",O_RDWR);
+    assert(fd>=0);
+    end=lseek(fd,0,SEEK_END);
+    assert(end>12 && ftruncate(fd,end-5)==0 && close(fd)==0);
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_TORN_TAIL);
+    assert(info.points==0 && info.verified_bytes>0);
+
     reset(dirfd);append(dirfd,"G1P:",P1);append(dirfd,"G1P:",P1);
     assert_code(dirfd,SPICA_STORE_CORRUPT); /* Non-increasing UTC. */
     reset(dirfd);
