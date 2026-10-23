@@ -240,3 +240,18 @@ atomic no-clobber durability checks remain with the lower-level publisher and
 summary primitives. This is host/domain logic, not a GT-I5700 startup daemon.
 The new isolated mock/host POSIX fixture is not a replacement for a
 real-module restart/failure test or physical microSD evidence.
+
+## GPX startup-choice boundary (WP-1-02, partial)
+
+The new `spica_record_startup` coordinator acts only on a caller-selected
+relative GPX journal in a borrowed directory descriptor. Read-only
+inspection classifies missing, completed, clean-unfinished,
+torn-unfinished and unsafe journals. Only an explicit owner action may
+salvage a recoverable journal or abandon it in favor of an independently
+created ride; both use the existing publication/new-ride safeguards.
+The scan does not make the old journal safe to overwrite, and approval
+does not bypass the recovery coordinator's second probe. Corrupt
+journals are left for manual inspection. This boundary has no device
+paths, boot hook or implicit clean-journal continuation. Prior trip
+odometry cannot be reconstructed from the GPX journal and must not be
+represented as complete after restart.

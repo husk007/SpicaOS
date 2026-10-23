@@ -352,9 +352,26 @@ header and fixture Git blob IDs match tested bytes. Full fresh-checkout
 github.com DNS failed. GitHub Actions were intentionally skipped.
 No ARM cross-build, device, install or microSD physical evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: wire startup inspection,
-explicit user choice and clean-journal continuation into the actual ride
-owner. Since the original ride-engine odometry is not persisted, continuation
+Eleventh coherent subpackage (2026-10-23): a read-only
+`spica_record_startup` decision boundary now classifies an explicitly
+selected GPX journal as absent, finished, clean-unfinished,
+torn-unfinished or unsafe. It requires explicit approval to salvage an
+unfinished journal or to begin a *separate*, exclusively created ride
+while leaving a recoverable previous ride untouched. A selected journal
+cannot be silently reused as a new one, and a corrupt/IO inspection
+does not authorize either operation. Recovery delegates snapshot
+revalidation, locking and no-clobber publication to the prior recovery
+coordinator. This is not a device boot hook or automatic clean-journal
+continuation. Mock-contract fixture: GCC/Clang C99 PASS, separate Clang
+ASan/UBSan PASS, Clang static analysis PASS; full real-module
+`make check` unavailable because the container could not resolve
+github.com, and Actions were intentionally skipped. No ARM or physical
+GT-I5700 evidence is claimed.
+
+Remaining TODO **inside WP-1-02**: wire explicit clean-journal
+continuation into the ride owner with metrics marked incomplete after
+restart, and install an eventual owner-selected startup call site.
+Since the original ride-engine odometry is not persisted, continuation
 must never publish post-restart-only metrics as complete-trip totals.
 Exercise real cross-module restart/interruption/partial-write tests, not
 only mocked dependency contracts. No user-visible boot or hardware

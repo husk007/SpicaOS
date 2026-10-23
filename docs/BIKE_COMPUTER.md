@@ -276,3 +276,19 @@ SpicaBike v0.1 is successful when the physical GT-I5700 can:
 - perform START/STOP/page changes with physical buttons.
 
 No BLE sensor support, live Internet, route recalculation or barometric altitude is required for v0.1.
+
+## Interrupted-ride startup decisions (repository policy)
+
+When a previously selected ride journal is inspected, the domain API
+distinguishes: absent, finished, safely unfinished, verified torn tail,
+and unsafe/corrupt. The caller must offer an explicit decision before
+recovering an unfinished GPX or abandoning it to begin a *new* ride
+with a new filename. Neither choice modifies or deletes the old
+journal. Torn records are not silently truncated. If a publish fails,
+the operator inspects outputs before choosing another action.
+
+This is presently a host-testable decision API, not a visible 320x480
+prompt or GT-I5700 boot integration. Continuing the *same* journal
+across reboot remains separate work because old speed/distance/time
+metrics were never durably persisted; they must not be reported as
+complete-trip statistics.
