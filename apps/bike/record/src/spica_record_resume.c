@@ -73,7 +73,7 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
         (uint64_t)existing.st_size != before.verified_bytes)
         return store_error(busy());
 
-    s = spica_store_log_open(&log, dirfd, journal_name);
+    s = spica_store_log_open_existing(&log, dirfd, journal_name);
     if (s.code != SPICA_STORE_OK) return store_error(s);
     if (flock(log.fd, LOCK_EX | LOCK_NB) < 0) {
         err = errno;
