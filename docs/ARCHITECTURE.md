@@ -47,6 +47,23 @@ Ride data uses a single-writer, versioned, checksummed append journal with expli
 
 WP-1-01 adds an allocation-free C99 ride-state engine independent of device access. The engine accepts normalized `spica_gps_fix_t` readings and caller-supplied monotonic timestamps; it does not depend on Samsung GPS/clock paths. GPS ground speed drives instantaneous/max speed and movement detection. Trip distance accumulates only from fresh, plausible successive geodesic positions while recording; small jitter, implausible jumps and broken fix sequences are excluded rather than interpolated. Moving time is capped at the configured GPS freshness boundary, while elapsed time includes pauses. An automatic pause uses a dwell threshold and higher-speed resume hysteresis; user-initiated pause never resumes automatically. Host replay is not physical ride evidence. GPX logging remains WP-1-02.
 
+## GPX 1.1 encoding boundary (WP-1-02 partial)
+
+The initial GPX codec is an allocation-free C99 formatter that transforms
+validated, recording-state GPS fixes into bounded XML fragments. Its inputs
+are the hardware-neutral GPS service type and caller monotonic time; there is
+no filesystem access, 32-bit `time_t` dependency, microSD path, or background
+process. Sampling, sanity thresholds, explicit pause/resume markers and stale
+fixes control track-point and segment output. The caller must emit GPX header,
+fragments and footer in order. Only static/golden/replay host evidence exists.
+
+A separate persistence adapter is still required under this **PARTIAL** WP.
+It must reuse the versioned, checksummed Gate 0B append journal, checkpoint
+periodically, handle torn tails conservatively, reject checksum corruption,
+finalize GPX via a crash-safe storage strategy, and persist a versioned ride
+summary. The codec by itself does not provide durable recording or recovery.
+Actual microSD fsync and sudden power-loss behavior remain MANUAL phone evidence.
+
 ## Battery and display power policy
 
 WP-0B-06 introduces a bounded allocation-free C99 monitor and advisory display policy without interacting with a battery, sysfs, backlight or scheduler. A future verified target adapter supplies battery presence, optional percentage, charging state and external power as explicit values including UNKNOWN. Normalization rejects invalid and out-of-order samples; missing, failed, stale or clock-rollback readings cannot be treated as fresh battery evidence.
