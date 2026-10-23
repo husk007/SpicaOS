@@ -45,8 +45,9 @@ checksum rejection.
 ## Still outstanding in WP-1-02
 
 Clean unfinished SRL1/G1* journals can now be resumed explicitly through the
-C99/POSIX restart API described below. Automatic startup integration, authorized
-torn-tail handling, final GPX publication, versioned ride-metrics summary, and
+C99/POSIX restart API described below. Authorized torn-tail repair is now an
+additional, separate API with explicit size/offset guards. Startup integration,
+final GPX publication, versioned ride-metrics summary, and
 verified physical storage durability remain outstanding. The existing host-only
 exporter is still a separate explicit tool.
 ARM cross-build and GT-I5700/microSD tests are distinct MANUAL evidence.
@@ -72,8 +73,8 @@ post-finalization data and symlink/path rejection.
 
 **Implemented in the fifth subpackage:** explicit clean-EOF journal re-open,
 verified codec-state reconstruction and new-clock sampling anchor.
-**Still outstanding:** explicit authorized tail repair, automatic startup
-integration, atomic published GPX and versioned ride summary. Probe results are inspection evidence, not a recovered
+**Still outstanding:** automatic startup integration, atomic published GPX
+and versioned ride summary. Probe results are inspection evidence, not a recovered
 on-device ride. No GT-I5700, real microSD or power-failure test is claimed.
 
 ## Clean-EOF restart (fifth WP-1-02 subpackage)
@@ -98,10 +99,9 @@ process from writing without taking the same lock.
 
 Torn-tail, full-record corruption, finished journals, symlinks, invalid names
 and disappeared/changed files are refused. There is **no implicit truncate**.
-For explicit owner-authorized tail handling, first verify GPX semantics with
-`spica_record_probe`; only a confirmed `SPICA_STORE_TORN_TAIL` can be considered
-for Gate 0B's separate recovery operation, followed by another probe before
-resuming. A generic storage checksum scan alone is not proof of valid GPX.
+For explicit owner-authorized tail handling, use the separate
+`spica_record_repair_tail` contract below after GPX semantic inspection;
+never call generic Gate 0B recovery on an unverified GPX journal.
 
 `tests/test_resume.c` covers valid restart/segment boundary, double writer,
 completed/corrupt/torn journal refusal, manual torn-tail recovery, name/link
@@ -114,3 +114,37 @@ strict GCC syntax compilation with matching public API signatures. The full
 in-repo integration test and top-level `make check` were **not executed**:
 the host container could not resolve `github.com` for a clean private checkout.
 No ARM cross-build or GT-I5700/microSD evidence is claimed.
+
+
+## Explicit owner-authorized torn-tail repair (sixth WP-1-02 subpackage)
+
+This is a separate, opt-in **data-truncating** API. The ride owner must ensure
+the original writer is dead or closed and explicitly consent to dropping only
+the trailing incomplete SRL1 bytes. First run `spica_record_probe` and require
+`SPICA_STORE_TORN_TAIL` with a valid G1H/G1P* prefix. Record the reported
+`verified_bytes` and, separately, the whole file size via `fstatat`.
+Call `spica_record_repair_tail(dirfd, name, verified_bytes, file_size)` only
+after deciding to recover that exact file. No automatic repair at boot.
+
+The repair module re-probes GPX semantics, checks the expected offsets and
+device/inode/size, excludes hard links and symlinks, locks one cooperating
+writer nonblocking, re-probes under that lock and checks identity/size
+again immediately before truncating. After `ftruncate`, it fsyncs the file
+and directory, probes the clean result, and refuses mismatched state.
+Complete-record checksum/grammar errors, finished journals, post-footer
+tails and absent/changed files are never treated as recoverable. An error
+after truncation, including `SPICA_STORE_DURABILITY_UNKNOWN`, is **not**
+proof that the original bytes remain: inspect again before any retry.
+A successful return allows a separate explicit `spica_record_resume`.
+
+The single-writer lock is advisory: an uncooperative process can still race,
+so the owner must stop all writers before authorizing the operation. Preserve
+the original journal externally first if recovery forensics matter.
+No target microSD path or destructive phone command is introduced.
+
+The deterministic `tests/test_repair.c` fixture covers approved repair,
+size/offset mismatches, lock contention, restart after repair, finished and
+post-footer corruption refusal, damaged complete records, hardlinks,
+symlinks, path traversal, and missing journals. It is wired into
+`make -C apps/bike/record test`; available local checks and their
+limitations are recorded in `docs/STATUS.md`.
