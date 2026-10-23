@@ -368,9 +368,10 @@ ASan/UBSan PASS, Clang static analysis PASS; full real-module
 github.com, and Actions were intentionally skipped. No ARM or physical
 GT-I5700 evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: wire explicit clean-journal continuation into the ride owner with
-metrics marked incomplete after restart, and install an eventual
-owner-selected startup call site. Since the original ride-engine odometry is not persisted, continuation
+Remaining TODO **inside WP-1-02**: wire explicit clean-journal
+continuation into the ride owner with metrics marked incomplete after
+restart, and install an eventual owner-selected startup call site.
+Since the original ride-engine odometry is not persisted, continuation
 must never publish post-restart-only metrics as complete-trip totals.
 Exercise real cross-module restart/interruption/partial-write tests, not
 only mocked dependency contracts. No user-visible boot or hardware
