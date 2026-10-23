@@ -472,3 +472,32 @@ continuation to the ride owner without presenting post-restart odometry
 as full-trip metrics; execute real multi-module restart, interruption and
 failure-injection fixtures. Phone bring-up and power-loss evidence remain
 MANUAL.
+
+## WP-1-02 — Read-only startup choice policy (2026-10-23)
+
+Status: **PARTIAL**. Added `spica_record_startup_scan` with bounded
+caller-selected journal names and explicit classification: absent,
+finished, clean-unfinished, torn-unfinished and unsafe. It does not
+open an existing journal for writing, truncate a torn tail or assume a
+GT-I5700 startup path. `spica_record_startup_recover` requires a prior
+valid scan and explicit approval; the existing coordinator revalidates
+the snapshot under its no-clobber semantics. `spica_record_startup_new_ride`
+opens a separate new journal through the existing owner, requiring an
+explicit choice to leave behind a recoverable old one. A corrupt/failed
+inspection refuses both actions. No journal is discarded by this policy.
+
+Verification executed on exact new source/test Git blobs: strict GCC C99
+and Clang C99 mock-contract fixture PASS, separate Clang AddressSanitizer
+and UndefinedBehaviorSanitizer fixture runs PASS, and `clang --analyze`
+PASS. The mock headers match API signatures but the fixture **does not**
+execute the real record owner, probe, publisher or storage modules. The
+new `apps/bike/record/Makefile` target is committed but was not run
+against a complete checkout: container DNS could not resolve github.com.
+Full repository `make check`, cross-module failure/restart tests, ARM
+cross-build, real GT-I5700/microSD power-loss acceptance and recovery/
+flashing are NOT claimed. GitHub Actions intentionally not used (quota).
+
+Remaining: owner-approved clean-journal continuation with explicit
+unknown pre-restart trip metrics, actual cross-module interruption and
+restart fixtures, eventual runtime startup integration, and separate
+MANUAL physical bring-up/durability evidence.
