@@ -43,6 +43,10 @@ WP-0B-05 provides host-testable C99/POSIX storage primitives behind the hardware
 
 Ride data uses a single-writer, versioned, checksummed append journal with explicit checkpoints. Scanning distinguishes an incomplete final record from corrupted data: recovery may truncate only a torn tail and must not silently discard checksum/magic corruption. An append without checkpoint is not a durable record. The GPX serialization/ride policy is deferred to WP-1-02; device-specific microSD handling, filesystem flush reliability and power-loss behavior require later physical GT-I5700 evidence.
 
+## Ride domain and metrics
+
+WP-1-01 adds an allocation-free C99 ride-state engine independent of device access. The engine accepts normalized `spica_gps_fix_t` readings and caller-supplied monotonic timestamps; it does not depend on Samsung GPS/clock paths. GPS ground speed drives instantaneous/max speed and movement detection. Trip distance accumulates only from fresh, plausible successive geodesic positions while recording; small jitter, implausible jumps and broken fix sequences are excluded rather than interpolated. Moving time is capped at the configured GPS freshness boundary, while elapsed time includes pauses. An automatic pause uses a dwell threshold and higher-speed resume hysteresis; user-initiated pause never resumes automatically. Host replay is not physical ride evidence. GPX logging remains WP-1-02.
+
 ## Battery and display power policy
 
 WP-0B-06 introduces a bounded allocation-free C99 monitor and advisory display policy without interacting with a battery, sysfs, backlight or scheduler. A future verified target adapter supplies battery presence, optional percentage, charging state and external power as explicit values including UNKNOWN. Normalization rejects invalid and out-of-order samples; missing, failed, stale or clock-rollback readings cannot be treated as fresh battery evidence.

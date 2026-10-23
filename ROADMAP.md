@@ -202,7 +202,9 @@ Scope:
 
 Dependency: the host-testable Gate 0B foundations required by each package. Repository-side SpicaBike work may continue while WP-0B-08 is blocked on physical evidence; only physical ride validation (WP-1-12) explicitly requires the verified target adapters.
 
-### ⬜ WP-1-01 — Ride state machine and core metrics
+### ✅ WP-1-01 — Ride state machine and core metrics
+
+Repository evidence: portable C99 ride-state/metrics engine, monotonic elapsed/moving time, GPS ground speed and bounded distance calculation, automatic pause/resume with hysteresis, deterministic replay and invalid/stale/jump/gap cases. Hardware and full cross-build evidence are separate.
 
 Scope:
 - explicit ride states: idle/ready/recording/paused/stopped,
@@ -511,7 +513,7 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 
 ## Current next autonomous package
 
-`WP-1-01 — Ride state machine and core metrics` is the next agent-actionable package.
+`WP-1-02 — Crash-resilient GPX ride recording` is the next agent-actionable package.
 
 `WP-0B-06 — Battery/power state contract` is complete in repository/host-test scope on merge. GT-I5700 battery/charging/backlight binding and runtime measurements remain MANUAL under later bring-up/target-adapter packages.
 

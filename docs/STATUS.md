@@ -25,6 +25,7 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - host-testable RGB565 320x480 software renderer with clipped primitives, bitmap/text drawing and deterministic snapshot fixture.
 - crash-safe bounded local storage primitives with deterministic journal tests,
 - host-testable battery/power normalization and advisory display policy with replay fixtures.
+- host-testable ride state/metrics engine with GPS replay and bounded auto-pause policy.
 
 ## Evidence currently available
 
@@ -37,7 +38,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract) on merge of the current package. The next agent-actionable package is `WP-1-01` (ride state machine and core metrics). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract) on merge of the current package. The next agent-actionable package is `WP-1-02` (crash-resilient GPX ride recording). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -131,3 +132,11 @@ Repository scope completed for WP-0B-06: a portable allocation-free C99 battery/
 Verified host evidence (2026-10-23): `make -C apps/bike/power test` PASS with GCC C99 and Clang C99; separate Clang AddressSanitizer and UndefinedBehaviorSanitizer runs PASS; `clang --analyze` PASS without findings. The tested implementation, header, Makefile, README, tests and fixture were verified byte-identical to the GitHub branch using Git blob SHA checks. `bash -n scripts/check.sh` validates shell syntax; a fresh full repository `make check` was not run because `git ls-remote` could not resolve github.com in the execution container. GitHub Actions were deliberately not run due to exhausted capacity.
 
 Not claimed: ARM/kernel/rootfs cross-build, physical GT-I5700 battery, external supply, charging, backlight timing, runtime/power draw, flash or install/recovery evidence. Those require owner-controlled device bring-up and MANUAL validation.
+
+## WP-1-01 — Ride state machine and core metrics
+
+Repository/host scope completed on merge: bounded allocation-free C99 idle/ready/recording/paused/stopped engine, current/average/maximum ground speed, trip distance, elapsed and moving time, configurable auto-pause/resume hysteresis and explicit manual pause. Distance is calculated only between fresh, plausible GPS coordinates during recording; invalid/stale fixes, clock rollback, implausible jumps and GPS gaps cannot silently add distance. Elapsed time is monotonic and moving time is bounded by GPS freshness; no GT-I5700 hardware binding is assumed.
+
+Host evidence (2026-10-23): isolated package replay from the authored source with GCC C99 and Clang C99 PASS; separate Clang AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS and `clang --analyze` PASS without findings. Fixture covers stop/start, auto-pause/resume, invalid/stale data, position outliers, clock rollback, long gaps and configuration validation. The same authored C/header/test/fixture content is committed and integrated in `scripts/check.sh`. Full repository `make check` was unavailable because the container could not resolve `github.com` for a checkout; GitHub Actions intentionally not run due to exhausted capacity.
+
+Not claimed: ARM cross-build, real-world GPS accuracy, physical GT-I5700 ride or install/recovery validation. GPX persistence is separate WP-1-02; hardware evidence remains MANUAL.
