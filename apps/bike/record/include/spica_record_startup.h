@@ -50,4 +50,15 @@ spica_owner_result_t spica_record_startup_new_ride(
     const spica_gpx_config_t *gpx_config,
     uint32_t checkpoint_interval_ms, uint64_t now_ms);
 
+/* Only an explicitly approved CLEAN unfinished journal can be continued.
+ * Re-inspect the scan snapshot before the existing recorder's locked resume;
+ * changed, torn, finished and unsafe journals are refused without repair.
+ * Metrics after restart describe only the new session. */
+spica_owner_result_t spica_record_startup_continue(
+    const spica_record_startup_t *startup, spica_ride_owner_t *owner,
+    const char *gpx_name, const char *summary_name, bool approved,
+    const spica_ride_config_t *ride_config,
+    const spica_gpx_config_t *gpx_config,
+    uint32_t checkpoint_interval_ms, uint64_t now_ms);
+
 #endif
