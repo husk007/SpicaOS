@@ -220,3 +220,23 @@ post-restart metrics as a complete original ride. Read-only probe,
 owner-authorized recovery and real cross-module interruption tests still
 belong to the remainder of WP-1-02. No inferred GT-I5700 path or physically
 validated device storage behavior is introduced.
+
+
+## Explicit recovered-ride orchestration (WP-1-02 tenth subpackage)
+
+A small C99 startup-recovery coordinator composes the existing read-only GPX
+semantic probe, no-clobber recovered GPX publisher and checksummed summary
+writer. A caller must hold an earlier inspection snapshot, explicitly approve
+salvage and guarantee the previous writer is closed. The coordinator re-probes
+before publication, refuses changed/corrupt/finished journal state, verifies
+known summary/pending destination conflicts and then exports only the verified
+prefix. It never truncates a torn tail or mutates the original journal.
+
+Because the journal contains no durable ride-engine odometry, only a
+`recovered` sidecar with explicitly unavailable ride metrics is legal. GPX
+and summary are not a single transaction: partial publication on failure
+requires separate inspection, not automatic retry. Actual file identity and
+atomic no-clobber durability checks remain with the lower-level publisher and
+summary primitives. This is host/domain logic, not a GT-I5700 startup daemon.
+The new isolated mock/host POSIX fixture is not a replacement for a
+real-module restart/failure test or physical microSD evidence.
