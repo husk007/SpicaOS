@@ -148,3 +148,49 @@ post-footer corruption refusal, damaged complete records, hardlinks,
 symlinks, path traversal, and missing journals. It is wired into
 `make -C apps/bike/record test`; available local checks and their
 limitations are recorded in `docs/STATUS.md`.
+
+## Atomic no-clobber GPX publication (seventh WP-1-02 subpackage)
+
+The portable C99/POSIX API spica_record_publish(dirfd, journal_name,
+gpx_name, allow_recovered, &info) reads a validated SRL1/G1* source journal
+through a caller-owned directory descriptor. The caller MUST have stopped
+the ride writer. Both names are simple path components in that directory;
+the output must end in .gpx, and input/output names must differ. No device
+path discovery, background writer or Python target dependency is introduced.
+
+The publisher acquires a nonblocking advisory source lock, refuses symlinked
+and hardlinked sources, verifies GPX semantics with the existing probe,
+copies checksum-verified XML fragments into a new .<output>.pending file,
+then rechecks source identity, size, timestamps and probe results. After
+file fsync it publishes with linkat (atomic no-clobber), syncs the directory,
+removes the pending hardlink and syncs the directory again. An existing
+GPX/symlink target or stale pending file is NEVER overwritten. The original
+journal is NEVER truncated or deleted.
+
+A finished journal publishes without recovery permission. An unfinished
+clean journal or a verified torn-tail prefix requires allow_recovered=true;
+only verified prefix bytes are exported with a synthetic GPX closing footer.
+A corrupt complete record, invalid GPX semantic state or a torn tail after
+a footer remains an error. Incomplete bytes stay in the source journal.
+
+Advisory locking protects cooperating processes only; the ride owner MUST
+ensure no uncooperative writer is active before publishing. Failures after
+linkat can leave an existing, successfully linked GPX. A directory sync
+failure reports SPICA_STORE_DURABILITY_UNKNOWN: inspect destination and
+pending names before any retry. This API does not prove real microSD
+durability under sudden physical power loss.
+
+The new deterministic test_publish.c is part of the record Makefile,
+compiles the actual repository semantic GPX probe, and uses a minimal
+spica_store_from_errno host test shim. Coverage includes finished, unfinished,
+torn and checksum-corrupt journals; duplicate GPX, symlink/hardlink and stale
+pending protection; advisory lock contention; invalid names and unchanged
+source bytes. Strict GCC and Clang C99 runs, Clang AddressSanitizer,
+UndefinedBehaviorSanitizer and static analysis passed in a local bundle.
+The probe and relevant headers were verified byte-for-byte against main.
+Complete repository make check, ARM cross-build and physical phone tests
+were not executed.
+
+Remaining WP-1-02 agent work: versioned persisted final/recovered ride metrics
+summary, ride-owner/startup lifecycle attachment and full multi-module
+interruption/restart fault integration verification.

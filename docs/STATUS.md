@@ -329,3 +329,33 @@ versioned persisted final/recovered ride metrics summary, integration of
 record/resume flow into the bike ride owner/startup, and full end-to-end
 fault/restart validation. ARM cross-build, physical GT-I5700/microSD
 power-loss and installation/recovery evidence remain MANUAL.
+
+## WP-1-02 — Atomic no-clobber GPX publication (2026-10-23)
+
+Status: **PARTIAL**. A seventh coherent subpackage adds the C99/POSIX
+spica_record_publish API, converting a validated completed SRL1/G1* log or
+an explicitly approved unfinished clean/torn verified prefix into an
+independent complete GPX. Journals remain unchanged. The publisher uses
+the existing semantic GPX probe, cooperative lock, source identity and
+timestamps revalidation, per-record checksums, exclusive pending creation,
+atomic linkat no-clobber and file/directory fsync. Duplicate output or
+stale pending files cannot be overwritten. A failed post-link fsync
+returns uncertain durability, not permission to retry blindly.
+
+Executed locally in an isolated test bundle: strict GCC/Clang C99 builds
+and integration fixtures PASS, separate Clang AddressSanitizer and
+UndefinedBehaviorSanitizer runs PASS, Clang static analysis PASS.
+Tests run with the actual GPX semantic probe implementation and header,
+plus the storage header, with exact GitHub blob SHA matches; only
+spica_store_from_errno was a compact test shim. Fixtures exercised
+finished/unfinished/torn/corrupt logs, source preservation, output and
+pending-name collisions, symlinks, hardlinks, advisory lock and path checks.
+
+Full repository make check was not performed: container DNS resolution
+prevents a private GitHub checkout. GitHub Actions were deliberately
+not used due to exhausted capacity. No ARM cross-build, physical GT-I5700,
+microSD power-loss or installation evidence is claimed.
+
+Remaining agent TODO: versioned final/recovered ride metrics summary,
+ride-owner/startup integration, comprehensive cross-module crash/restart
+and fault-injection checks. Physical evidence remains MANUAL.

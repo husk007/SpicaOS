@@ -293,10 +293,19 @@ local dependency-shim fixture; real GPX/storage integration and full
 `make check` could not run because github.com DNS blocked the private
 checkout. GitHub Actions not used; no ARM/phone evidence claimed.
 
+Seventh coherent subpackage (2026-10-23): a bounded C99/POSIX
+no-clobber publisher creates a new GPX from a validated completed SRL1
+journal, or an explicitly approved unfinished/torn verified prefix with
+synthetic footer. It uses checksum replay, cooperative lock, inode/size/
+timestamp rechecks, repeated semantic probe, exclusive pending file,
+atomic linkat and file/directory sync. The original journal is unchanged.
+GCC/Clang C99, Clang ASan/UBSan and static analysis passed locally with
+the repo-blob-identical semantic GPX probe. Complete repository make check
+could not run due to GitHub DNS, and Actions/ARM/phone tests were not run.
+
 Remaining TODO **inside WP-1-02**: automatic attachment of the clean
-resume/explicit repair flow to the ride owner/startup, safe finalized/recovered
-GPX publication without clobber, versioned final/recovered ride metrics
-summary and full integration/fault/restart verification. GPX data not checkpointed yet may be lost after power failure.
+resume/explicit repair flow to the ride owner/startup, versioned final/recovered ride metrics summary,
+ride-owner/startup integration, and complete multi-module interruption/restart/fault verification. GPX data not checkpointed yet may be lost after power failure.
 The writer is not automatically attached to a physical GPS/microSD service.
 The WP is PARTIAL, and physical GT-I5700/microSD power-failure evidence remains
 MANUAL rather than implicitly passed.

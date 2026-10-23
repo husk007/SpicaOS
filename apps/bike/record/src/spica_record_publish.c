@@ -1,0 +1,262 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_record_publish.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define SRL_HEADER_SIZE 10u
+#define GPX_END "</trkseg></trk></gpx>\n"
+
+static spica_store_status_t status(spica_store_code_t code, int err)
+{
+    spica_store_status_t s = {code, err};
+    return s;
+}
+
+static bool simple_name(const char *name)
+{
+    size_t i;
+    if (!name || !name[0]) return false;
+    for (i = 0; i <= SPICA_STORE_MAX_NAME; ++i) {
+        char c = name[i];
+        if (!c) return !(i == 1u && name[0] == '.') &&
+                       !(i == 2u && name[0] == '.' && name[1] == '.');
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'))
+            return false;
+    }
+    return false;
+}
+
+static bool gpx_name_ok(const char *name)
+{
+    size_t n;
+    if (!simple_name(name)) return false;
+    n = strlen(name);
+    return n > 4u && strcmp(name + n - 4u, ".gpx") == 0;
+}
+
+static uint32_t checksum(const unsigned char *p, size_t n)
+{
+    uint32_t result = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0; i < n; ++i) result = (result ^ p[i]) * UINT32_C(16777619);
+    return result;
+}
+
+static uint32_t le32(const unsigned char *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static spica_store_status_t read_all(int fd, unsigned char *p, size_t n)
+{
+    while (n) {
+        ssize_t got = read(fd, p, n);
+        if (got < 0 && errno == EINTR) continue;
+        if (got < 0) return spica_store_from_errno(errno);
+        if (got == 0) return status(SPICA_STORE_CORRUPT, 0);
+        p += (size_t)got;
+        n -= (size_t)got;
+    }
+    return status(SPICA_STORE_OK, 0);
+}
+
+static spica_store_status_t write_all(int fd, const unsigned char *p, size_t n)
+{
+    while (n) {
+        ssize_t put = write(fd, p, n);
+        if (put < 0 && errno == EINTR) continue;
+        if (put < 0) return spica_store_from_errno(errno);
+        if (put == 0) return spica_store_from_errno(EIO);
+        p += (size_t)put;
+        n -= (size_t)put;
+    }
+    return status(SPICA_STORE_OK, 0);
+}
+
+/* Only a probe-validated prefix is copied. Each copied record is checked
+ * again for framing and checksum while the single-writer lock is held. */
+static spica_store_status_t copy_verified(int source, int destination,
+                                          const spica_record_probe_t *probe)
+{
+    uint64_t position = 0;
+    unsigned char header[SRL_HEADER_SIZE];
+    unsigned char payload[SPICA_STORE_MAX_RECORD];
+    bool first = true, finished = false;
+    spica_store_status_t r;
+    if (lseek(source, 0, SEEK_SET) < 0) return spica_store_from_errno(errno);
+    while (position < probe->verified_bytes) {
+        size_t n;
+        if (probe->verified_bytes - position < SRL_HEADER_SIZE)
+            return status(SPICA_STORE_CORRUPT, 0);
+        r = read_all(source, header, sizeof(header));
+        if (r.code != SPICA_STORE_OK) return r;
+        if (memcmp(header, "SRL1", 4) != 0)
+            return status(SPICA_STORE_CORRUPT, 0);
+        n = (size_t)header[4] | ((size_t)header[5] << 8);
+        if (n < 4u || n > SPICA_STORE_MAX_RECORD ||
+            n > probe->verified_bytes - position - SRL_HEADER_SIZE)
+            return status(SPICA_STORE_CORRUPT, 0);
+        r = read_all(source, payload, n);
+        if (r.code != SPICA_STORE_OK) return r;
+        if (checksum(payload, n) != le32(header + 6u) || finished)
+            return status(SPICA_STORE_CORRUPT, 0);
+        if (first) {
+            if (memcmp(payload, "G1H:", 4u) != 0)
+                return status(SPICA_STORE_CORRUPT, 0);
+        } else if (memcmp(payload, "G1F:", 4u) == 0) {
+            finished = true;
+        } else if (memcmp(payload, "G1P:", 4u) != 0) {
+            return status(SPICA_STORE_CORRUPT, 0);
+        }
+        r = write_all(destination, payload + 4u, n - 4u);
+        if (r.code != SPICA_STORE_OK) return r;
+        first = false;
+        position += SRL_HEADER_SIZE + n;
+    }
+    if (first || finished != probe->finished)
+        return status(SPICA_STORE_CORRUPT, 0);
+    if (!finished)
+        return write_all(destination, (const unsigned char *)GPX_END,
+                         sizeof(GPX_END) - 1u);
+    return status(SPICA_STORE_OK, 0);
+}
+
+static bool same_source(const struct stat *before, const struct stat *after)
+{
+    return S_ISREG(after->st_mode) && after->st_nlink == 1 &&
+           before->st_dev == after->st_dev &&
+           before->st_ino == after->st_ino &&
+           before->st_size == after->st_size &&
+           before->st_mtim.tv_sec == after->st_mtim.tv_sec &&
+           before->st_mtim.tv_nsec == after->st_mtim.tv_nsec &&
+           before->st_ctim.tv_sec == after->st_ctim.tv_sec &&
+           before->st_ctim.tv_nsec == after->st_ctim.tv_nsec;
+}
+
+static bool same_probe(const spica_record_probe_t *a,
+                       const spica_record_probe_t *b)
+{
+    return a->verified_bytes == b->verified_bytes &&
+           a->points == b->points && a->segments == b->segments &&
+           a->last_utc_ms == b->last_utc_ms &&
+           a->have_point == b->have_point &&
+           a->finished == b->finished && a->torn_tail == b->torn_tail &&
+           a->last_latitude_deg == b->last_latitude_deg &&
+           a->last_longitude_deg == b->last_longitude_deg;
+}
+
+spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
+                                          const char *gpx_name,
+                                          bool allow_recovered,
+                                          spica_record_publish_info_t *info)
+{
+    char pending[SPICA_STORE_MAX_NAME + 12u];
+    struct stat directory, initial, current, path_stat;
+    spica_record_probe_t first, again;
+    spica_store_status_t r;
+    int source = -1, temp = -1;
+    bool temp_created = false, linked = false;
+    size_t name_len;
+    if (info) memset(info, 0, sizeof(*info));
+    if (!info || dirfd < 0 || fstat(dirfd, &directory) < 0 ||
+        !S_ISDIR(directory.st_mode) || !simple_name(journal_name) ||
+        !gpx_name_ok(gpx_name) || strcmp(journal_name, gpx_name) == 0)
+        return status(SPICA_STORE_INVALID, 0);
+    name_len = strlen(gpx_name);
+    if (name_len + sizeof("..pending") > sizeof(pending))
+        return status(SPICA_STORE_INVALID, 0);
+    (void)snprintf(pending, sizeof(pending), ".%s.pending", gpx_name);
+
+    /* No accidental publication over an existing regular file or symlink. */
+    if (fstatat(dirfd, gpx_name, &path_stat, AT_SYMLINK_NOFOLLOW) == 0)
+        return status(SPICA_STORE_BUSY, EEXIST);
+    if (errno != ENOENT) return spica_store_from_errno(errno);
+    source = openat(dirfd, journal_name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (source < 0) return spica_store_from_errno(errno);
+    if (fstat(source, &initial) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!S_ISREG(initial.st_mode) || initial.st_nlink != 1 ||
+        initial.st_size <= 0) {
+        r = status(SPICA_STORE_INVALID, 0); goto done;
+    }
+    if (flock(source, LOCK_EX | LOCK_NB) < 0) {
+        r = errno == EWOULDBLOCK ? status(SPICA_STORE_BUSY, errno)
+                                 : spica_store_from_errno(errno);
+        goto done;
+    }
+    r = spica_record_probe(dirfd, journal_name, &first);
+    if (r.code != SPICA_STORE_OK && r.code != SPICA_STORE_TORN_TAIL) goto done;
+    if ((!first.finished && !allow_recovered) ||
+        (first.torn_tail && !allow_recovered) ||
+        (first.finished && r.code != SPICA_STORE_OK) ||
+        first.verified_bytes > (uint64_t)initial.st_size ||
+        (!first.torn_tail && first.verified_bytes != (uint64_t)initial.st_size)) {
+        r = status(SPICA_STORE_INVALID, 0); goto done;
+    }
+    if (fstatat(dirfd, journal_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_source(&initial, &path_stat)) {
+        r = status(SPICA_STORE_BUSY, 0); goto done;
+    }
+    temp = openat(dirfd, pending, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (temp < 0) { r = spica_store_from_errno(errno); goto done; }
+    temp_created = true;
+    r = copy_verified(source, temp, &first);
+    if (r.code != SPICA_STORE_OK) goto done;
+    if (fsync(temp) < 0) { r = spica_store_from_errno(errno); goto done; }
+    if (fstat(source, &current) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (fstatat(dirfd, journal_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_source(&initial, &current) ||
+        !same_source(&initial, &path_stat)) {
+        r = status(SPICA_STORE_BUSY, 0); goto done;
+    }
+    r = spica_record_probe(dirfd, journal_name, &again);
+    if ((r.code != SPICA_STORE_OK && r.code != SPICA_STORE_TORN_TAIL) ||
+        !same_probe(&first, &again)) {
+        r = status(SPICA_STORE_BUSY, 0); goto done;
+    }
+    if (linkat(dirfd, pending, dirfd, gpx_name, 0) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    linked = true;
+    if (fsync(dirfd) < 0) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (unlinkat(dirfd, pending, 0) < 0) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    temp_created = false;
+    if (fsync(dirfd) < 0) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    info->source = first;
+    info->recovered = !first.finished;
+    r = status(SPICA_STORE_OK, 0);
+done:
+    if (temp >= 0 && close(temp) < 0 && r.code == SPICA_STORE_OK)
+        r = spica_store_from_errno(errno);
+    if (source >= 0 && close(source) < 0 && r.code == SPICA_STORE_OK)
+        r = spica_store_from_errno(errno);
+    /* We created the pending name exclusively, so pre-publication cleanup
+     * cannot remove anyone else's file. Never unlink an already linked GPX. */
+    if (temp_created && !linked) {
+        if (unlinkat(dirfd, pending, 0) < 0 || fsync(dirfd) < 0)
+            r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    }
+    return r;
+}

@@ -160,3 +160,15 @@ clean re-probe are required before reporting success; durability failures
 require renewed inspection. This is opt-in, never automatic at boot, and
 does not establish physical microSD power-loss durability. Concurrent
 uncooperative writers remain outside the lock contract.
+
+## GPX no-clobber publication (WP-1-02 partial)
+
+The C99/POSIX publisher converts a semantically validated GPX journal into
+a NEW complete or explicitly recovered GPX file in a caller-opened directory.
+Bounded checksummed streaming, a nonblocking advisory writer lock, source
+identity and semantic re-probe, an exclusive pending file, atomic linkat
+(no clobber), and fsync of file and directory keep journal data immutable
+and surface uncertain durability. An unfinished export requires explicit
+authorization and gets a synthesized footer without modifying source bytes.
+Physical microSD power-loss reliability is not established by host fsync.
+Ride-owner integration and versioned ride summary remain outstanding.
