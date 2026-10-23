@@ -33,7 +33,7 @@ spica_result_t spica_gpx_init(spica_gpx_writer_t *writer,
     if (!writer || !config || config->max_gap_ms == 0u ||
         !isfinite(config->max_step_speed_mps) ||
         config->max_step_speed_mps <= 0.0f ||
-        config->max_step_speed_mps > 1000.0f)
+        config->max_step_speed_mps > 100.0f)
         return SPICA_ERR_INVALID;
     memset(writer, 0, sizeof(*writer));
     writer->config = *config;
@@ -117,6 +117,7 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     if (!fix || !fix->valid || fix->stale ||
         !isfinite(fix->latitude_deg) || !isfinite(fix->longitude_deg) ||
         !isfinite(fix->speed_mps) || fix->speed_mps < 0.0f ||
+        fix->speed_mps > writer->config.max_step_speed_mps ||
         fix->latitude_deg < -90.0 || fix->latitude_deg > 90.0 ||
         fix->longitude_deg < -180.0 || fix->longitude_deg > 180.0 ||
         fix->utc_ms < SPICA_GPX_MIN_UTC || fix->utc_ms >= SPICA_GPX_MAX_UTC)
@@ -150,7 +151,8 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     (void)snprintf(timebuf, sizeof(timebuf),
                    "%04d-%02u-%02uT%02d:%02d:%02d.%03dZ", year, month, day,
                    hour, minute, second, millis);
-    if (isfinite(fix->altitude_m) && fix->altitude_m > -10000.0f &&
+    if (fix->fix_quality != 0u && isfinite(fix->altitude_m) &&
+        fix->altitude_m > -10000.0f &&
         fix->altitude_m < 100000.0f) {
         long altitude_dm = lroundf(fix->altitude_m * 10.0f);
         unsigned long abs_alt = (unsigned long)(altitude_dm < 0 ? -altitude_dm : altitude_dm);
