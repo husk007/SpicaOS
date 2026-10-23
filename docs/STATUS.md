@@ -528,3 +528,32 @@ installation/recovery evidence remain MANUAL.
 Remaining agent TODO: actual cross-module power-interruption/restart/fault
 fixtures and application entrypoint attachment, with no invented hardware
 bindings. Continue from WP-1-02; do not advance to WP-1-03 yet.
+
+## WP-1-02 — Cross-module restart/integrity fixture (2026-10-24)
+
+Status: **PARTIAL**. Added `apps/bike/record/tests/test_integration.c`
+to the existing record Makefile as a test linked against the **real** C
+ride, GPX codec, SRL1 storage, recorder, semantic probe, clean resume,
+startup/recovery, GPX publisher and summary modules. Scenarios exercise
+normal finish, approved clean restart, separated post-restart statistics,
+explicit recovery after a simulated torn tail without source truncation,
+changed inspection snapshot, corrupt complete record and no-clobber outputs.
+File mutations are limited to isolated host `mkdtemp` directories.
+
+**Actually executed:** strict GCC C99 `-fsyntax-only` PASS; strict
+Clang C99 `-fsyntax-only` PASS; Clang static analyzer PASS, for the new
+test source against a standalone contract-equivalent API declaration shim.
+Committed source Git blob `7856f822c394002784cab2c93004849d596df76d`
+matches the locally inspected and syntax-checked file.
+
+**Not executed:** all-real-module link/test, package `make test`,
+whole-repository `make check`, integrated ASan/UBSan and cross-build:
+a complete private checkout cannot be obtained here due to failed
+github.com DNS/network access. GitHub Actions intentionally unused (quota).
+Therefore this is new integration coverage, not verified runtime evidence.
+Physical GT-I5700, microSD electrical power-loss, flashing and restore
+remain MANUAL; no device writes were performed.
+
+Next agent work: execute and fix full-source integration on an accessible
+checkout, then attach an explicit startup selection to a host-testable
+SpicaBike runtime call site without inventing GT-I5700 hardware bindings.
