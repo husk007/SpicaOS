@@ -281,9 +281,20 @@ integration/`make check` remained unexecuted because the private
 repository could not be cloned due to github.com DNS failure. GitHub
 Actions intentionally not used; no physical evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: explicit authorized torn-tail
-handling after interruption (no automatic truncation), automatic attachment
-of the clean resume flow to the ride owner/startup, safe finalized/recovered
+Sixth coherent subpackage (2026-10-23): separate opt-in
+`spica_record_repair_tail` for a semantically validated, unfinished GPX
+journal with only an incomplete final SRL1 record. Owner-supplied verified
+prefix and total sizes, re-probing under advisory lock, inode/size/link
+checks, explicit ftruncate/fsync and post-repair validation prevent blind
+truncation; corruption or finished recordings are refused. A deterministic
+integrated test was added to the record Makefile. Strict GCC/Clang C99,
+Clang ASan/UBSan and static analysis passed for the new source against a
+local dependency-shim fixture; real GPX/storage integration and full
+`make check` could not run because github.com DNS blocked the private
+checkout. GitHub Actions not used; no ARM/phone evidence claimed.
+
+Remaining TODO **inside WP-1-02**: automatic attachment of the clean
+resume/explicit repair flow to the ride owner/startup, safe finalized/recovered
 GPX publication without clobber, versioned final/recovered ride metrics
 summary and full integration/fault/restart verification. GPX data not checkpointed yet may be lost after power failure.
 The writer is not automatically attached to a physical GPS/microSD service.

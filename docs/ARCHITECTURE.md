@@ -145,3 +145,18 @@ after a GPX-level probe; only a verified trailing partial record may be
 discarded. Safe published GPX, ride-summary persistence and automatic startup
 flow are still outstanding. No phone/microSD power-failure durability evidence
 is claimed.
+
+
+## Owner-authorized GPX tail salvage (WP-1-02 partial)
+
+A separate C99/POSIX `spica_record_repair_tail` operation requires a
+GPX-semantic `spica_record_probe` result reporting an incomplete final
+SRL1 record, plus owner-supplied expected valid-prefix and full-file byte
+counts. It refuses corrupt complete records and any finalized ride. It
+performs a second validation under a nonblocking advisory writer lock,
+checks file identity and size through a caller-owned directory, and only
+then discards the explicit incomplete tail. File and directory fsync plus
+clean re-probe are required before reporting success; durability failures
+require renewed inspection. This is opt-in, never automatic at boot, and
+does not establish physical microSD power-loss durability. Concurrent
+uncooperative writers remain outside the lock contract.

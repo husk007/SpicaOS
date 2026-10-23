@@ -299,3 +299,33 @@ and comprehensive fault/restart fixtures. ARM cross-build, physical
 GT-I5700/microSD power-loss, and install/recovery evidence stay MANUAL;
 neither a successful physical restart nor a safely flashable image is
 claimed.
+
+
+## WP-1-02 — Explicit GPX torn-tail repair (2026-10-23)
+
+Status: **PARTIAL**. Added `spica_record_repair_tail`, a separate opt-in
+C99/POSIX tail-salvage function for unfinished GPX journals. It requires
+owner-supplied matching verified-prefix and whole-file sizes, semantic GPX
+probe validation, nonblocking single-writer lock, inode/size stability,
+single-link regular file, and post-truncate file/directory fsync with a
+clean re-probe. No automatic truncation/resume is added; only the incomplete
+trailing record can be dropped after explicit authorization. Failed or
+uncertain durability must be re-inspected, not blindly retried.
+
+Evidence **performed in this run**: the new source compiled and its local
+dependency-shim fault fixture passed with GCC and Clang in strict C99 mode;
+standalone Clang AddressSanitizer and UndefinedBehaviorSanitizer fixtures
+passed; Clang static analysis passed. The shim validates lock, size,
+inode/link, symlink/name, corruption and deliberate-tail transition behavior,
+but **does not exercise the repository's real GPX semantic parser**.
+The integrated C writer/probe/repair/restart test `test_repair.c` is added
+and wired into `apps/bike/record/Makefile`, but was **not executed** against
+real dependencies: the host container cannot resolve `github.com` to fetch
+the full private checkout. No repository-wide `make check` was executed.
+GitHub Actions deliberately not run due to exhausted quota.
+
+Remaining agent TODO: safe final/recovered GPX publication with no-clobber,
+versioned persisted final/recovered ride metrics summary, integration of
+record/resume flow into the bike ride owner/startup, and full end-to-end
+fault/restart validation. ARM cross-build, physical GT-I5700/microSD
+power-loss and installation/recovery evidence remain MANUAL.
