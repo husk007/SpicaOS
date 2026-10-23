@@ -57,12 +57,13 @@ process. Sampling, sanity thresholds, explicit pause/resume markers and stale
 fixes control track-point and segment output. The caller must emit GPX header,
 fragments and footer in order. Only static/golden/replay host evidence exists.
 
-A separate persistence adapter is still required under this **PARTIAL** WP.
-It must reuse the versioned, checksummed Gate 0B append journal, checkpoint
-periodically, handle torn tails conservatively, reject checksum corruption,
-finalize GPX via a crash-safe storage strategy, and persist a versioned ride
-summary. The codec by itself does not provide durable recording or recovery.
-Actual microSD fsync and sudden power-loss behavior remain MANUAL phone evidence.
+The codec alone does not provide durability. The subsequent C99/POSIX
+persistence adapter now uses versioned checksummed Gate 0B journals with
+periodic checkpoints, a separate read-only GPX semantic probe and explicit
+clean-EOF restart. This **PARTIAL** WP still needs an authorized torn-tail
+workflow, safe final/recovered GPX publication, versioned ride summary and
+ride-owner startup integration. Actual microSD fsync and sudden power-loss
+behavior remain MANUAL phone evidence.
 
 ## Host-only journal GPX export/recovery (WP-1-02 partial)
 
