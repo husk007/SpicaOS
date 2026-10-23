@@ -36,3 +36,34 @@ persistence primitive; it refuses checksum corruption and supports explicitly
 recovering only torn tails. Do not mark this WP DONE until those capabilities
 are implemented and tested. Cross-build and microSD/power-loss evidence remain
 separate MANUAL work, and this module does not claim GT-I5700 validation.
+
+## Journal replay/export contract (host-only WP-1-02 subpackage)
+
+`scripts/gpx_journal.py` is a **read-only host recovery/export tool**, not
+the on-device recorder. A future C writer must persist complete GPX fragments
+inside the existing Gate 0B `SRL1` records (10-byte little-endian
+magic/length/FNV-1a checksum header; payload length 1..512), using:
+
+- `G1H:` followed by the **exact** `spica_gpx_header` bytes, once;
+- `G1P:` followed by one **exact** `spica_gpx_encode` fragment per accepted fix;
+- `G1F:` followed by the **exact** `spica_gpx_footer` bytes, once on finish.
+
+The prefixes are part of the checksummed payload. Never split a single XML
+fragment across records. A completed journal is converted with:
+
+```sh
+python3 scripts/gpx_journal.py ride.srl recovered.gpx
+```
+
+For a journal interrupted before its footer, use explicit
+`--recover-tail` to export **only** complete, checksum-verified records.
+No journal is modified or truncated by this tool. Checksum/magic corruption,
+unknown record versions, invalid GPX or extra records after finalization are
+rejected even in recovery mode. An existing destination is never overwritten.
+The printed JSON is export/recovery metadata, **not** a full ride-summary record.
+
+Host tests: `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_gpx_journal.py`;
+also run by `make check`. Python 3.9+ is required for this host tool only.
+The target-side journal writer, checkpoint scheduling/fsync, recorder restart
+and durable versioned ride summary are **still missing**. No phone/microSD
+power-failure guarantee or ARM cross-build evidence is claimed.
