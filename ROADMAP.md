@@ -265,7 +265,7 @@ cross-build were not executed, and Actions were intentionally skipped.
 The probe is NOT automatic repair, resume, final GPX publication or phone
 microSD evidence.
 
-Fifth coherent subpackage (2026-10-23): \`spica_record_resume\` now
+Fifth coherent subpackage (2026-10-23): `spica_record_resume` now
 explicitly resumes a **clean, unfinished** SRL1/G1H/G1P journal from the
 same caller-owned directory. It validates GPX semantic state through
 read-only probe, uses a nonblocking advisory single-writer lock, verifies
@@ -277,7 +277,7 @@ fixture is wired into the package Makefile. Executed host checks for this
 subscope used branch-byte-identical resume code with a dependency-stub
 fixture: GCC/Clang C99, Clang ASan/UBSan and static analyzer all passed;
 the integrated test translation unit compiled under strict GCC, but full
-integration/\`make check\` remained unexecuted because the private
+integration/`make check` remained unexecuted because the private
 repository could not be cloned due to github.com DNS failure. GitHub
 Actions intentionally not used; no physical evidence is claimed.
 
