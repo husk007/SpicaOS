@@ -240,12 +240,25 @@ original journal. Eight deterministic host tests and central `make check`
 integration were added. Python 3.9+ host-only tests passed locally; this is
 **not** a target-side logger or verified physical persistence.
 
-Remaining TODO **inside WP-1-02**: integrate the Gate 0B journal for persistent
-append/checkpoint with periodic fsync; conservative torn-tail recovery without
-silently repairing checksum corruption; safe finalized GPX export; versioned
-final/recovered ride summary; deterministic interruption/recovery fixtures.
-The codec alone does **not** imply crash resilience or a completed WP. Physical
-GT-I5700 and microSD power-failure evidence remain separate MANUAL work.
+Third coherent subpackage (2026-10-23): a portable C99/POSIX
+`apps/bike/record` writer now creates a new ride journal exclusively, emits
+the same G1H/G1P/G1F checksummed records as the host exporter, checkpoints
+the header, periodically fsyncs appended points, accepts explicit pause
+checkpoints, and fsyncs the completed footer. It rejects existing files,
+symlinks, path traversal, clock rollback and additional writes after failure.
+The C/GPX/storage integration passed strict GCC/Clang host builds, ASan,
+UBSan and Clang static analysis; 3 Python integration tests prove the C
+journal is readable by the existing host exporter. Complete repository
+`make check` was unavailable because GitHub DNS prevents a fresh checkout.
+
+Remaining TODO **inside WP-1-02**: conservative in-device restart/replay
+after interruption, including explicit torn-tail handling and codec-state
+reconstruction; safe finalized/recovered GPX publication without clobber;
+versioned final/recovered ride metrics summary; deterministic fault/restart
+fixtures. GPX data not checkpointed yet may be lost after power failure.
+The writer is not automatically attached to a physical GPS/microSD service.
+The WP is PARTIAL, and physical GT-I5700/microSD power-failure evidence remains
+MANUAL rather than implicitly passed.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 

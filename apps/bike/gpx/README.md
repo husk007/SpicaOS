@@ -64,6 +64,9 @@ The printed JSON is export/recovery metadata, **not** a full ride-summary record
 
 Host tests: `PYTHONDONTWRITEBYTECODE=1 python3 tests/test_gpx_journal.py`;
 also run by `make check`. Python 3.9+ is required for this host tool only.
-The target-side journal writer, checkpoint scheduling/fsync, recorder restart
-and durable versioned ride summary are **still missing**. No phone/microSD
+The portable POSIX C journal writer with exclusive creation, bounded G1* append,
+periodic and explicit fsync checkpoints, and durable footer finalization is
+implemented in `apps/bike/record`. Restart/replay after interruption, safe
+completed/recovered GPX publication from the device, and a durable versioned
+ride summary are **still missing**. No phone/microSD
 power-failure guarantee or ARM cross-build evidence is claimed.

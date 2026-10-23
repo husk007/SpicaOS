@@ -1,0 +1,197 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_record.h"
+
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define UTC_0 INT64_C(1792746000123)
+
+static spica_gps_fix_t sample(int64_t utc_ms, double lat)
+{
+    spica_gps_fix_t fix;
+    memset(&fix, 0, sizeof(fix));
+    fix.valid = true;
+    fix.latitude_deg = lat;
+    fix.longitude_deg = 21.0;
+    fix.speed_mps = 5.0f;
+    fix.altitude_m = 103.7f;
+    fix.fix_quality = 1u;
+    fix.utc_ms = utc_ms;
+    return fix;
+}
+
+static size_t scan_count(int dirfd, const char *name)
+{
+    size_t count = 0;
+    uint64_t end = 0;
+    assert(spica_store_log_scan(dirfd, name, &end, &count).code == SPICA_STORE_OK);
+    assert(end != 0u);
+    return count;
+}
+
+static int temp_dir(char *name)
+{
+    char *path = mkdtemp(name);
+    assert(path != NULL);
+    int fd = open(path, O_RDONLY | O_DIRECTORY);
+    assert(fd >= 0);
+    return fd;
+}
+
+static void test_finished_and_filtered(void)
+{
+    char name[] = "/tmp/spica-record-XXXXXX";
+    int dirfd = temp_dir(name);
+    spica_recorder_t r, second;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+    spica_record_init(&r);
+    assert(spica_record_begin(&r, dirfd, "ride.srl", &config, 5000u, 1000u).code == SPICA_OK);
+    assert(scan_count(dirfd, "ride.srl") == 1u);
+    assert(r.last_checkpoint_ms == 1000u);
+    assert(spica_record_fix(&r, &fix, true, 2000u).code == SPICA_OK);
+    assert(r.codec.points == 1u);
+    fix.utc_ms += 50;
+    assert(spica_record_fix(&r, &fix, true, 2050u).code == SPICA_ERR_AGAIN);
+    assert(r.codec.points == 1u);
+    fix.valid = false;
+    assert(spica_record_fix(&r, &fix, true, 3000u).code == SPICA_ERR_INVALID);
+    fix.valid = true;
+    fix.utc_ms = UTC_0 + 1000;
+    fix.latitude_deg += 0.00002;
+    assert(spica_record_fix(&r, &fix, true, 6000u).code == SPICA_OK);
+    assert(r.last_checkpoint_ms == 6000u);
+    assert(spica_record_fix(&r, &fix, false, 7000u).code == SPICA_ERR_AGAIN);
+    assert(spica_record_checkpoint(&r, 7000u).code == SPICA_OK);
+    fix.utc_ms += 1000;
+    fix.latitude_deg += 0.00002;
+    assert(spica_record_fix(&r, &fix, true, 8000u).code == SPICA_OK);
+    assert(r.codec.segments == 2u);
+    assert(spica_record_finish(&r, 9000u).code == SPICA_OK);
+    assert(r.finished && scan_count(dirfd, "ride.srl") == 5u);
+    assert(spica_record_finish(&r, 10000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_fix(&r, &fix, true, 10000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_close(&r).code == SPICA_OK);
+    spica_record_init(&second);
+    assert(spica_record_begin(&second, dirfd, "ride.srl", &config, 5000u, 0u).code == SPICA_ERR_IO);
+    assert(second.finished == false && second.open == false);
+    assert(scan_count(dirfd, "ride.srl") == 5u);
+    assert(unlinkat(dirfd, "ride.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(name) == 0);
+}
+
+static void test_torn_and_corrupt_recovery(void)
+{
+    char name[] = "/tmp/spica-record-XXXXXX";
+    int dirfd = temp_dir(name);
+    int fd;
+    uint64_t end;
+    size_t count;
+    spica_recorder_t r;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+    spica_record_init(&r);
+    assert(spica_record_begin(&r, dirfd, "torn.srl", &config, 10000u, 0u).code == SPICA_OK);
+    assert(spica_record_fix(&r, &fix, true, 1000u).code == SPICA_OK);
+    assert(spica_record_close(&r).code == SPICA_OK);
+    fd = openat(dirfd, "torn.srl", O_WRONLY | O_APPEND);
+    assert(fd >= 0);
+    assert(write(fd, "SRL", 3u) == 3);
+    assert(close(fd) == 0);
+    assert(spica_store_log_scan(dirfd, "torn.srl", &end, &count).code == SPICA_STORE_TORN_TAIL);
+    assert(count == 2u);
+    assert(spica_store_log_recover(dirfd, "torn.srl", &end).code == SPICA_STORE_OK);
+    assert(scan_count(dirfd, "torn.srl") == 2u);
+    fd = openat(dirfd, "torn.srl", O_RDWR);
+    assert(fd >= 0);
+    assert(pwrite(fd, "X", 1u, 0) == 1);
+    assert(close(fd) == 0);
+    assert(spica_store_log_scan(dirfd, "torn.srl", &end, &count).code == SPICA_STORE_CORRUPT);
+    assert(spica_store_log_recover(dirfd, "torn.srl", &end).code == SPICA_STORE_CORRUPT);
+    assert(unlinkat(dirfd, "torn.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(name) == 0);
+}
+
+static void test_validation_and_failed_checkpoint(void)
+{
+    char name[] = "/tmp/spica-record-XXXXXX";
+    int dirfd = temp_dir(name);
+    spica_recorder_t r;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+    spica_record_init(&r);
+    assert(spica_record_begin(&r, dirfd, "../escape", &config, 5000u, 0u).code == SPICA_ERR_INVALID);
+    assert(spica_record_begin(&r, dirfd, "ride.srl", &config, 0u, 0u).code == SPICA_ERR_INVALID);
+    assert(symlinkat("/dev/null", dirfd, "link.srl") == 0);
+    assert(spica_record_begin(&r, dirfd, "link.srl", &config, 5000u, 0u).code == SPICA_ERR_IO);
+    assert(spica_record_begin(&r, dirfd, "ride.srl", &config, 5000u, 0u).code == SPICA_OK);
+    assert(spica_record_finish(&r, UINT64_MAX).code == SPICA_OK);
+    assert(spica_record_close(&r).code == SPICA_OK);
+    assert(unlinkat(dirfd, "ride.srl", 0) == 0);
+    assert(unlinkat(dirfd, "link.srl", 0) == 0);
+
+    spica_record_init(&r);
+    assert(spica_record_begin(&r, dirfd, "fail.srl", &config, 5000u, 1000u).code == SPICA_OK);
+    assert(spica_record_checkpoint(&r, 999u).code == SPICA_ERR_INVALID);
+    assert(spica_record_fix(&r, &fix, true, 500u).code == SPICA_ERR_INVALID);
+    assert(spica_record_fix(&r, &fix, true, 2000u).code == SPICA_OK);
+    /* Simulate an unavailable borrowed directory handle for directory fsync. */
+    assert(close(dirfd) == 0);
+    spica_record_result_t result = spica_record_checkpoint(&r, 3000u);
+    assert(result.code == SPICA_ERR_IO);
+    assert(result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(r.failed);
+    assert(spica_record_fix(&r, &fix, true, 4000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_close(&r).code == SPICA_OK);
+    dirfd = open(name, O_RDONLY | O_DIRECTORY);
+    assert(dirfd >= 0);
+    assert(scan_count(dirfd, "fail.srl") == 2u);
+    assert(unlinkat(dirfd, "fail.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(name) == 0);
+}
+
+static void emit_fixture(const char *directory)
+{
+    int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+    spica_recorder_t recorder;
+    assert(dirfd >= 0);
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "complete.srl", &config, 3000u, 0u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, true, 1000u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, false, 1500u).code == SPICA_ERR_AGAIN);
+    fix.utc_ms += 1000;
+    fix.latitude_deg += 0.00002;
+    assert(spica_record_fix(&recorder, &fix, true, 2000u).code == SPICA_OK);
+    assert(spica_record_finish(&recorder, 3000u).code == SPICA_OK);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "unfinished.srl", &config, 3000u, 0u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, true, 2000u).code == SPICA_OK);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    assert(close(dirfd) == 0);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 3 && strcmp(argv[1], "--emit") == 0) {
+        emit_fixture(argv[2]);
+        return 0;
+    }
+    assert(argc == 1);
+    test_finished_and_filtered();
+    test_torn_and_corrupt_recovery();
+    test_validation_and_failed_checkpoint();
+    puts("Spica GPX persistent journal writer host tests: OK");
+    return 0;
+}
