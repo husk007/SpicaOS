@@ -352,11 +352,12 @@ header and fixture Git blob IDs match tested bytes. Full fresh-checkout
 github.com DNS failed. GitHub Actions were intentionally skipped.
 No ARM cross-build, device, install or microSD physical evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: add caller-authorized startup
-probe/decision and clean-journal continuation, handle explicit torn-tail
-salvage/recovered GPX publication and metrics-unavailable summary without
-misrepresenting reboot-lost odometry, and execute real cross-module
-restart/interruption/failure fixtures. No user-visible boot or hardware
+Remaining TODO **inside WP-1-02**: wire startup inspection,
+explicit user choice and clean-journal continuation into the actual ride
+owner. Since the original ride-engine odometry is not persisted, continuation
+must never publish post-restart-only metrics as complete-trip totals.
+Exercise real cross-module restart/interruption/partial-write tests, not
+only mocked dependency contracts. No user-visible boot or hardware
 adapter is yet wired. Physical GT-I5700, ARM and real microSD power-loss
 acceptance stays MANUAL; no automatic phone modification is authorized.
 The package remains PARTIAL.
