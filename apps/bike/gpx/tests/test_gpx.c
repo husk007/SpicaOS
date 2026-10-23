@@ -1,0 +1,169 @@
+#include "spica_gpx.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#define START_UTC INT64_C(1792746000123) /* 2026-10-23T09:00:00.123Z */
+
+static spica_gps_fix_t fixture(double lat, double lon, int64_t utc)
+{
+    spica_gps_fix_t f;
+    memset(&f, 0, sizeof(f));
+    f.valid = true;
+    f.latitude_deg = lat;
+    f.longitude_deg = lon;
+    f.utc_ms = utc;
+    f.speed_mps = 5.0f;
+    f.altitude_m = 103.7f;
+    return f;
+}
+
+static void test_basics(void)
+{
+    char xml[512];
+    size_t len;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t fix = fixture(52.0000000, 21.0000000, START_UTC);
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_header(xml, sizeof(xml), &len) == SPICA_OK);
+    assert(strstr(xml, "xmlns=\"http://www.topografix.com/GPX/1/1\"") != NULL);
+    assert(spica_gpx_header(xml, 1u, &len) == SPICA_ERR_AGAIN && len == 0u);
+    assert(spica_gpx_encode(&w, &fix, true, 1000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(w.points == 1u && w.segments == 1u);
+    assert(strstr(xml, "lat=\"52.0000000\" lon=\"21.0000000\"") != NULL);
+    assert(strstr(xml, "2026-10-23T09:00:00.123Z") != NULL);
+    assert(strstr(xml, "<ele>103.7</ele>") != NULL);
+    fix.latitude_deg += 0.00002;
+    fix.utc_ms += 1000;
+    assert(spica_gpx_encode(&w, &fix, true, 2000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(w.points == 2u && w.segments == 1u);
+    assert(strstr(xml, "</trkseg>") == NULL);
+    spica_gpx_break_segment(&w);
+    fix.latitude_deg += 0.00002;
+    fix.utc_ms += 1000;
+    assert(spica_gpx_encode(&w, &fix, true, 3000u, xml, 4u, &len) == SPICA_ERR_AGAIN);
+    assert(w.points == 2u && w.segment_break);
+    assert(spica_gpx_encode(&w, &fix, true, 3000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(strstr(xml, "</trkseg>\n<trkseg>\n") == xml);
+    assert(w.points == 3u && w.segments == 2u);
+    assert(spica_gpx_footer(xml, sizeof(xml), &len) == SPICA_OK);
+    assert(strcmp(xml, "</trkseg></trk></gpx>\n") == 0);
+}
+
+static void test_rejections_and_gaps(void)
+{
+    char xml[512];
+    size_t len;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(-0.0000001, -21.9876543, START_UTC);
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, &f, true, 1000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(strstr(xml, "lat=\"-0.0000001\" lon=\"-21.9876543\"") != NULL);
+    f.latitude_deg = 85;
+    f.utc_ms += 1000;
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml, sizeof(xml), &len) == SPICA_ERR_AGAIN);
+    assert(w.points == 1u);
+    f.latitude_deg = 0.0;
+    f.valid = false;
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.valid = true;
+    f.stale = true;
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.stale = false;
+    f.utc_ms += 1000;
+    assert(spica_gpx_encode(&w, &f, false, 3000u, xml, sizeof(xml), &len) == SPICA_ERR_AGAIN);
+    assert(w.segment_break);
+    assert(spica_gpx_encode(&w, &f, true, 3000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(w.segments == 2u);
+    assert(spica_gpx_encode(&w, &f, true, 3000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.utc_ms += 11000;
+    f.altitude_m = NAN;
+    assert(spica_gpx_encode(&w, &f, true, 14000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(w.segments == 3u);
+    assert(strstr(xml, "<ele>") == NULL);
+    f.utc_ms = START_UTC;
+    assert(spica_gpx_encode(&w, &f, true, 15000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.utc_ms = INT64_C(4102444800000);
+    assert(spica_gpx_encode(&w, &f, true, 15000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+}
+
+static void test_edge_cases(void)
+{
+    char xml[512];
+    size_t len = 777;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(51.0, 21.0, START_UTC);
+    cfg.max_gap_ms = 0;
+    assert(spica_gpx_init(&w, &cfg) == SPICA_ERR_INVALID);
+    cfg.max_gap_ms = 10000;
+    cfg.max_step_speed_mps = NAN;
+    assert(spica_gpx_init(&w, &cfg) == SPICA_ERR_INVALID);
+    cfg.max_step_speed_mps = 65;
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, &f, true, 0, xml, 1, &len) == SPICA_ERR_AGAIN);
+    assert(len == 0u && w.points == 0u);
+    f.latitude_deg = NAN;
+    assert(spica_gpx_encode(&w, &f, true, 1000, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.latitude_deg = 51.0;
+    assert(spica_gpx_encode(&w, &f, true, 1000, xml, sizeof(xml), &len) == SPICA_OK);
+    f.utc_ms += 500;
+    assert(spica_gpx_encode(&w, &f, true, 1500, xml, sizeof(xml), &len) == SPICA_ERR_AGAIN);
+    assert(w.points == 1u);
+    f.utc_ms += 500;
+    assert(spica_gpx_encode(&w, &f, true, 2000, xml, sizeof(xml), &len) == SPICA_OK);
+}
+
+static void test_golden_document(void)
+{
+    char doc[1024], expected[1024];
+    size_t n = 0, used = 0, got;
+    FILE *fp;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, START_UTC);
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_header(doc, sizeof(doc), &n) == SPICA_OK);
+    used += n;
+    assert(spica_gpx_encode(&w, &f, true, 1000, doc + used, sizeof(doc) - used, &n) == SPICA_OK);
+    used += n;
+    f.latitude_deg += 0.00002;
+    f.utc_ms += 1000;
+    assert(spica_gpx_encode(&w, &f, true, 2000, doc + used, sizeof(doc) - used, &n) == SPICA_OK);
+    used += n;
+    assert(spica_gpx_footer(doc + used, sizeof(doc) - used, &n) == SPICA_OK);
+    used += n;
+    fp = fopen("tests/fixtures/two_points.gpx", "rb");
+    assert(fp != NULL);
+    got = fread(expected, 1, sizeof(expected), fp);
+    assert(ferror(fp) == 0 && feof(fp));
+    assert(fclose(fp) == 0);
+    assert(used == got && memcmp(doc, expected, got) == 0);
+}
+
+static void test_post_2038_utc(void)
+{
+    char xml[512];
+    size_t n;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, INT64_C(2208988800001));
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, &f, true, 1000, xml, sizeof(xml), &n) == SPICA_OK);
+    assert(strstr(xml, "2040-01-01T00:00:00.001Z") != NULL);
+}
+
+int main(void)
+{
+    test_basics();
+    test_rejections_and_gaps();
+    test_edge_cases();
+    test_golden_document();
+    test_post_2038_utc();
+    puts("Spica GPX codec host tests: OK");
+    return 0;
+}
