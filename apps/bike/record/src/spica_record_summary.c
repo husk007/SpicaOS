@@ -69,10 +69,10 @@ static bool valid_metrics(const spica_ride_metrics_t *m)
     return true;
 }
 
-spica_store_status_t spica_record_summary_save(
+static spica_store_status_t save_summary(
     int dirfd, const char *gpx_name, const char *summary_name,
     const spica_record_publish_info_t *publication,
-    const spica_ride_metrics_t *finished_metrics)
+    const spica_ride_metrics_t *finished_metrics, bool continued)
 {
     struct stat dir, file, dest;
     char pending[SPICA_STORE_MAX_NAME + 12u];
@@ -86,8 +86,10 @@ spica_store_status_t spica_record_summary_save(
         !simple_name(summary_name, ".summary") || !publication ||
         (publication->source.torn_tail && !publication->recovered) ||
         publication->source.finished == publication->recovered ||
-        (publication->recovered ? finished_metrics != NULL :
-                                  !valid_metrics(finished_metrics)))
+        (continued ? (publication->recovered || !publication->source.finished ||
+                      finished_metrics != NULL) :
+                     (publication->recovered ? finished_metrics != NULL :
+                                               !valid_metrics(finished_metrics))))
         return r;
 
     n = snprintf(pending, sizeof(pending), ".%s.pending", summary_name);
@@ -105,15 +107,16 @@ spica_store_status_t spica_record_summary_save(
     }
     if (errno != ENOENT) { r = spica_store_from_errno(errno); goto done; }
 
-    if (publication->recovered) {
+    if (publication->recovered || continued) {
         n = snprintf(payload, sizeof(payload),
             "SPICA_RIDE_SUMMARY_V1\n"
-            "gpx=%s\nstatus=recovered\npoints=%u\nsegments=%u\n"
+            "gpx=%s\nstatus=%s\npoints=%u\nsegments=%u\n"
             "last_gps_utc_ms=%lld\nmetrics=unavailable\n"
             "distance_m=unavailable\nelapsed_ms=unavailable\n"
             "moving_ms=unavailable\naverage_speed_mps=unavailable\n"
             "max_speed_mps=unavailable\n",
-            gpx_name, (unsigned)publication->source.points,
+            gpx_name, continued ? "continued_after_restart" : "recovered",
+            (unsigned)publication->source.points,
             (unsigned)publication->source.segments,
             (long long)publication->source.last_utc_ms);
     } else {
@@ -184,4 +187,20 @@ done:
             r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
     }
     return r;
+}
+
+spica_store_status_t spica_record_summary_save(
+    int dirfd, const char *gpx_name, const char *summary_name,
+    const spica_record_publish_info_t *publication,
+    const spica_ride_metrics_t *finished_metrics)
+{
+    return save_summary(dirfd, gpx_name, summary_name, publication,
+                        finished_metrics, false);
+}
+
+spica_store_status_t spica_record_summary_save_continued(
+    int dirfd, const char *gpx_name, const char *summary_name,
+    const spica_record_publish_info_t *publication)
+{
+    return save_summary(dirfd, gpx_name, summary_name, publication, NULL, true);
 }

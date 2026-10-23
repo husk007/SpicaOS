@@ -70,6 +70,13 @@ int main(void)
     expect(dirfd, "ride.gpx", "recovered.summary", &pub, NULL, SPICA_STORE_OK);
     verify(dirfd, "recovered.summary", "metrics=unavailable\n");
     verify(dirfd, "recovered.summary", "status=recovered\n");
+    pub.recovered = false; pub.source.finished = true;
+    assert(spica_record_summary_save_continued(dirfd,"ride.gpx","continued.summary",&pub).code==SPICA_STORE_OK);
+    verify(dirfd,"continued.summary","status=continued_after_restart\n");
+    verify(dirfd,"continued.summary","metrics=unavailable\n");
+    expect(dirfd,"ride.gpx","wrong.summary",&pub,NULL,SPICA_STORE_INVALID);
+    pub.recovered = true; pub.source.finished = false;
+    assert(spica_record_summary_save_continued(dirfd,"ride.gpx","wrong.summary",&pub).code==SPICA_STORE_INVALID);
     expect(dirfd, "ride.gpx", "incorrect.summary", &pub, &metrics, SPICA_STORE_INVALID);
     pub.recovered = false;
     expect(dirfd, "ride.gpx", "incorrect.summary", &pub, &metrics, SPICA_STORE_INVALID);

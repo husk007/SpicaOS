@@ -108,3 +108,55 @@ spica_owner_result_t spica_record_startup_new_ride(
                                    gpx_name, summary_name, ride_config,
                                    gpx_config, checkpoint_interval_ms, now_ms);
 }
+
+/* A stale selection must not authorize a changed journal. The recorder
+ * performs another semantic probe under its cooperative writer lock. */
+static bool same_restart_view(const spica_record_recovery_view_t *a,
+                              const spica_record_recovery_view_t *b)
+{
+    const spica_record_probe_t *x = &a->source, *y = &b->source;
+    return a->probe_code == b->probe_code &&
+           a->file_bytes == b->file_bytes &&
+           a->device_id == b->device_id && a->inode_id == b->inode_id &&
+           a->mtime_sec == b->mtime_sec && a->mtime_nsec == b->mtime_nsec &&
+           x->verified_bytes == y->verified_bytes &&
+           x->points == y->points && x->segments == y->segments &&
+           x->last_utc_ms == y->last_utc_ms &&
+           x->last_latitude_deg == y->last_latitude_deg &&
+           x->last_longitude_deg == y->last_longitude_deg &&
+           x->have_point == y->have_point &&
+           x->finished == y->finished && x->torn_tail == y->torn_tail;
+}
+
+spica_owner_result_t spica_record_startup_continue(
+    const spica_record_startup_t *startup, spica_ride_owner_t *owner,
+    const char *gpx_name, const char *summary_name, bool approved,
+    const spica_ride_config_t *ride_config,
+    const spica_gpx_config_t *gpx_config,
+    uint32_t checkpoint_interval_ms, uint64_t now_ms)
+{
+    spica_record_recovery_view_t current;
+    spica_store_status_t s;
+    spica_owner_result_t r;
+    if (!approved || !owner || !startup || !startup->scanned ||
+        startup->dirfd < 0 || startup->kind != SPICA_STARTUP_CLEAN_UNFINISHED ||
+        startup->inspection.code != SPICA_STORE_OK)
+        return invalid_owner();
+    s = spica_record_recovery_inspect(startup->dirfd, startup->journal_name,
+                                      &current);
+    if (s.code != SPICA_STORE_OK) {
+        r.code = SPICA_ERR_IO;
+        r.storage = s;
+        return r;
+    }
+    if (!same_restart_view(&startup->observed, &current)) {
+        r.code = SPICA_ERR_IO;
+        r.storage = store_status(SPICA_STORE_BUSY);
+        return r;
+    }
+    return spica_ride_owner_continue(owner, startup->dirfd,
+                                      startup->journal_name, gpx_name,
+                                      summary_name, true, ride_config,
+                                      gpx_config, checkpoint_interval_ms,
+                                      now_ms);
+}

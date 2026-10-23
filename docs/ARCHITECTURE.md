@@ -255,3 +255,16 @@ journals are left for manual inspection. This boundary has no device
 paths, boot hook or implicit clean-journal continuation. Prior trip
 odometry cannot be reconstructed from the GPX journal and must not be
 represented as complete after restart.
+
+## Explicit clean recording continuation (WP-1-02 partial)
+
+An owner-approved clean unfinished GPX journal can now pass through read-only
+startup classification, same-file/same-prefix reinspection, the existing
+nonblocking locked `spica_record_resume` and a restarted ride-owner session.
+The journal's GPX codec restores persisted point/UTC anchors and splits the
+next segment. The ride engine intentionally begins a fresh monotonic epoch,
+so its odometry/timers describe only the post-restart session. A finalized
+GPX after continuation uses an explicit `continued_after_restart` summary
+with unknown full-trip metrics, not guessed historic values. Unknown or torn
+sources are never automatically truncated. This is portable host logic,
+not a phone boot hook and not evidence of real microSD power-loss safety.

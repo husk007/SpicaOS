@@ -368,13 +368,23 @@ ASan/UBSan PASS, Clang static analysis PASS; full real-module
 github.com, and Actions were intentionally skipped. No ARM or physical
 GT-I5700 evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: wire explicit clean-journal
-continuation into the ride owner with metrics marked incomplete after
-restart, and install an eventual owner-selected startup call site.
-Since the original ride-engine odometry is not persisted, continuation
-must never publish post-restart-only metrics as complete-trip totals.
-Exercise real cross-module restart/interruption/partial-write tests, not
-only mocked dependency contracts. No user-visible boot or hardware
+Twelfth coherent subpackage (2026-10-23): explicit CLEAN journal
+continuation now connects the read-only startup choice to the existing
+locked recorder resume and one-shot ride owner. An approved, unchanged
+inspection snapshot is required; torn/finished/unsafe journals and stale
+selections are refused without repair. Session metrics after reboot are
+separate from unavailable full-trip metrics. Final GPX publication saves a
+versioned `continued_after_restart` summary with unknown whole-trip
+odometry/timers/speeds. Deterministic owner/startup/summary regression cases
+are included in the package Makefile, but full fresh-checkout `make check`
+was unavailable because the test container could not resolve github.com.
+GitHub Actions intentionally not used due to exhausted quota. No ARM or
+physical-device evidence is claimed.
+
+Remaining TODO **inside WP-1-02**: a real cross-module restart and
+interruption/fault-injection test with storage, codec, publisher and summary
+linked together, and eventual integration into the application startup
+call site. Do not report mock-only tests as full integration. No user-visible boot or hardware
 adapter is yet wired. Physical GT-I5700, ARM and real microSD power-loss
 acceptance stays MANUAL; no automatic phone modification is authorized.
 The package remains PARTIAL.
