@@ -171,3 +171,31 @@ tails, refuse non-tail corruption, GPX file finalization and atomic versioned
 ride summary, and test interrupted writes deterministically. No ARM cross-build,
 physical GT-I5700 GPS/microSD/power-loss test, or flash/install evidence is
 claimed.
+
+## WP-1-02 — GPX journal export/recovery host subpackage (2026-10-23)
+
+The versioned GPX codec from the first subpackage remains in place. This run
+added `scripts/gpx_journal.py` and eight fault-injection host fixtures covering
+completed GPX export, explicit interrupted-tail salvage, checksum/magic/length
+corruption rejection, unknown payload rejection, malformed XML, point bounds,
+post-finalization records, source non-mutation, and no-clobber output. The
+`G1H:/G1P:/G1F:` prefix format is checksummed inside the existing `SRL1`
+record envelope and is documented in the GPX README. The exporter does not
+modify the source journal, invent an on-device path or silently correct a
+corrupted complete record. Metadata printed after successful export is not
+the final ride-summary schema.
+
+Executed **in this run**: `python3 -m unittest discover -s
+/mnt/data/spicaos-wp-1-02/tests -p test_gpx_journal.py -v`:
+8/8 PASS; `python3 -m py_compile` for both new Python files PASS. Both
+new GitHub-committed files were checked against the same tested local bytes via
+Git blob hashes. The complete checkout `make check` could not run locally:
+`git ls-remote` failed DNS resolution for `github.com`; the project script
+has nevertheless been updated to invoke these eight tests. GitHub Actions were
+not run due to exhausted quota. No ARM cross-build, physical GT-I5700, real
+microSD durability, or flash/recovery test was performed.
+
+WP-1-02 remains PARTIAL: a target-side C journal writer using this versioned
+payload schema, periodic fsync/checkpoints, restart/replay handling, durable
+finalization and a versioned ride metrics summary are still TODO. The tool is
+host-only and not proof that a GPX was recorded on the physical phone.
