@@ -1,4 +1,4 @@
-# WP-1-02 - durable GPX journal writer (third subpackage)
+# WP-1-02 - durable GPX journal writer and conservative restart
 
 This C99/POSIX single-writer adapter connects the existing bounded GPX codec
 to the Gate 0B checksummed `SRL1` append journal. It uses the established
@@ -44,10 +44,11 @@ checksum rejection.
 
 ## Still outstanding in WP-1-02
 
-No automatic on-device restart/replay, safe final GPX publication, versioned
-ride-metrics summary, or verified physical storage durability is claimed.
-Recovery/export is currently the existing explicit host-only tool. A later
-small subpackage must complete those features before marking WP-1-02 DONE.
+Clean unfinished SRL1/G1* journals can now be resumed explicitly through the
+C99/POSIX restart API described below. Automatic startup integration, authorized
+torn-tail handling, final GPX publication, versioned ride-metrics summary, and
+verified physical storage durability remain outstanding. The existing host-only
+exporter is still a separate explicit tool.
 ARM cross-build and GT-I5700/microSD tests are distinct MANUAL evidence.
 
 ## Read-only restart inspection (fourth WP-1-02 subpackage)
@@ -69,8 +70,47 @@ clean and incomplete journals, valid footer, checksum/magic changes,
 duplicate header, invalid coordinates and dates, non-increasing UTC,
 post-finalization data and symlink/path rejection.
 
-**Not yet implemented:** re-opening an incomplete journal for append,
-reconstructing a safe monotonic GPS sampling anchor across a restart,
-explicit tail truncation/repair, atomic published GPX or versioned
-ride summary. Probe results are inspection evidence, not a recovered
+**Implemented in the fifth subpackage:** explicit clean-EOF journal re-open,
+verified codec-state reconstruction and new-clock sampling anchor.
+**Still outstanding:** explicit authorized tail repair, automatic startup
+integration, atomic published GPX and versioned ride summary. Probe results are inspection evidence, not a recovered
 on-device ride. No GT-I5700, real microSD or power-failure test is claimed.
+
+## Clean-EOF restart (fifth WP-1-02 subpackage)
+
+Call `spica_record_init` on a fresh instance, then
+`spica_record_resume(recorder, dirfd, journal_name, config, interval_ms, now_ms)`
+**only after the previous writer is closed/dead**. The function requires an
+already-existing regular journal with a complete, valid G1H/G1P* prefix and
+no footer. It probes read-only, opens through the Gate 0B store, takes a
+nonblocking advisory `flock` writer lock, verifies the inode/size and full
+semantic probe again, then checkpoints before exposing the reopened recorder.
+A second cooperating resume fails with `SPICA_STORE_BUSY`. The lock is held
+on the writer's file descriptor until `spica_record_close`.
+
+The codec reconstructs point/segment counts, last accepted UTC and position,
+but a reboot invalidates the old monotonic clock. Sampling begins from the
+new `now_ms` and the next accepted point **always starts a new GPX segment**.
+The next GPS UTC must be strictly later than the last recorded UTC. No
+background poller, device path or autonomous restart is added. The caller
+retains the one-writer guarantee; advisory locks do not prevent an unrelated
+process from writing without taking the same lock.
+
+Torn-tail, full-record corruption, finished journals, symlinks, invalid names
+and disappeared/changed files are refused. There is **no implicit truncate**.
+For explicit owner-authorized tail handling, first verify GPX semantics with
+`spica_record_probe`; only a confirmed `SPICA_STORE_TORN_TAIL` can be considered
+for Gate 0B's separate recovery operation, followed by another probe before
+resuming. A generic storage checksum scan alone is not proof of valid GPX.
+
+`tests/test_resume.c` covers valid restart/segment boundary, double writer,
+completed/corrupt/torn journal refusal, manual torn-tail recovery, name/link
+rejection and preservation of the existing file on refusals. It is wired into
+`make -C apps/bike/record test` and therefore the top-level `make check`.
+On 2026-10-23, strict GCC and Clang C99 builds, individual Clang ASan/UBSan
+and static analysis passed for the branch-matching restart source against a
+small host dependency-stub fixture. `tests/test_resume.c` separately passed
+strict GCC syntax compilation with matching public API signatures. The full
+in-repo integration test and top-level `make check` were **not executed**:
+the host container could not resolve `github.com` for a clean private checkout.
+No ARM cross-build or GT-I5700/microSD evidence is claimed.

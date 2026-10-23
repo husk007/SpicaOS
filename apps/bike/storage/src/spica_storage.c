@@ -217,8 +217,8 @@ spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
     return r;
 }
 
-spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
-                                          const char *name)
+static spica_store_status_t log_open_mode(spica_store_log_t *log, int dirfd,
+                                           const char *name, bool create)
 {
     uint64_t end;
     size_t count;
@@ -226,7 +226,7 @@ spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
     int fd;
     if (!log || log->fd != -1 || !valid_dir(dirfd) || !valid_name(name))
         return result(SPICA_STORE_INVALID, 0);
-    fd = openat(dirfd, name, O_RDWR | O_CREAT | O_NOFOLLOW, 0600);
+    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | (create ? O_CREAT : 0), 0600);
     if (fd < 0) return spica_store_from_errno(errno);
     r = scan_fd(fd, &end, &count);
     if (r.code == SPICA_STORE_OK && lseek(fd, 0, SEEK_END) < 0)
@@ -239,6 +239,18 @@ spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
     log->dirfd = dirfd;
     log->failed = false;
     return r;
+}
+
+spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
+                                          const char *name)
+{
+    return log_open_mode(log, dirfd, name, true);
+}
+
+spica_store_status_t spica_store_log_open_existing(spica_store_log_t *log,
+                                                   int dirfd, const char *name)
+{
+    return log_open_mode(log, dirfd, name, false);
 }
 
 spica_store_status_t spica_store_log_append(spica_store_log_t *log,

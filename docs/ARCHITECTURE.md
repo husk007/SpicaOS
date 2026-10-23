@@ -57,12 +57,13 @@ process. Sampling, sanity thresholds, explicit pause/resume markers and stale
 fixes control track-point and segment output. The caller must emit GPX header,
 fragments and footer in order. Only static/golden/replay host evidence exists.
 
-A separate persistence adapter is still required under this **PARTIAL** WP.
-It must reuse the versioned, checksummed Gate 0B append journal, checkpoint
-periodically, handle torn tails conservatively, reject checksum corruption,
-finalize GPX via a crash-safe storage strategy, and persist a versioned ride
-summary. The codec by itself does not provide durable recording or recovery.
-Actual microSD fsync and sudden power-loss behavior remain MANUAL phone evidence.
+The codec alone does not provide durability. The subsequent C99/POSIX
+persistence adapter now uses versioned checksummed Gate 0B journals with
+periodic checkpoints, a separate read-only GPX semantic probe and explicit
+clean-EOF restart. This **PARTIAL** WP still needs an authorized torn-tail
+workflow, safe final/recovered GPX publication, versioned ride summary and
+ride-owner startup integration. Actual microSD fsync and sudden power-loss
+behavior remain MANUAL phone evidence.
 
 ## Host-only journal GPX export/recovery (WP-1-02 partial)
 
@@ -123,3 +124,24 @@ For the first SpicaBike release, the minimal userspace may start SpicaBike direc
 ## Artifact policy
 
 Early artifacts are intentionally not branded as flashable firmware. A release becomes flashable only after the exact boot image format, partition map, recovery flow and device backup procedure are tested on the actual phone.
+
+## Conservative GPX journal continuation (WP-1-02 partial)
+
+A restart-aware C99/POSIX adapter now reuses the existing record probe and
+Gate 0B append journal for **explicit** continuation of a clean, unfinished
+G1H/G1P* stream. It will not infer that a journal is safe from SRL1 checksums
+alone: GPX semantics, point order, UTC timestamps and footer state are checked
+twice. Reopen validates inode/size, takes a nonblocking advisory writer lock,
+and checkpoints before returning a writable recorder. Only cooperating writers
+are serialized; the higher-level owner must still enforce a single writer.
+
+Because the monotonic counter cannot be transported across reboots, the codec
+restores persisted UTC/position/point/segment state but resets its monotonic
+sampling anchor to the new clock and forces a GPX segment boundary for the next
+point. Resume does not itself start the ride-state machine or bind to real GPS.
+Torn tails and fully corrupt/finished journals remain read-only errors at this
+API boundary. Any repair must be a separate, explicit, authorized operation
+after a GPX-level probe; only a verified trailing partial record may be
+discarded. Safe published GPX, ride-summary persistence and automatic startup
+flow are still outstanding. No phone/microSD power-failure durability evidence
+is claimed.

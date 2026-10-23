@@ -53,4 +53,17 @@ spica_record_result_t spica_record_finish(spica_recorder_t *recorder,
 /* Closing an unfinished recorder does not invent a GPX footer. */
 spica_record_result_t spica_record_close(spica_recorder_t *recorder);
 
+/* Explicitly continue ONLY a clean, unfinished SRL1/G1* journal after restart.
+ * Re-probes the GPX stream and checkpoints before opening for append.
+ * Keeps a nonblocking advisory writer lock until spica_record_close().
+ * Restores UTC/position/point counters, but NOT the previous monotonic clock:
+ * new fixes begin a new GPX segment, and sampling restarts at now_ms.
+ * Refuses torn/corrupt/finished journals without changing their bytes.
+ * The caller must ensure there is exactly one cooperating writer. */
+spica_record_result_t spica_record_resume(spica_recorder_t *recorder, int dirfd,
+                                          const char *journal_name,
+                                          const spica_gpx_config_t *gpx_config,
+                                          uint32_t checkpoint_interval_ms,
+                                          uint64_t now_ms);
+
 #endif
