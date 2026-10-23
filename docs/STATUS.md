@@ -359,3 +359,34 @@ microSD power-loss or installation evidence is claimed.
 Remaining agent TODO: versioned final/recovered ride metrics summary,
 ride-owner/startup integration, comprehensive cross-module crash/restart
 and fault-injection checks. Physical evidence remains MANUAL.
+
+
+## WP-1-02 — Versioned finished/recovered ride-summary sidecar (2026-10-23)
+
+Status: **PARTIAL**. Eighth coherent subpackage adds the allocation-free
+C99/POSIX `spica_record_summary_save` API, publishing a versioned FNV-1a
+checksummed summary only after a caller-supplied successful GPX publication.
+A normally finished ride requires STOPPED ride metrics; recovered GPX logs
+mark distance/speed/times explicitly unavailable rather than inventing
+crash-lost odometry. Files are created as new regular files through
+exclusive pending, `linkat` no-clobber and file/directory fsync, with
+symlink/name and duplicate guards. The journal and GPX are never modified.
+Durability-unknown post-link errors require inspection before retry.
+
+Executed locally using the new source/header/test with SHA-identical
+GitHub blobs: GCC 14 strict C99 host test PASS; Clang strict C99 host test
+PASS; separate Clang AddressSanitizer PASS; UndefinedBehaviorSanitizer PASS;
+`clang --analyze` PASS without findings. Deterministic host fixtures
+covered normal/recovered schema, invalid/unavailable values, duplicate
+summary, pending file, bad names, symlinks and missing GPX. The local host
+execution used matching contract-only header definitions and a small
+`spica_store_from_errno` shim; it did **not** execute the entire repository's
+record/storage/ride suite. The new real-header record Makefile hook was
+committed but not run on a complete checkout: container DNS still cannot
+resolve github.com for the private repository. GitHub Actions were
+deliberately not used (exhausted capacity).
+
+Remaining agent TODO: integrate the C journal/probe/restart/publish/summary
+flow with the ride lifecycle and add end-to-end interruption/restart tests.
+ARM cross-build, actual GT-I5700 and microSD electrical power-loss
+durability/install evidence remain MANUAL and are not claimed.
