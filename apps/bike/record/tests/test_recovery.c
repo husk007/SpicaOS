@@ -104,6 +104,8 @@ int main(void)
     assert(file >= 0 && ftruncate(file, 213) == 0 && close(file) == 0);
 
     reset();
+    s = spica_record_recovery_inspect(fd, "../ride.srl", &observed);
+    assert(s.code == SPICA_STORE_INVALID && probes == 0u);
     s = spica_record_recovery_inspect(fd, "ride.srl", &observed);
     assert(s.code == SPICA_STORE_OK && observed.probe_code == SPICA_STORE_OK);
     assert(observed.source.points == 2u && probes == 1u);
