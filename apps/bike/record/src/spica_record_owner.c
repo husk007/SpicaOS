@@ -1,0 +1,201 @@
+#include "spica_record_owner.h"
+
+#include <string.h>
+
+static spica_owner_result_t outcome(spica_result_t code, spica_store_status_t storage)
+{
+    spica_owner_result_t r = {code, storage};
+    return r;
+}
+
+static spica_owner_result_t plain(spica_result_t code)
+{
+    spica_store_status_t storage = {SPICA_STORE_OK, 0};
+    return outcome(code, storage);
+}
+
+static spica_owner_result_t from_record(spica_record_result_t r)
+{
+    return outcome(r.code, r.storage);
+}
+
+static spica_owner_result_t from_store(spica_store_status_t s)
+{
+    return outcome(s.code == SPICA_STORE_OK ? SPICA_OK : SPICA_ERR_IO, s);
+}
+
+/* Once persistence has been attempted, an error is terminal for this owner.
+ * Even a failed close must not conceal the original error or unlink a log. */
+static spica_owner_result_t failed(spica_ride_owner_t *owner,
+                                   spica_owner_result_t error)
+{
+    owner->state = SPICA_OWNER_FAILED;
+    if (owner->recorder.open)
+        (void)spica_record_close(&owner->recorder);
+    return error;
+}
+
+static bool valid_name(const char *name, const char *suffix)
+{
+    size_t i, len, tail;
+    if (!name) return false;
+    for (i = 0u; i <= SPICA_STORE_MAX_NAME; ++i) {
+        char c = name[i];
+        if (!c) break;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
+            return false;
+    }
+    if (i == 0u || i > SPICA_STORE_MAX_NAME ||
+        (i == 1u && name[0] == '.') ||
+        (i == 2u && name[0] == '.' && name[1] == '.')) return false;
+    len = i;
+    tail = strlen(suffix);
+    return tail == 0u || (len > tail && strcmp(name + len - tail, suffix) == 0);
+}
+
+void spica_ride_owner_init(spica_ride_owner_t *owner)
+{
+    if (!owner) return;
+    memset(owner, 0, sizeof(*owner));
+    owner->dirfd = -1;
+    owner->state = SPICA_OWNER_NEW;
+    spica_record_init(&owner->recorder);
+}
+
+spica_owner_result_t spica_ride_owner_begin(
+    spica_ride_owner_t *owner, int dirfd, const char *journal_name,
+    const char *gpx_name, const char *summary_name,
+    const spica_ride_config_t *ride_config,
+    const spica_gpx_config_t *gpx_config,
+    uint32_t checkpoint_interval_ms, uint64_t now_ms)
+{
+    spica_record_result_t r;
+    if (!owner || owner->state != SPICA_OWNER_NEW || dirfd < 0 ||
+        !valid_name(journal_name, "") || !valid_name(gpx_name, ".gpx") ||
+        !valid_name(summary_name, ".summary") ||
+        strcmp(journal_name, gpx_name) == 0 ||
+        strcmp(journal_name, summary_name) == 0 ||
+        strcmp(gpx_name, summary_name) == 0 ||
+        !ride_config || !gpx_config || checkpoint_interval_ms == 0u ||
+        checkpoint_interval_ms > 600000u ||
+        spica_ride_init(&owner->ride, ride_config) != SPICA_OK ||
+        spica_ride_prepare(&owner->ride, now_ms) != SPICA_OK)
+        return plain(SPICA_ERR_INVALID);
+
+    owner->dirfd = dirfd;
+    memcpy(owner->journal_name, journal_name, strlen(journal_name) + 1u);
+    memcpy(owner->gpx_name, gpx_name, strlen(gpx_name) + 1u);
+    memcpy(owner->summary_name, summary_name, strlen(summary_name) + 1u);
+    r = spica_record_begin(&owner->recorder, dirfd, owner->journal_name,
+                           gpx_config, checkpoint_interval_ms, now_ms);
+    if (r.code != SPICA_OK) return failed(owner, from_record(r));
+    if (spica_ride_start(&owner->ride, now_ms) != SPICA_OK)
+        return failed(owner, plain(SPICA_ERR_INVALID));
+    owner->state = SPICA_OWNER_ACTIVE;
+    return plain(SPICA_OK);
+}
+
+spica_owner_result_t spica_ride_owner_tick(spica_ride_owner_t *owner,
+                                            uint64_t now_ms)
+{
+    if (!owner || owner->state != SPICA_OWNER_ACTIVE)
+        return plain(SPICA_ERR_INVALID);
+    return plain(spica_ride_tick(&owner->ride, now_ms));
+}
+
+spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,
+                                           const spica_gps_fix_t *fix,
+                                           uint64_t now_ms)
+{
+    spica_ride_state_t before, after;
+    spica_record_result_t r;
+    spica_result_t code;
+    if (!owner || owner->state != SPICA_OWNER_ACTIVE || !fix)
+        return plain(SPICA_ERR_INVALID);
+    before = owner->ride.metrics.state;
+    code = spica_ride_on_fix(&owner->ride, fix, now_ms);
+    if (code != SPICA_OK) return plain(code);
+    after = owner->ride.metrics.state;
+    r = spica_record_fix(&owner->recorder, fix,
+                         after == SPICA_RIDE_RECORDING, now_ms);
+    if (r.code == SPICA_ERR_IO)
+        return failed(owner, from_record(r));
+    if (r.code != SPICA_OK && r.code != SPICA_ERR_AGAIN)
+        return from_record(r); /* Bad GPS UTC/codec sample; keep journal. */
+    if (before == SPICA_RIDE_RECORDING && after == SPICA_RIDE_PAUSED) {
+        spica_record_result_t synced =
+            spica_record_checkpoint(&owner->recorder, now_ms);
+        if (synced.code != SPICA_OK)
+            return failed(owner, from_record(synced));
+    }
+    return from_record(r);
+}
+
+spica_owner_result_t spica_ride_owner_pause(spica_ride_owner_t *owner,
+                                             uint64_t now_ms)
+{
+    spica_record_result_t r;
+    if (!owner || owner->state != SPICA_OWNER_ACTIVE ||
+        spica_ride_pause(&owner->ride, now_ms) != SPICA_OK)
+        return plain(SPICA_ERR_INVALID);
+    /* A non-recording fix explicitly breaks the next GPX segment. */
+    r = spica_record_fix(&owner->recorder, NULL, false, now_ms);
+    if (r.code != SPICA_ERR_AGAIN)
+        return failed(owner, from_record(r));
+    r = spica_record_checkpoint(&owner->recorder, now_ms);
+    if (r.code != SPICA_OK) return failed(owner, from_record(r));
+    return plain(SPICA_OK);
+}
+
+spica_owner_result_t spica_ride_owner_resume(spica_ride_owner_t *owner,
+                                              uint64_t now_ms)
+{
+    if (!owner || owner->state != SPICA_OWNER_ACTIVE)
+        return plain(SPICA_ERR_INVALID);
+    return plain(spica_ride_resume(&owner->ride, now_ms));
+}
+
+spica_owner_result_t spica_ride_owner_stop(spica_ride_owner_t *owner,
+                                            uint64_t now_ms)
+{
+    spica_record_publish_info_t publication;
+    spica_record_result_t rec;
+    spica_store_status_t store;
+    if (!owner || owner->state != SPICA_OWNER_ACTIVE ||
+        spica_ride_stop(&owner->ride, now_ms) != SPICA_OK)
+        return plain(SPICA_ERR_INVALID);
+    rec = spica_record_finish(&owner->recorder, now_ms);
+    if (rec.code != SPICA_OK) return failed(owner, from_record(rec));
+    rec = spica_record_close(&owner->recorder);
+    if (rec.code != SPICA_OK) return failed(owner, from_record(rec));
+    store = spica_record_publish(owner->dirfd, owner->journal_name,
+                                 owner->gpx_name, false, &publication);
+    if (store.code != SPICA_STORE_OK)
+        return failed(owner, from_store(store));
+    if (publication.recovered || !publication.source.finished)
+        return failed(owner, plain(SPICA_ERR_INVALID));
+    store = spica_record_summary_save(owner->dirfd, owner->gpx_name,
+                                      owner->summary_name, &publication,
+                                      spica_ride_metrics(&owner->ride));
+    if (store.code != SPICA_STORE_OK)
+        return failed(owner, from_store(store));
+    owner->state = SPICA_OWNER_COMPLETE;
+    return plain(SPICA_OK);
+}
+
+spica_owner_result_t spica_ride_owner_interrupt(spica_ride_owner_t *owner)
+{
+    spica_record_result_t r;
+    if (!owner || owner->state != SPICA_OWNER_ACTIVE)
+        return plain(SPICA_ERR_INVALID);
+    r = spica_record_close(&owner->recorder);
+    if (r.code != SPICA_OK) return failed(owner, from_record(r));
+    owner->state = SPICA_OWNER_INTERRUPTED;
+    return plain(SPICA_OK);
+}
+
+const spica_ride_metrics_t *spica_ride_owner_metrics(const spica_ride_owner_t *owner)
+{
+    return owner ? spica_ride_metrics(&owner->ride) : NULL;
+}

@@ -193,3 +193,30 @@ and returned publication metadata belong to the same recording and must
 stop writers before saving the sidecar. Post-link durability-unknown
 requires inspection, not automatic retry. MicroSD power-loss behavior
 still requires physical evidence.
+
+## Fresh-ride ownership (WP-1-02 ninth subpackage)
+
+`spica_record_owner` is a one-shot portable C99 coordinator for a **fresh**
+SpicaBike ride; it is not a target boot daemon. The caller supplies the
+already-open directory descriptor, three distinct new filename components,
+validated ride/GPX configurations and monotonic clock. Creation and durable
+checkpointing of the journal precede starting the ride engine. Each GPS fix
+is passed to the ride engine first, then the journal/GPX codec, so manual
+and automatic pause create track-segment boundaries. Pause checkpoints are
+explicit; periodic checkpoints follow the existing accepted-point policy
+without adding background polling.
+
+The successful stop order is ride STOPPED, checksummed GPX footer with
+checkpoint, writer close, new no-clobber GPX publication, and new versioned
+finished-ride summary. Any persistence failure is terminal for this
+coordinator. It does not erase an interrupted journal, retry an uncertain
+atomic publication, or silently recover a torn tail. The caller retains
+ownership of the directory and selects names and destination.
+
+Only new sessions are currently orchestrated. A restarted journal may be
+continued explicitly by the lower-level API, but its previous trip metrics
+are not durable: a future startup coordinator must never publish partial
+post-restart metrics as a complete original ride. Read-only probe,
+owner-authorized recovery and real cross-module interruption tests still
+belong to the remainder of WP-1-02. No inferred GT-I5700 path or physically
+validated device storage behavior is introduced.

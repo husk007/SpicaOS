@@ -318,12 +318,28 @@ using contract-only header/status shims. The record Makefile hook is added.
 Full repository `make check` remains unavailable due to DNS, Actions are
 intentionally skipped and no cross-build/device evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: attach journal/probe/explicit
-restart/recovery/GPX publication/summary to the ride-owner and startup
-lifecycle, and add full cross-module restart/interruption fault fixtures.
-Only physical GT-I5700, ARM and real microSD power-loss acceptance stays
-MANUAL; no automatic phone modification is authorized. The package remains
-PARTIAL.
+Ninth coherent subpackage (2026-10-23): a one-shot C99
+`spica_ride_owner` coordinator now wires fresh rides to the existing
+ride metrics, GPX journal, checkpoint-on-pause, footer/close, no-clobber
+GPX publication and versioned summary. Journal begin/checkpoint must
+succeed before RECORDING starts; manual and auto-pause break GPX segments.
+Any persistence failure fails closed and preserves the journal/output
+for explicit inspection, without automatic retry or recovery. A bounded
+mock-dependency fault/replay fixture exercises normal flow, pause,
+filtered/bad fixes and begin/write/checkpoint/finish/close/publish/summary
+failures. GCC/Clang C99, separate ASan/UBSan and Clang analyzer PASSED
+on exact Git-blob-matching local sources/tests. The real dependency
+chain and full repository `make check` have NOT run because private
+GitHub checkout DNS is unavailable; no ARM/phone evidence is claimed.
+
+Remaining TODO **inside WP-1-02**: add caller-authorized startup
+probe/decision and clean-journal continuation, handle explicit torn-tail
+salvage/recovered GPX publication and metrics-unavailable summary without
+misrepresenting reboot-lost odometry, and execute real cross-module
+restart/interruption/failure fixtures. No user-visible boot or hardware
+adapter is yet wired. Physical GT-I5700, ARM and real microSD power-loss
+acceptance stays MANUAL; no automatic phone modification is authorized.
+The package remains PARTIAL.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
