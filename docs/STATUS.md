@@ -557,3 +557,25 @@ remain MANUAL; no device writes were performed.
 Next agent work: execute and fix full-source integration on an accessible
 checkout, then attach an explicit startup selection to a host-testable
 SpicaBike runtime call site without inventing GT-I5700 hardware bindings.
+
+## WP-1-02 — One-choice SpicaBike startup hand-off (2026-10-24)
+
+Status: **PARTIAL**. Added `apps/bike/record/include/spica_record_runtime.h`
+and `src/spica_record_runtime.c`, composing the existing read-only journal
+classification with exactly one explicit start-new, clean-continuation or
+GPX-recovery decision. Consent denials do not mutate storage; after a
+delegated mutation fails, the instance cannot retry without a new scan and
+operator inspection. Recovery never starts a ride; continuation retains
+unknown pre-restart odometry. No device startup hook or guessed path added.
+
+**Actually executed:** GCC 14 strict C99 host mock fixture PASS; Clang 17
+strict C99 fixture PASS; separate Clang AddressSanitizer PASS and
+UndefinedBehaviorSanitizer PASS; Clang static analyzer PASS. These local
+checks used the exact new authored source/header/test with a small
+contract-equivalent startup type/declaration shim and simulated dependencies.
+**Not executed:** full source/header compilation from an entire checkout,
+real-module linked integration fixture, package `make test`, root
+`make check`, ARM cross-build, physical GT-I5700/microSD tests; GitHub DNS
+lookup from the test container still fails. GitHub Actions deliberately not
+started (exhausted capacity). Next: real-source verification and a host
+runtime loop/UI consumer; hardware and flash/recovery evidence stay MANUAL.

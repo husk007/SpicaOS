@@ -1,0 +1,51 @@
+#ifndef SPICA_RECORD_RUNTIME_H
+#define SPICA_RECORD_RUNTIME_H
+
+#include "spica_record_startup.h"
+
+/* Host-testable SpicaBike startup hand-off. Caller owns directory and UI;
+ * inspection never starts a ride or repairs a journal. One decision per
+ * instance prevents retry after an output or durability-uncertain error. */
+typedef enum {
+    SPICA_RUNTIME_UNSCANNED = 0,
+    SPICA_RUNTIME_AWAITING_CHOICE,
+    SPICA_RUNTIME_RECORDING,
+    SPICA_RUNTIME_RECOVERED,
+    SPICA_RUNTIME_FAILED
+} spica_record_runtime_state_t;
+
+typedef struct {
+    spica_record_startup_t startup;
+    spica_ride_owner_t owner;
+    spica_record_publish_info_t publication;
+    spica_record_runtime_state_t state;
+} spica_record_runtime_t;
+
+void spica_record_runtime_init(spica_record_runtime_t *runtime);
+
+/* One caller-selected journal, read-only. On corruption/IO fail closed.
+ * An absent journal is a valid state; existing data is never discarded. */
+spica_store_status_t spica_record_runtime_scan(spica_record_runtime_t *runtime,
+                                                 int dirfd, const char *journal);
+
+/* Both launch actions produce a live owner for ordinary owner_fix/tick/
+ * pause/resume/stop handling. Old trip metrics after continuation are unknown.
+ * Any failed delegated mutation ends this decision instance. */
+spica_owner_result_t spica_record_runtime_new_ride(
+    spica_record_runtime_t *runtime, const char *new_journal,
+    const char *gpx, const char *summary, bool approved_leave_previous,
+    const spica_ride_config_t *ride, const spica_gpx_config_t *codec,
+    uint32_t checkpoint_ms, uint64_t now_ms);
+
+spica_owner_result_t spica_record_runtime_continue(
+    spica_record_runtime_t *runtime, const char *gpx, const char *summary,
+    bool approved, const spica_ride_config_t *ride,
+    const spica_gpx_config_t *codec, uint32_t checkpoint_ms, uint64_t now_ms);
+
+/* Recovery exports GPX and metrics-unavailable summary, but never starts a
+ * live ride. On failure outputs may exist: inspect, never auto-retry. */
+spica_store_status_t spica_record_runtime_recover(
+    spica_record_runtime_t *runtime, const char *gpx, const char *summary,
+    bool approved);
+
+#endif
