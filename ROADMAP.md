@@ -303,12 +303,27 @@ GCC/Clang C99, Clang ASan/UBSan and static analysis passed locally with
 the repo-blob-identical semantic GPX probe. Complete repository make check
 could not run due to GitHub DNS, and Actions/ARM/phone tests were not run.
 
-Remaining TODO **inside WP-1-02**: automatic attachment of the clean
-resume/explicit repair flow to the ride owner/startup, versioned final/recovered ride metrics summary,
-ride-owner/startup integration, and complete multi-module interruption/restart/fault verification. GPX data not checkpointed yet may be lost after power failure.
-The writer is not automatically attached to a physical GPS/microSD service.
-The WP is PARTIAL, and physical GT-I5700/microSD power-failure evidence remains
-MANUAL rather than implicitly passed.
+Eighth coherent subpackage (2026-10-23): a bounded C99/POSIX
+`SPICA_RIDE_SUMMARY_V1` writer now publishes a new, versioned
+checksummed `.summary` sidecar after a caller-approved GPX publication.
+Finished rides consume a STOPPED ride-engine metrics snapshot (distance,
+elapsed/moving time and average/max speed). Explicitly recovered rides have
+their recording/point/segment/UTC metadata but mark non-durable odometry
+`unavailable`; the GPX journal never persisted that ride-engine state.
+Existing GPX, journal and summary files are never overwritten: exclusive
+pending file, linkat no-clobber, file/directory fsync and source-identity
+recheck are used. Local strict GCC/Clang C99 tests, Clang ASan/UBSan and
+static analysis PASS against Git-blob-matching new sources/headers/tests,
+using contract-only header/status shims. The record Makefile hook is added.
+Full repository `make check` remains unavailable due to DNS, Actions are
+intentionally skipped and no cross-build/device evidence is claimed.
+
+Remaining TODO **inside WP-1-02**: attach journal/probe/explicit
+restart/recovery/GPX publication/summary to the ride-owner and startup
+lifecycle, and add full cross-module restart/interruption fault fixtures.
+Only physical GT-I5700, ARM and real microSD power-loss acceptance stays
+MANUAL; no automatic phone modification is authorized. The package remains
+PARTIAL.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
