@@ -251,8 +251,22 @@ UBSan and Clang static analysis; 3 Python integration tests prove the C
 journal is readable by the existing host exporter. Complete repository
 `make check` was unavailable because GitHub DNS prevents a fresh checkout.
 
-Remaining TODO **inside WP-1-02**: conservative in-device restart/replay
-after interruption, including explicit torn-tail handling and codec-state
+Fourth coherent subpackage (2026-10-23): a read-only C99/POSIX
+`spica_record_probe` now validates the complete GPX SRL1 record stream,
+versioned payload ordering, exact point grammar, coordinate and UTC bounds,
+ascending timestamps and track segments. It reports the verified prefix,
+whether a footer is present and whether the final record is torn; it rejects
+checksum/semantic corruption without modifying the source. Host fixtures for
+clean, unfinished, torn, corrupt and post-finalization journals were run with
+GCC/Clang, ASan and UBSan; Clang static analysis passed. The local probe
+used a minimal storage-status shim matching the repository header because
+a full checkout was unavailable (github.com DNS); full `make check` and
+cross-build were not executed, and Actions were intentionally skipped.
+The probe is NOT automatic repair, resume, final GPX publication or phone
+microSD evidence.
+
+Remaining TODO **inside WP-1-02**: conservative in-device restart/replay and explicit authorized torn-tail
+handling after interruption, including journal re-open and codec-state
 reconstruction; safe finalized/recovered GPX publication without clobber;
 versioned final/recovered ride metrics summary; deterministic fault/restart
 fixtures. GPX data not checkpointed yet may be lost after power failure.
