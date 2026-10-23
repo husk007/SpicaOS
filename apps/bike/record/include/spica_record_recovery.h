@@ -9,6 +9,13 @@
 typedef struct {
     spica_record_probe_t source;
     spica_store_code_t probe_code; /* OK or TORN_TAIL; otherwise unusable. */
+    /* Optimistic same-file guard across the separate inspect/approve calls.
+     * Publisher additionally locks/revalidates while creating output. */
+    uint64_t file_bytes;
+    uint64_t device_id;
+    uint64_t inode_id;
+    int64_t mtime_sec;
+    long mtime_nsec;
 } spica_record_recovery_view_t;
 
 /* Returns probe status (OK, TORN_TAIL, CORRUPT, MISSING, etc.). A successful
