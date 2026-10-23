@@ -19,3 +19,13 @@ The single-writer, allocation-free journal uses versioned records: `SRL1` magic,
 Status values preserve `sys_errno`. `ENOSPC`/`EDQUOT` map to `NO_SPACE`; `EROFS`/`EACCES`/`EPERM` to `READ_ONLY`; `ENODEV`/`ENXIO`/`ENOMEDIUM`/`ESTALE` to `UNAVAILABLE`; `ENOENT` to `MISSING`. Others remain `IO`. Hot unplug can also surface as generic `EIO` or `ENOENT`, and even successful fsync may not prove a microSD card honors cache flushes.
 
 Run `make -C apps/bike/storage test` for deterministic host tests of interrupted pending writes, truncated journal header/payload, checksum corruption, invalid paths/symlinks and errno classification. No physical microSD, ARM cross-build, phone flash, recovery or destructive device operation is claimed.
+
+## Existing-only journal reopen for WP-1-02
+
+`spica_store_log_open_existing` shares the same full checksum scan and
+regular-file safeguards as `spica_store_log_open`, but omits `O_CREAT`.
+A crashed/renamed-away source cannot be silently replaced with a new empty
+journal during restart. It does not repair a torn tail or prove GPX-specific
+semantics; the caller must first use `spica_record_probe` and enforce a
+single-writer/revalidation contract. This support API is not evidence of
+microSD power-failure durability or a target adapter.
