@@ -3,3 +3,4 @@ tests/.spica-probe-test
 tests/.spica-resume-test
 tests/.spica-repair-test
 tests/.spica-publish-test
+tests/.spica-owner-test
