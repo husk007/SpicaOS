@@ -194,3 +194,50 @@ were not executed.
 Remaining WP-1-02 agent work: versioned persisted final/recovered ride metrics
 summary, ride-owner/startup lifecycle attachment and full multi-module
 interruption/restart fault integration verification.
+
+
+## Versioned ride summary (eighth WP-1-02 subpackage)
+
+After a successful `spica_record_publish` and after stopping every
+cooperating GPX writer, call `spica_record_summary_save` with the same
+caller-owned directory descriptor, published `.gpx` name, a fresh
+`.summary` name and the returned publication metadata. For a normally
+finished ride, pass a STOPPED `spica_ride_metrics_t` snapshot. The function
+rejects NaN, negative speeds/distance and moving time exceeding elapsed
+time. For an explicitly recovered GPX, pass NULL: the recorder journal
+does not persist the ride engine's distance, speeds or timers, so the
+summary explicitly marks these values `unavailable` rather than making
+up measurements from a sparse track.
+
+The ASCII `SPICA_RIDE_SUMMARY_V1` schema records the GPX name, finished
+vs recovered status, verified point/segment count, last GPS UTC (ms),
+metric availability, distance in metres, elapsed/moving times in ms and
+average/maximum speeds in m/s. The final `fnv1a` line checksums all
+preceding bytes (including newlines); this detects accidental corruption
+but is not a security signature. Consumers must reject unknown versions
+or checksum mismatches. A summary's publication metadata is supplied by
+the caller, so the caller must preserve its association with that GPX.
+
+The implementation uses only a caller-chosen directory, `O_NOFOLLOW`
+regular GPX check, exclusive `.<summary>.pending` creation, file fsync,
+atomic `linkat` no-clobber and directory fsync. It never overwrites
+existing summaries, GPX or journal files. It detects a changed/replaced
+GPX before publication. A post-link failure may leave an already
+published summary: `SPICA_STORE_DURABILITY_UNKNOWN` requires manual
+inspection rather than blind retry. Advisory locks and the higher-level
+one-writer rule remain the owner's responsibility.
+
+`make -C apps/bike/record test` now includes `test_summary.c`: finished
+metrics, recovered-with-unknown metrics, duplicate/symlink/stale-pending
+refusal, invalid metrics and paths, absent or symlinked GPX. The tested
+summary source/header/test match the committed blob hashes. Local GCC
+and Clang strict C99 tests, Clang AddressSanitizer, UndefinedBehaviorSanitizer
+and static analysis passed against a small dependency-header/storage-error
+shim. Full checkout tests and ARM/physical evidence are not claimed.
+
+Remaining agent work in WP-1-02: wire the recorder, explicit recovery choice,
+publisher and summary into the application ride-owner/startup lifecycle;
+exercise full multi-module restart/fault fixtures. Metrics cannot be
+reconstructed from the current GPX journal after a crash unless future
+separately versioned checkpoints are added. Physical GT-I5700/microSD
+durability remains MANUAL.

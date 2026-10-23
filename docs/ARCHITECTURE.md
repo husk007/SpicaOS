@@ -172,3 +172,24 @@ and surface uncertain durability. An unfinished export requires explicit
 authorization and gets a synthesized footer without modifying source bytes.
 Physical microSD power-loss reliability is not established by host fsync.
 Ride-owner integration and versioned ride summary remain outstanding.
+
+
+## Persisted GPX ride-summary boundary (WP-1-02 partial)
+
+After a successful journal-to-GPX publication, an independent C99/POSIX
+summary writer stores a versioned `SPICA_RIDE_SUMMARY_V1` sidecar with
+checksummed ASCII fields for ride status, source point/segment counts,
+last GPS UTC, and (for STOPPED normally finished rides) bounded ride-engine
+distance, elapsed/moving time and average/maximum speed. It uses caller-
+owned directory descriptors and exclusive pending/atomic no-clobber link
+plus fsync; it does not overwrite recorded GPX data. Summary checksums
+detect accidental corruption, not malicious modifications.
+
+A recovered journal has no trusted durable ride-engine metrics; its
+summary explicitly stores `unavailable` for distance, speed and timers.
+The API does not claim reconstructed odometry, bind GPS to phone hardware,
+or automatically attach to ride startup. The owner must ensure the GPX
+and returned publication metadata belong to the same recording and must
+stop writers before saving the sidecar. Post-link durability-unknown
+requires inspection, not automatic retry. MicroSD power-loss behavior
+still requires physical evidence.
