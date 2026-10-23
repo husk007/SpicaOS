@@ -6,6 +6,32 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Current implementation state (ninth subpackage)
+
+The **new-ride** lifecycle is now composed by
+`spica_record_owner.h` / `spica_record_owner.c`. It is a one-shot
+hardware-neutral coordinator for a caller-owned storage directory. It starts
+the versioned journal **before** allowing the ride engine to enter RECORDING,
+feeds normalized GPS fixes into the ride engine before the GPX writer,
+checkpoints on manual/automatic pause, and finalizes via
+footer -> close -> no-clobber GPX publication -> versioned metrics summary.
+
+Call `spica_ride_owner_init`, then `spica_ride_owner_begin` with three
+distinct *unused* simple names (for example `ride.srl`, `ride.gpx` and
+`ride.summary`). Drive `_tick`, `_fix`, `_pause` and `_resume` with
+caller-provided monotonic time. `_stop` attempts normal publication and summary
+exactly once. `_interrupt` closes an unfinished journal without inventing a
+footer or deleting data. A persistence failure is terminal for this owner:
+inspect the directory/journal before any new operation. Publication or summary
+errors can occur **after** a file was created; the owner never retries a
+potentially uncertain publication.
+
+No target entrypoint, automatic startup scanning, tail repair, or physical GPS
+and microSD adapter is introduced. The owner intentionally handles only fresh
+rides: clean restart of an old journal still requires explicit APIs and
+operator consent, and ride metrics cannot currently survive a reboot.
+That restart flow and full cross-module interruption/fault tests remain TODO.
+
 ## Contract
 
 Call `spica_record_init`, then `spica_record_begin` with a directory file
@@ -42,15 +68,13 @@ tests invoke the *actual compiled C writer* and decode its journal with the
 existing read-only exporter, including unfinished explicit recovery and
 checksum rejection.
 
-## Still outstanding in WP-1-02
+## Remaining agent scope
 
-Clean unfinished SRL1/G1* journals can now be resumed explicitly through the
-C99/POSIX restart API described below. Authorized torn-tail repair is now an
-additional, separate API with explicit size/offset guards. Startup integration,
-final GPX publication, versioned ride-metrics summary, and
-verified physical storage durability remain outstanding. The existing host-only
-exporter is still a separate explicit tool.
-ARM cross-build and GT-I5700/microSD tests are distinct MANUAL evidence.
+Attach read-only probe, explicit clean journal continuation, owner-approved
+torn-tail recovery and recovered GPX/summary publication to the startup UX
+without inventing lost ride metrics. Follow with real-module cross-run
+restart/interruption fixtures. Physical ARMv6/GT-I5700/microSD power-loss
+acceptance stays MANUAL.
 
 ## Read-only restart inspection (fourth WP-1-02 subpackage)
 
