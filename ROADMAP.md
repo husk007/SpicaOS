@@ -231,6 +231,15 @@ GCC/Clang C99 host tests, Clang ASan/UBSan and static analyzer passed against
 files with matching Git blob SHAs. Full clean-checkout `make check` unavailable
 because github.com DNS resolution fails in the host environment.
 
+Second coherent subpackage (2026-10-23): a host-only, read-only exporter
+for versioned `G1H/G1P/G1F` GPX fragments stored in checksummed Gate 0B
+`SRL1` journal records. It refuses corrupt magic/checksums, malformed GPX,
+unknown versions, unwanted output overwrite and post-finalization records;
+explicit tail recovery exports a new complete GPX file without modifying the
+original journal. Eight deterministic host tests and central `make check`
+integration were added. Python 3.9+ host-only tests passed locally; this is
+**not** a target-side logger or verified physical persistence.
+
 Remaining TODO **inside WP-1-02**: integrate the Gate 0B journal for persistent
 append/checkpoint with periodic fsync; conservative torn-tail recovery without
 silently repairing checksum corruption; safe finalized GPX export; versioned

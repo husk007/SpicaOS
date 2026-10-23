@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Recover GPX fragments from the Gate 0B SRL1 journal, without altering it.
+
+Host utility only. This is not an on-device storage adapter and does not imply
+that an actual phone has been tested. The G1* payload format is provisional
+until the WP-1-02 target-side writer is connected.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import re
+import stat
+import struct
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+MAGIC = b"SRL1"
+HEADER = struct.Struct("<4sHI")
+MAX_RECORD = 512
+GPX_HEADER = (
+    b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    b'<gpx version="1.1" creator="SpicaBike" '
+    b'xmlns="http://www.topografix.com/GPX/1/1">\n'
+    b'<trk><name>SpicaBike</name><trkseg>\n'
+)
+GPX_FOOTER = b"</trkseg></trk></gpx>\n"
+POINT = re.compile(
+    rb'(?:</trkseg>\n<trkseg>\n)?<trkpt lat="-?[0-9]+\.[0-9]{7}" '
+    rb'lon="-?[0-9]+\.[0-9]{7}">'
+    rb'(?:<ele>-?[0-9]+\.[0-9]</ele>)?'
+    rb'<time>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
+    rb'[0-9]{2}\.[0-9]{3}Z</time></trkpt>\n'
+)
+
+
+class JournalError(ValueError):
+    """Invalid journal; never silently repair a checksum or magic error."""
+
+
+def fnv1a(data: bytes) -> int:
+    value = 2166136261
+    for byte in data:
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return value
+
+
+def read_journal(path: Path) -> tuple[list[bytes], int]:
+    """Return verified payloads and count of incomplete trailing bytes.
+
+    An incomplete final record is distinguishable from an invalid complete
+    header/checksum. The original journal is opened read-only, never truncated.
+    """
+    records: list[bytes] = []
+    trailing = 0
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise JournalError("journal must be a regular file")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            while True:
+                head = stream.read(HEADER.size)
+                if not head:
+                    break
+                if len(head) < HEADER.size:
+                    trailing = len(head)
+                    break
+                magic, size, checksum = HEADER.unpack(head)
+                if magic != MAGIC or not 1 <= size <= MAX_RECORD:
+                    raise JournalError("invalid SRL1 magic or record length")
+                payload = stream.read(size)
+                if len(payload) < size:
+                    trailing = HEADER.size + len(payload)
+                    break
+                if fnv1a(payload) != checksum:
+                    raise JournalError("SRL1 payload checksum mismatch")
+                records.append(payload)
+    finally:
+        os.close(fd)
+    return records, trailing
+
+
+def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[bytes, dict]:
+    if not records or records[0] != b"G1H:" + GPX_HEADER:
+        raise JournalError("missing or invalid G1H header")
+    chunks = [GPX_HEADER]
+    point_count = 0
+    final = False
+    for record in records[1:]:
+        if final:
+            raise JournalError("records after GPX finalization")
+        if record == b"G1F:" + GPX_FOOTER:
+            chunks.append(GPX_FOOTER)
+            final = True
+        elif record.startswith(b"G1P:") and POINT.fullmatch(record[4:]):
+            chunks.append(record[4:])
+            point_count += 1
+        else:
+            raise JournalError("invalid GPX payload or unsupported journal version")
+    if final and trailing:
+        raise JournalError("trailing bytes after finalized GPX")
+    if not final:
+        if not recover:
+            raise JournalError("unfinished GPX: explicit --recover-tail required")
+        chunks.append(GPX_FOOTER)
+    xml = b"".join(chunks)
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError as exc:
+        raise JournalError("reconstructed GPX is not valid XML") from exc
+    ns = "{http://www.topografix.com/GPX/1/1}"
+    if root.tag != ns + "gpx":
+        raise JournalError("unexpected GPX root element")
+    tracks = root.findall(ns + "trk")
+    segments = tracks[0].findall(ns + "trkseg") if len(tracks) == 1 else []
+    points = [p for segment in segments for p in segment.findall(ns + "trkpt")]
+    if len(points) != point_count:
+        raise JournalError("GPX point count mismatch")
+    for p in points:
+        try:
+            lat, lon = float(p.attrib["lat"]), float(p.attrib["lon"])
+        except (KeyError, ValueError) as exc:
+            raise JournalError("invalid point coordinates") from exc
+        if not math.isfinite(lat) or not math.isfinite(lon) or abs(lat) > 90 or abs(lon) > 180:
+            raise JournalError("out-of-range point coordinates")
+    return xml, {
+        "format": "SpicaBike-GPX-journal-v1",
+        "status": "complete" if final else "recovered-export",
+        "points": point_count,
+        "segments": len(segments),
+        "verified_records": len(records),
+        "torn_tail_bytes": trailing,
+        "source_modified": False,
+    }
+
+
+def publish_new(path: Path, content: bytes) -> None:
+    """Publish once, no overwrite; fsync new file and containing directory."""
+    parent = path.parent
+    temp: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=parent, prefix=".spica-gpx-", delete=False) as out:
+            temp = out.name
+            out.write(content)
+            out.flush()
+            os.fsync(out.fileno())
+        os.link(temp, path)  # Atomic no-clobber publication on the same fs.
+        directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+        try:
+            os.fsync(directory_fd)
+        finally:
+            os.close(directory_fd)
+    finally:
+        if temp is not None:
+            os.unlink(temp)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("journal", type=Path, help="read-only SRL1 journal")
+    parser.add_argument("output", type=Path, help="new .gpx path; never overwritten")
+    parser.add_argument("--recover-tail", action="store_true", help="export verified prefix if recording did not finish")
+    args = parser.parse_args(argv)
+    try:
+        records, trailing = read_journal(args.journal)
+        xml, summary = decode_gpx(records, trailing, args.recover_tail)
+        if args.output.resolve() == args.journal.resolve():
+            raise JournalError("output must differ from source journal")
+        publish_new(args.output, xml)
+    except (JournalError, OSError) as exc:
+        print(f"GPX journal error: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(summary, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

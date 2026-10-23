@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Deterministic host-only fault fixtures for WP-1-02 journal export."""
+
+import contextlib
+import io
+import json
+from pathlib import Path
+import struct
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from gpx_journal import (  # noqa: E402
+    GPX_FOOTER, GPX_HEADER, JournalError, decode_gpx, fnv1a, main,
+    read_journal,
+)
+
+
+P1 = (b'<trkpt lat="52.0000000" lon="21.0000000"><ele>103.7</ele>'
+      b'<time>2026-10-23T09:00:00.123Z</time></trkpt>\n')
+P2 = (b'</trkseg>\n<trkseg>\n<trkpt lat="52.0000200" lon="21.0000000">'
+      b'<time>2026-10-23T09:00:01.123Z</time></trkpt>\n')
+
+
+def pack(payload):
+    return struct.pack("<4sHI", b"SRL1", len(payload), fnv1a(payload)) + payload
+
+
+class JournalTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="spica-journal-test-")
+        self.addCleanup(self.temp.cleanup)
+        self.folder = Path(self.temp.name)
+        self.journal = self.folder / "ride.srl"
+        self.output = self.folder / "ride.gpx"
+
+    def write(self, *chunks):
+        self.journal.write_bytes(b"".join(chunks))
+
+    def run_cli(self, recover=False):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        args = [str(self.journal), str(self.output)]
+        if recover:
+            args.append("--recover-tail")
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            status = main(args)
+        return status, stdout.getvalue(), stderr.getvalue()
+
+    def assert_xml(self, count):
+        document = ET.fromstring(self.output.read_bytes())
+        ns = {"g": "http://www.topografix.com/GPX/1/1"}
+        self.assertEqual(len(document.findall(".//g:trkpt", ns)), count)
+
+    def test_finished_two_point_export_and_no_clobber(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1),
+                   pack(b"G1P:" + P2), pack(b"G1F:" + GPX_FOOTER))
+        before = self.journal.read_bytes()
+        status, out, err = self.run_cli()
+        self.assertEqual((status, err), (0, ""))
+        meta = json.loads(out)
+        self.assertEqual(meta["status"], "complete")
+        self.assertEqual((meta["points"], meta["segments"]), (2, 2))
+        self.assert_xml(2)
+        self.assertEqual(self.journal.read_bytes(), before)
+        self.assertEqual(self.run_cli()[0], 2)  # Destination cannot be overwritten.
+        self.assert_xml(2)
+
+    def test_torn_tail_needs_explicit_recovery(self):
+        torn = pack(b"G1P:" + P2)[:-7]
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1), torn)
+        before = self.journal.read_bytes()
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertFalse(self.output.exists())
+        status, out, _ = self.run_cli(recover=True)
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(out)["status"], "recovered-export")
+        self.assertGreater(json.loads(out)["torn_tail_bytes"], 0)
+        self.assert_xml(1)
+        self.assertEqual(self.journal.read_bytes(), before)
+
+    def test_header_tail_and_missing_footer(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1), b"SRL")
+        records, tail = read_journal(self.journal)
+        self.assertEqual((len(records), tail), (2, 3))
+        self.assertEqual(self.run_cli(recover=True)[0], 0)
+        self.assert_xml(1)
+
+    def test_corrupt_checksum_not_repaired(self):
+        damage = bytearray(pack(b"G1P:" + P1))
+        damage[-2] ^= 0x40
+        self.write(pack(b"G1H:" + GPX_HEADER), bytes(damage))
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+        self.assertFalse(self.output.exists())
+
+    def test_malformed_magic_and_length(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), b"WRNG" + pack(b"x")[4:])
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+        self.write(pack(b"G1H:" + GPX_HEADER), struct.pack("<4sHI", b"SRL1", 513, 0))
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+
+    def test_reject_unknown_event_xml_and_extra_footer(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G2P:" + P1))
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1[:-1] + b"<"))
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1F:" + GPX_FOOTER),
+                   pack(b"G1P:" + P1))
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1F:" + GPX_FOOTER), b"SRL")
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+
+    def test_reject_invalid_coordinates_and_same_path(self):
+        bad = P1.replace(b"52.0000000", b"99.0000000")
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + bad),
+                   pack(b"G1F:" + GPX_FOOTER))
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertFalse(self.output.exists())
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1F:" + GPX_FOOTER))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(main([str(self.journal), str(self.journal)]), 2)
+
+    def test_empty_and_unfinished_unsupported(self):
+        self.write()
+        self.assertEqual(self.run_cli(recover=True)[0], 2)
+        self.write(pack(b"G1H:" + GPX_HEADER))
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertEqual(self.run_cli(recover=True)[0], 0)
+        self.assert_xml(0)
+
+
+if __name__ == "__main__":
+    unittest.main()
