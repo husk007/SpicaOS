@@ -159,7 +159,7 @@ Scope:
 
 Repository evidence (completed on merge): bounded caller-dirfd C99/POSIX state replacement, exclusive pending file with fsync/rename/parent fsync, versioned checksummed append journal, explicit checkpoints and conservative torn-tail recovery. Deterministic host fixtures and a central `scripts/check.sh` hook are included. GCC, Clang, ASan and UBSan package tests passed on a recovered local bundle with GitHub-matched implementation/header/Makefile; the latest GitHub test source and full fresh-checkout `make check` could not be rerun because github.com DNS was unavailable. No ARM cross-build or physical GT-I5700/microSD evidence is claimed.
 
-### ⬜ WP-0B-06 — Battery/power state contract
+### 🟡 WP-0B-06 — Battery/power state contract
 
 Scope:
 - normalized battery/charging state model,
@@ -514,3 +514,5 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 `WP-0B-05 — Storage and crash-safe file primitives` is complete in repository/host-test scope on merge. Physical microSD/power-loss evidence remains MANUAL under later bring-up/target-adapter packages.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.
+
+WP-0B-06 implementation is committed on its recovery branch, but central test wiring and synchronized status/architecture docs remain pending because GitHub file updates were blocked. Physical GT-I5700 battery tests remain MANUAL.
