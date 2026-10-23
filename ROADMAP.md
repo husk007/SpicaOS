@@ -214,7 +214,7 @@ Scope:
 - moving/stopped detection and configurable auto-pause,
 - deterministic GPS replay tests including bad/stale fixes and stop/start sequences.
 
-### ⬜ WP-1-02 — Crash-resilient GPX ride recording
+### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
 Scope:
 - GPX track points from accepted GPS fixes,
@@ -222,6 +222,21 @@ Scope:
 - recovery after interrupted write where feasible,
 - final ride summary metadata,
 - host tests for partial/corrupt tail handling.
+
+Repository progress (2026-10-23, first coherent subpackage): allocation-free
+bounded GPX 1.1 point encoder with strict fix/time validation, UTC timestamps,
+explicit pause/gap segment splitting, implausible-jump filtering, golden XML
+fixture and deterministic host tests integrated into `scripts/check.sh`.
+GCC/Clang C99 host tests, Clang ASan/UBSan and static analyzer passed against
+files with matching Git blob SHAs. Full clean-checkout `make check` unavailable
+because github.com DNS resolution fails in the host environment.
+
+Remaining TODO **inside WP-1-02**: integrate the Gate 0B journal for persistent
+append/checkpoint with periodic fsync; conservative torn-tail recovery without
+silently repairing checksum corruption; safe finalized GPX export; versioned
+final/recovered ride summary; deterministic interruption/recovery fixtures.
+The codec alone does **not** imply crash resilience or a completed WP. Physical
+GT-I5700 and microSD power-failure evidence remain separate MANUAL work.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 

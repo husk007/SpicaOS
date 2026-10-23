@@ -26,6 +26,7 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - crash-safe bounded local storage primitives with deterministic journal tests,
 - host-testable battery/power normalization and advisory display policy with replay fixtures.
 - host-testable ride state/metrics engine with GPS replay and bounded auto-pause policy.
+- host-testable bounded GPX 1.1 codec and golden-output fixture (WP-1-02 subpackage only; no persistence).
 
 ## Evidence currently available
 
@@ -38,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract) on merge of the current package. The next agent-actionable package is `WP-1-02` (crash-resilient GPX ride recording). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX 1.1 codec is implemented on its focused branch, but durable journal recording, finalization, recovery and summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -140,3 +141,33 @@ Repository/host scope completed on merge: bounded allocation-free C99 idle/ready
 Host evidence (2026-10-23): isolated package replay from the authored source with GCC C99 and Clang C99 PASS; separate Clang AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS and `clang --analyze` PASS without findings. Fixture covers stop/start, auto-pause/resume, invalid/stale data, position outliers, clock rollback, long gaps and configuration validation. The same authored C/header/test/fixture content is committed and integrated in `scripts/check.sh`. Full repository `make check` was unavailable because the container could not resolve `github.com` for a checkout; GitHub Actions intentionally not run due to exhausted capacity.
 
 Not claimed: ARM cross-build, real-world GPS accuracy, physical GT-I5700 ride or install/recovery validation. GPX persistence is separate WP-1-02; hardware evidence remains MANUAL.
+
+
+## WP-1-02 — Crash-resilient GPX ride recording (codec subpackage)
+
+Status: PARTIAL. The first small subpackage adds a bounded allocation-free GPX
+1.1 point encoder with the hardware-neutral GPS fix type, caller-owned output,
+per-fix input validation, configurable monotonic sampling, GPS-jump screening,
+pause/gap track-segment splitting and UTC formatting independent of 32-bit
+time_t. A deterministic two-point GPX fixture and edge-case unit tests are
+included in the repository-wide check hook. This is a codec, not yet a logger:
+no persistent GPX file, journal checkpoint, crash recovery or final summary is
+implemented or claimed.
+
+Executed host evidence (2026-10-23): `make -C apps/bike/gpx test` with GCC C99
+PASS and Clang C99 PASS, standalone Clang AddressSanitizer PASS, standalone
+Clang UndefinedBehaviorSanitizer PASS, `clang --analyze` PASS. The implementation,
+header, Makefile, test, README and golden fixture on the feature branch were
+verified byte-identical to the locally tested content using Git blob SHAs. For
+local unit execution only, a compatibility-only copy of the relevant
+`spica_services.h` types was used; the actual GitHub service header was read
+and its relevant definitions match. Full repository `make check` was not
+executed: git checkout in the host container could not resolve github.com.
+GitHub Actions remain deliberately unused due to capacity limits.
+
+Remaining WP-1-02 agent work: integrate existing versioned checksummed Gate 0B
+append journal with explicit periodic checkpoints, resume/replay after torn
+tails, refuse non-tail corruption, GPX file finalization and atomic versioned
+ride summary, and test interrupted writes deterministically. No ARM cross-build,
+physical GT-I5700 GPS/microSD/power-loss test, or flash/install evidence is
+claimed.
