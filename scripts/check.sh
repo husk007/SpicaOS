@@ -32,6 +32,7 @@ make -C "$ROOT/apps/bike/storage" test
 make -C "$ROOT/apps/bike/power" test
 make -C "$ROOT/apps/bike/ride" test
 make -C "$ROOT/apps/bike/gpx" test
+make -C "$ROOT/apps/bike/record" test
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal.py"
 
 printf 'Repository checks: OK\n'

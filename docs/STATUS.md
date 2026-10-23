@@ -26,7 +26,7 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - crash-safe bounded local storage primitives with deterministic journal tests,
 - host-testable battery/power normalization and advisory display policy with replay fixtures.
 - host-testable ride state/metrics engine with GPS replay and bounded auto-pause policy.
-- host-testable bounded GPX 1.1 codec and golden-output fixture (WP-1-02 subpackage only; no persistence).
+- bounded GPX 1.1 codec, host-only read-only journal exporter/recovery tool, and portable journal-backed C writer with periodic/explicit checkpoints (WP-1-02 remains PARTIAL).
 
 ## Evidence currently available
 
@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX 1.1 codec is implemented on its focused branch, but durable journal recording, finalization, recovery and summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter and C99/POSIX writer with checkpointed journal header, periodic/explicit fsync and checkpointed footer are now implemented. In-device restart/replay, safe GPX publication and versioned ride summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -199,3 +199,34 @@ WP-1-02 remains PARTIAL: a target-side C journal writer using this versioned
 payload schema, periodic fsync/checkpoints, restart/replay handling, durable
 finalization and a versioned ride metrics summary are still TODO. The tool is
 host-only and not proof that a GPX was recorded on the physical phone.
+
+
+## WP-1-02 — Durable C journal writer subpackage (2026-10-23)
+
+Added `apps/bike/record` with an allocation-free C99/POSIX adapter joining
+the existing GPX point encoder to the Gate 0B checksummed SRL1 append journal.
+It exclusively creates new, caller-dirfd-relative journals (never overwrites
+existing files or follows symlinks), checkpoints the GPX header, appends only
+accepted fixes, handles pause segment breaks, performs checkpoint fsync on
+an elapsed monotonic interval or explicit request, and finalizes with an
+fsynced GPX footer. Failure preserves storage code/errno and stops further
+writes; codec anchor is advanced only after a successful journal append.
+The journal is not silently repaired and unfinished close adds no footer.
+
+Evidence actually executed this run: `make -C apps/bike/record test` with
+GCC C99 and Clang C99 PASS (strict warnings); independent Clang ASan and
+UBSan host runs PASS; `clang --analyze` for the new writer PASS; Python
+syntax compilation PASS. Three Python integration tests passed, reading the
+**actual compiled C writer's output** with the previously committed read-only
+host journal exporter, including explicit incomplete recovery and corrupted
+complete-record refusal. The baseline GPX/storage/service source and headers
+in the isolated local build were Git-blob-SHA identical to the GitHub `main`
+versions. The newly authored writer and fixtures were checked against their
+newly created GitHub blobs. A full fresh-checkout `make check` could not be
+run because the host cannot resolve github.com. GitHub Actions were
+intentionally skipped due to the quota.
+
+WP-1-02 remains PARTIAL: the C writer is not yet an in-device restart/replay
+engine and does not publish completed/recovered GPX or a versioned metrics
+summary. No ARM/rootfs cross-build, physical GT-I5700, microSD fault/power
+loss, or flash/recovery evidence is claimed.

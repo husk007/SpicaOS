@@ -77,8 +77,16 @@ recovery mode; the source journal remains unchanged. A complete record with
 bad checksum/magic or an unexpected payload is never silently repaired.
 Recovered GPX files are published as new files with fsync and no overwrite;
 stdout JSON is recovery metadata, not the ride metrics/summary. The tool is
-host-only, uses Python, and is not a phone storage binding. On-device append,
-checkpoint, finalized summary and physical microSD evidence remain pending.
+host-only, uses Python, and is not a phone storage binding. The companion
+`apps/bike/record` C99/POSIX adapter now uses an exclusively reserved caller-
+relative file to append exactly these three checksummed payload types. It
+checks the header and completed footer with file + directory fsync, performs
+periodic and explicitly requested checkpoints, and refuses writes after a
+store/flush failure. Codec state advances only after successful append, while
+partial records remain on disk for explicit inspection rather than silent
+repair. This is a host-tested persistence boundary, not verified phone storage
+or automatic crash restart: in-device replay/reopen, GPX publication, final
+ride summary and physical microSD evidence remain pending.
 
 ## Battery and display power policy
 
