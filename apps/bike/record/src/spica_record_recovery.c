@@ -43,9 +43,32 @@ static bool same_source(const spica_record_probe_t *a,
            a->finished == b->finished && a->torn_tail == b->torn_tail;
 }
 
+static bool same_identity(const struct stat *a, const struct stat *b)
+{
+    return S_ISREG(a->st_mode) && S_ISREG(b->st_mode) &&
+           a->st_nlink == 1 && b->st_nlink == 1 &&
+           a->st_size >= 0 && b->st_size >= 0 &&
+           a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
+           a->st_size == b->st_size &&
+           a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec;
+}
+
+static bool same_view(const spica_record_recovery_view_t *a,
+                      const spica_record_recovery_view_t *b)
+{
+    return a->file_bytes == b->file_bytes &&
+           a->device_id == b->device_id &&
+           a->inode_id == b->inode_id &&
+           a->mtime_sec == b->mtime_sec &&
+           a->mtime_nsec == b->mtime_nsec &&
+           same_source(&a->source, &b->source);
+}
+
 static bool recoverable(const spica_record_recovery_view_t *v)
 {
     return v && !v->source.finished && v->source.verified_bytes > 0u &&
+           v->file_bytes >= v->source.verified_bytes &&
            ((v->probe_code == SPICA_STORE_OK && !v->source.torn_tail) ||
             (v->probe_code == SPICA_STORE_TORN_TAIL && v->source.torn_tail));
 }
@@ -53,16 +76,39 @@ static bool recoverable(const spica_record_recovery_view_t *v)
 spica_store_status_t spica_record_recovery_inspect(
     int dirfd, const char *journal_name, spica_record_recovery_view_t *view)
 {
+    spica_record_probe_t source;
+    struct stat before, after;
     spica_store_status_t s;
     if (!view) return status(SPICA_STORE_INVALID, 0);
     memset(view, 0, sizeof(*view));
     view->probe_code = SPICA_STORE_INVALID;
-    s = spica_record_probe(dirfd, journal_name, &view->source);
-    if (s.code == SPICA_STORE_OK || s.code == SPICA_STORE_TORN_TAIL) {
-        view->probe_code = s.code;
-    } else {
-        memset(&view->source, 0, sizeof(view->source));
-    }
+    if (dirfd < 0 || !journal_name ||
+        fstatat(dirfd, journal_name, &before, AT_SYMLINK_NOFOLLOW) < 0)
+        return dirfd < 0 || !journal_name ? status(SPICA_STORE_INVALID, 0) :
+               spica_store_from_errno(errno);
+    if (!S_ISREG(before.st_mode) || before.st_nlink != 1 ||
+        before.st_size < 0) return status(SPICA_STORE_INVALID, 0);
+    memset(&source, 0, sizeof(source));
+    s = spica_record_probe(dirfd, journal_name, &source);
+    if (s.code != SPICA_STORE_OK && s.code != SPICA_STORE_TORN_TAIL)
+        return s;
+    if (fstatat(dirfd, journal_name, &after, AT_SYMLINK_NOFOLLOW) < 0)
+        return spica_store_from_errno(errno);
+    if (!same_identity(&before, &after) ||
+        source.verified_bytes == 0u ||
+        (s.code == SPICA_STORE_OK &&
+         ((uint64_t)after.st_size != source.verified_bytes || source.torn_tail)) ||
+        (s.code == SPICA_STORE_TORN_TAIL &&
+         ((uint64_t)after.st_size <= source.verified_bytes || !source.torn_tail)))
+        return status(SPICA_STORE_BUSY, 0);
+
+    view->source = source;
+    view->probe_code = s.code;
+    view->file_bytes = (uint64_t)after.st_size;
+    view->device_id = (uint64_t)after.st_dev;
+    view->inode_id = (uint64_t)after.st_ino;
+    view->mtime_sec = (int64_t)after.st_mtim.tv_sec;
+    view->mtime_nsec = after.st_mtim.tv_nsec;
     return s;
 }
 
@@ -105,7 +151,7 @@ spica_store_status_t spica_record_recovery_publish(
         return s;
     }
     if (!recoverable(&current) ||
-        !same_source(&observed->source, &current.source))
+        !same_view(observed, &current))
         return status(SPICA_STORE_BUSY, 0);
 
     n = snprintf(pending, sizeof(pending), ".%s.pending", summary_name);
