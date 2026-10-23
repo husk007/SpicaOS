@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter and C99/POSIX writer with checkpointed journal header, periodic/explicit fsync and checkpointed footer are now implemented. In-device restart/replay, safe GPX publication and versioned ride summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail handling, automatic restart integration, safe GPX publication and versioned ride summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -264,3 +264,38 @@ safe append-resume and monotonic GPS anchor recreation, atomic publication
 of completed/recovered GPX, versioned final/recovered ride metrics summary,
 and fault-injected end-to-end restart tests remain agent TODO.
 Physical GT-I5700 and real microSD power-loss tests remain MANUAL.
+
+## WP-1-02 — Conservative clean GPX journal restart (2026-10-23)
+
+Status: **PARTIAL**. Added `spica_record_resume` for an explicit clean-EOF,
+unfinished `G1H/G1P*` journal. It performs full semantic probe validation,
+nonblocking advisory single-writer locking, inode/size and second-probe
+checks, then checkpoints before allowing append. It restores persisted
+codec counts, last GPS position and UTC, but resets the monotonic sampling
+anchor to the new clock and forces the first new point into a new GPX
+segment. Finished, torn-tail, checksum/semantic-corrupt, symlink and
+missing/changed files are refused without implicit repair. No automatic
+boot-to-ride integration or hardware path is added.
+
+A deterministic integration fixture has been added to
+`apps/bike/record/tests/test_resume.c`, including clean restart, double
+writer refusal, segment continuity, separate explicit Gate 0B tail recovery,
+finished/corrupt/torn refusal and path/symlink validation; the package
+Makefile invokes it as part of `make check`. Verification **performed**:
+branch-matching `spica_record_resume.c` compiled and passed a local,
+dependency-stub C99 host fixture with GCC and Clang, Clang ASan and
+UBSan, and Clang static analysis without findings. The new integration
+test file compiled to an object with strict GCC against matching API
+declarations, but **its real storage/GPX integration was not executed**.
+Both authored C files were matched to their GitHub blob SHA.
+A complete private checkout/`make check` could not run because
+`github.com` DNS lookup failed in the host environment. GitHub Actions
+were deliberately skipped due to exhausted capacity.
+
+Remaining agent TODO: explicit authorized torn-tail workflow in C (no
+blind truncation), safe GPX final/recovered publication and versioned
+persisted ride metrics summary, automatic integration into ride startup,
+and comprehensive fault/restart fixtures. ARM cross-build, physical
+GT-I5700/microSD power-loss, and install/recovery evidence stay MANUAL;
+neither a successful physical restart nor a safely flashable image is
+claimed.
