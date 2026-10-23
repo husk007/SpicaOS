@@ -49,3 +49,28 @@ ride-metrics summary, or verified physical storage durability is claimed.
 Recovery/export is currently the existing explicit host-only tool. A later
 small subpackage must complete those features before marking WP-1-02 DONE.
 ARM cross-build and GT-I5700/microSD tests are distinct MANUAL evidence.
+
+## Read-only restart inspection (fourth WP-1-02 subpackage)
+
+`spica_record_probe` reads a caller-selected SRL1 journal using a borrowed
+directory descriptor, no heap, and no writes. It validates each FNV-1a
+checksum, exact G1H/G1P/G1F ordering, canonical GPX point structure,
+coordinate bounds, UTC date validity/monotonicity, and segment counts.
+For a clean but unfinished journal, it returns the last verified point,
+UTC timestamp, number of points/segments and verified byte offset.
+For an incomplete last record, it returns `SPICA_STORE_TORN_TAIL` with
+a verified prefix; full-record corruption or a tail after a footer is
+rejected, with no recoverable state exposed. Paths and symlinks are
+rejected conservatively. Only the caller may later authorize a repair.
+
+Run `make -C apps/bike/record test` to exercise the probe together with
+the existing writer/host exporter tests. The new probe fixture includes
+clean and incomplete journals, valid footer, checksum/magic changes,
+duplicate header, invalid coordinates and dates, non-increasing UTC,
+post-finalization data and symlink/path rejection.
+
+**Not yet implemented:** re-opening an incomplete journal for append,
+reconstructing a safe monotonic GPS sampling anchor across a restart,
+explicit tail truncation/repair, atomic published GPX or versioned
+ride summary. Probe results are inspection evidence, not a recovered
+on-device ride. No GT-I5700, real microSD or power-failure test is claimed.

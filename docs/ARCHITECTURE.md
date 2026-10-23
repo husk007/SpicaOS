@@ -88,6 +88,22 @@ repair. This is a host-tested persistence boundary, not verified phone storage
 or automatic crash restart: in-device replay/reopen, GPX publication, final
 ride summary and physical microSD evidence remain pending.
 
+## Read-only GPX journal replay boundary (WP-1-02 partial)
+
+`apps/bike/record/src/spica_record_probe.c` adds a bounded, allocation-free,
+read-only C99/POSIX scanner for caller-relative SRL1 journals. Unlike the
+generic storage scan, it validates both checksums and the versioned GPX
+fragment grammar, sequence, UTC dates, positions and segment transitions.
+It reports a verified prefix, completed versus unfinished track, last UTC
+anchor, and whether a final record is incomplete. A torn tail after a
+completed footer, a bad complete checksum, invalid point or out-of-order
+record is corruption, never silently repaired. No phone storage path or
+device hardware is assumed. The returned last UTC anchor is insufficient
+by itself to recreate the previous monotonic sampling clock; resume must
+start a fresh segment after explicit owner-approved recovery and re-open.
+This API performs no mutations and is not itself a working crash restart
+or proof of physical microSD durability.
+
 ## Battery and display power policy
 
 WP-0B-06 introduces a bounded allocation-free C99 monitor and advisory display policy without interacting with a battery, sysfs, backlight or scheduler. A future verified target adapter supplies battery presence, optional percentage, charging state and external power as explicit values including UNKNOWN. Normalization rejects invalid and out-of-order samples; missing, failed, stale or clock-rollback readings cannot be treated as fresh battery evidence.

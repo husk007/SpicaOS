@@ -1,0 +1,259 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_record_probe.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define SRL_HEADER 10u
+#define GPX_HEADER "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
+                   "<gpx version=\"1.1\" creator=\"SpicaBike\" " \
+                   "xmlns=\"http://www.topografix.com/GPX/1/1\">\n" \
+                   "<trk><name>SpicaBike</name><trkseg>\n"
+#define GPX_FOOTER "</trkseg></trk></gpx>\n"
+#define SEGMENT "</trkseg>\n<trkseg>\n"
+
+static spica_store_status_t status(spica_store_code_t code, int err)
+{
+    spica_store_status_t s = {code, err};
+    return s;
+}
+
+static bool name_ok(const char *s)
+{
+    size_t i;
+    if (!s || !s[0]) return false;
+    for (i = 0; i <= SPICA_STORE_MAX_NAME; ++i) {
+        char c = s[i];
+        if (!c) return !(i == 1u && s[0] == '.') &&
+                       !(i == 2u && s[0] == '.' && s[1] == '.');
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+              (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-'))
+            return false;
+    }
+    return false;
+}
+
+static uint32_t fnv1a(const unsigned char *p, size_t size)
+{
+    uint32_t h = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0; i < size; ++i) h = (h ^ p[i]) * UINT32_C(16777619);
+    return h;
+}
+
+static uint32_t u32le(const unsigned char *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static bool tag(const char **p, const char *end, const char *needle)
+{
+    size_t n = strlen(needle);
+    if ((size_t)(end - *p) < n || memcmp(*p, needle, n) != 0) return false;
+    *p += n;
+    return true;
+}
+
+static bool digits(const char **p, const char *end, size_t n, int *value)
+{
+    size_t i;
+    int v = 0;
+    if ((size_t)(end - *p) < n) return false;
+    for (i = 0; i < n; ++i) {
+        char c = (*p)[i];
+        if (c < '0' || c > '9') return false;
+        v = v * 10 + c - '0';
+    }
+    *p += n;
+    *value = v;
+    return true;
+}
+
+/* Exact 7-fractional-digit canonical coordinate grammar, without strtod. */
+static bool coordinate(const char **p, const char *end, double *value,
+                       int max_abs)
+{
+    bool negative = false;
+    int integer = 0, fraction;
+    size_t n = 0;
+    if (*p < end && **p == '-') { negative = true; ++*p; }
+    while (*p < end && **p >= '0' && **p <= '9' && n < 3u) {
+        integer = integer * 10 + **p - '0';
+        ++*p;
+        ++n;
+    }
+    if (n == 0u || (n > 1u && *(*p - n) == '0') ||
+        !tag(p, end, ".") || !digits(p, end, 7u, &fraction)) return false;
+    *value = (negative ? -1.0 : 1.0) *
+             ((double)integer + (double)fraction / 10000000.0);
+    return integer <= max_abs && (integer < max_abs || fraction == 0);
+}
+
+static bool elevation(const char **p, const char *end)
+{
+    int dummy;
+    size_t count = 0;
+    if (*p < end && **p == '-') ++*p;
+    while (*p < end && **p >= '0' && **p <= '9' && count < 6u) {
+        ++*p;
+        ++count;
+    }
+    return count > 0u && tag(p, end, ".") &&
+           digits(p, end, 1u, &dummy) && tag(p, end, "</ele>");
+}
+
+static bool leap(int y)
+{
+    return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+}
+
+static bool utc(const char **p, const char *end, int64_t *result)
+{
+    int y, m, d, hh, mm, ss, ms, days_in_month;
+    int64_t era, yoe, doy, doe;
+    static const int month_days[] = {0,31,28,31,30,31,30,31,31,30,31,30,31};
+    if (!digits(p,end,4u,&y) || !tag(p,end,"-") || !digits(p,end,2u,&m) ||
+        !tag(p,end,"-") || !digits(p,end,2u,&d) || !tag(p,end,"T") ||
+        !digits(p,end,2u,&hh) || !tag(p,end,":") ||
+        !digits(p,end,2u,&mm) || !tag(p,end,":") ||
+        !digits(p,end,2u,&ss) || !tag(p,end,".") ||
+        !digits(p,end,3u,&ms) || !tag(p,end,"Z")) return false;
+    if (y < 2000 || y >= 2100 || m < 1 || m > 12 ||
+        hh > 23 || mm > 59 || ss > 59) return false;
+    days_in_month = month_days[m] + (m == 2 && leap(y));
+    if (d < 1 || d > days_in_month) return false;
+    y -= m <= 2;
+    era = y / 400;
+    yoe = y - era * 400;
+    doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    *result = ((era * 146097 + doe - 719468) * INT64_C(86400000)) +
+              (int64_t)hh * 3600000 + mm * 60000 + ss * 1000 + ms;
+    return true;
+}
+
+static bool point(const unsigned char *raw, size_t size, spica_record_probe_t *s)
+{
+    const char *p = (const char *)raw, *end = p + size;
+    bool segment = false;
+    double lat, lon;
+    int64_t time;
+    if (tag(&p, end, SEGMENT)) segment = true;
+    if (!tag(&p,end,"<trkpt lat=\"") || !coordinate(&p,end,&lat,90) ||
+        !tag(&p,end,"\" lon=\"") || !coordinate(&p,end,&lon,180) ||
+        !tag(&p,end,"\">") ) return false;
+    if ((size_t)(end-p) >= 5u && memcmp(p,"<ele>",5u)==0) {
+        p += 5;
+        if (!elevation(&p,end)) return false;
+    }
+    if (!tag(&p,end,"<time>") || !utc(&p,end,&time) ||
+        !tag(&p,end,"</time></trkpt>\n") || p != end ||
+        (s->have_point && time <= s->last_utc_ms) ||
+        (segment && !s->have_point) || s->points == UINT32_MAX ||
+        (segment && s->segments == UINT32_MAX)) return false;
+    ++s->points;
+    if (!s->have_point || segment) ++s->segments;
+    s->have_point = true;
+    s->last_utc_ms = time;
+    s->last_latitude_deg = lat;
+    s->last_longitude_deg = lon;
+    return true;
+}
+
+static bool payload(const unsigned char *p, size_t n, spica_record_probe_t *s,
+                    bool first)
+{
+    if (n < 4u || s->finished) return false;
+    if (first) return n == 4u + sizeof(GPX_HEADER)-1u &&
+                      memcmp(p,"G1H:",4u)==0 &&
+                      memcmp(p+4,GPX_HEADER,sizeof(GPX_HEADER)-1u)==0;
+    if (memcmp(p,"G1P:",4u)==0)
+        return point(p+4,n-4u,s);
+    if (memcmp(p,"G1F:",4u)==0 &&
+        n == 4u + sizeof(GPX_FOOTER)-1u &&
+        memcmp(p+4,GPX_FOOTER,sizeof(GPX_FOOTER)-1u)==0) {
+        s->finished = true;
+        return true;
+    }
+    return false;
+}
+
+/* Exact reads bounded by previously observed stat size. */
+static bool read_exact(int fd, unsigned char *out, size_t n)
+{
+    while (n) {
+        ssize_t got = read(fd, out, n);
+        if (got < 0 && errno == EINTR) continue;
+        if (got <= 0) return false;
+        out += (size_t)got;
+        n -= (size_t)got;
+    }
+    return true;
+}
+
+spica_store_status_t spica_record_probe(int dirfd, const char *name,
+                                        spica_record_probe_t *out)
+{
+    spica_record_probe_t found = {0};
+    struct stat st, directory;
+    unsigned char h[SRL_HEADER], p[SPICA_STORE_MAX_RECORD];
+    off_t position = 0;
+    size_t count = 0;
+    spica_store_status_t r = status(SPICA_STORE_OK, 0);
+    int fd;
+    if (!out || !name_ok(name) || dirfd < 0 ||
+        fstat(dirfd, &directory) < 0 || !S_ISDIR(directory.st_mode))
+        return status(SPICA_STORE_INVALID, 0);
+    memset(out, 0, sizeof(*out));
+    fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return spica_store_from_errno(errno);
+    if (fstat(fd, &st) < 0) { r = spica_store_from_errno(errno); goto done; }
+    if (!S_ISREG(st.st_mode) || st.st_size <= 0) {
+        r = status(SPICA_STORE_CORRUPT, 0); goto done;
+    }
+    while (position < st.st_size) {
+        unsigned n;
+        if (st.st_size - position < (off_t)SRL_HEADER) {
+            r = status(SPICA_STORE_TORN_TAIL, 0); break;
+        }
+        if (!read_exact(fd,h,sizeof(h))) {
+            r = spica_store_from_errno(errno ? errno : EIO); goto done;
+        }
+        if (memcmp(h,"SRL1",4u) != 0) {
+            r = status(SPICA_STORE_CORRUPT,0); goto done;
+        }
+        n = (unsigned)h[4] | ((unsigned)h[5] << 8);
+        if (n == 0u || n > SPICA_STORE_MAX_RECORD) {
+            r = status(SPICA_STORE_CORRUPT,0); goto done;
+        }
+        if ((off_t)n > st.st_size - position - (off_t)SRL_HEADER) {
+            r = status(SPICA_STORE_TORN_TAIL,0); break;
+        }
+        if (!read_exact(fd,p,n)) {
+            r = spica_store_from_errno(errno ? errno : EIO); goto done;
+        }
+        if (fnv1a(p,n) != u32le(h+6) || !payload(p,n,&found,count==0u)) {
+            r = status(SPICA_STORE_CORRUPT,0); goto done;
+        }
+        position += (off_t)SRL_HEADER + (off_t)n;
+        found.verified_bytes = (uint64_t)position;
+        ++count;
+    }
+    if (count == 0u || (found.finished && r.code == SPICA_STORE_TORN_TAIL))
+        r = status(SPICA_STORE_CORRUPT,0);
+    if (r.code == SPICA_STORE_OK || r.code == SPICA_STORE_TORN_TAIL) {
+        found.torn_tail = r.code == SPICA_STORE_TORN_TAIL;
+        *out = found;
+    }
+done:
+    if (close(fd) < 0 && r.code == SPICA_STORE_OK)
+        r = spica_store_from_errno(errno);
+    if (r.code != SPICA_STORE_OK && r.code != SPICA_STORE_TORN_TAIL)
+        memset(out, 0, sizeof(*out));
+    return r;
+}
