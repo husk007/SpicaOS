@@ -265,11 +265,27 @@ cross-build were not executed, and Actions were intentionally skipped.
 The probe is NOT automatic repair, resume, final GPX publication or phone
 microSD evidence.
 
-Remaining TODO **inside WP-1-02**: conservative in-device restart/replay and explicit authorized torn-tail
-handling after interruption, including journal re-open and codec-state
-reconstruction; safe finalized/recovered GPX publication without clobber;
-versioned final/recovered ride metrics summary; deterministic fault/restart
-fixtures. GPX data not checkpointed yet may be lost after power failure.
+Fifth coherent subpackage (2026-10-23): \`spica_record_resume\` now
+explicitly resumes a **clean, unfinished** SRL1/G1H/G1P journal from the
+same caller-owned directory. It validates GPX semantic state through
+read-only probe, uses a nonblocking advisory single-writer lock, verifies
+inode/length and a second probe before checkpoint/open, restores counters,
+last UTC/coordinates and starts the new monotonic sampling clock with a
+forced segment break. Finished, torn-tail, corrupt and changed files are
+refused with no implicit truncation. A deterministic real-adapter C test
+fixture is wired into the package Makefile. Executed host checks for this
+subscope used branch-byte-identical resume code with a dependency-stub
+fixture: GCC/Clang C99, Clang ASan/UBSan and static analyzer all passed;
+the integrated test translation unit compiled under strict GCC, but full
+integration/\`make check\` remained unexecuted because the private
+repository could not be cloned due to github.com DNS failure. GitHub
+Actions intentionally not used; no physical evidence is claimed.
+
+Remaining TODO **inside WP-1-02**: explicit authorized torn-tail
+handling after interruption (no automatic truncation), automatic attachment
+of the clean resume flow to the ride owner/startup, safe finalized/recovered
+GPX publication without clobber, versioned final/recovered ride metrics
+summary and full integration/fault/restart verification. GPX data not checkpointed yet may be lost after power failure.
 The writer is not automatically attached to a physical GPS/microSD service.
 The WP is PARTIAL, and physical GT-I5700/microSD power-failure evidence remains
 MANUAL rather than implicitly passed.
