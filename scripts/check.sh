@@ -30,5 +30,6 @@ make -C "$ROOT/apps/bike/input" test
 make -C "$ROOT/apps/bike/render" test
 make -C "$ROOT/apps/bike/storage" test
 make -C "$ROOT/apps/bike/power" test
+make -C "$ROOT/apps/bike/ride" test
 
 printf 'Repository checks: OK\n'
