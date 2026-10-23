@@ -434,3 +434,41 @@ startup decisions, preserving unknown odometry after a reboot; exercise
 real journal + ride + GPX + publisher + summary cross-module restart
 and failure fixtures. This module is not an installed appliance entrypoint.
 Physical bring-up and durability remain MANUAL.
+
+
+## WP-1-02 — Explicit GPX recovery publication (2026-10-23)
+
+Status: **PARTIAL**. Tenth coherent repository subpackage adds the portable
+`spica_record_recovery` coordinator. It first offers a read-only GPX journal
+inspection; on a separately authorized request, it rechecks the exact
+unfinished/torn-tail inspection snapshot, rejects changed or corrupt journals
+and known summary/pending destination collisions, publishes a new recovered
+GPX without truncating the source, and saves a versioned sidecar with
+`metrics=unavailable`. Only the proven fragment count, segment count and
+last UTC are persisted as recovered metadata; elapsed/moving times, distance
+and speeds are NOT invented. The previous ride writer must be stopped.
+Failures after GPX creation can leave partial outputs; the coordinator will
+not retry or delete them.
+
+**Executed verification:** GCC strict C99 and Clang strict C99 compile/run
+of the exact new recovery source/header/mock fixture PASS; Clang ASan PASS;
+Clang UBSan PASS; Clang static analysis PASS. The isolated fixture exercises
+explicit-consent refusal, valid unfinished/torn recovery, finished/corrupt/
+changed-source refusal, unsafe names, real host POSIX summary and pending
+name conflicts, publisher durability error, summary failure and mismatched
+published metadata. Git blob SHAs matched tested bytes. The dependency
+probe, publisher and summary are mocked by a contract-only adapter; their
+**real linkage and behavior were not integration-tested** in this run.
+
+**Unavailable verification:** fresh private repository checkout failed DNS
+resolution for github.com; full `make check`, actual in-repo target,
+cross-module interruption/restart, ARM cross-build and physical GT-I5700/
+microSD power-loss acceptance were not run. GitHub Actions deliberately
+not used (quota exhausted). No device flash, internal-memory write or
+destructive command occurred.
+
+**Remaining agent work:** connect startup decisions/clean-journal
+continuation to the ride owner without presenting post-restart odometry
+as full-trip metrics; execute real multi-module restart, interruption and
+failure-injection fixtures. Phone bring-up and power-loss evidence remain
+MANUAL.
