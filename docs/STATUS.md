@@ -230,3 +230,37 @@ WP-1-02 remains PARTIAL: the C writer is not yet an in-device restart/replay
 engine and does not publish completed/recovered GPX or a versioned metrics
 summary. No ARM/rootfs cross-build, physical GT-I5700, microSD fault/power
 loss, or flash/recovery evidence is claimed.
+
+## WP-1-02 — Read-only C journal probe subpackage (2026-10-23)
+
+Added allocation-free `apps/bike/record/src/spica_record_probe.c` with an
+independent `spica_record_probe.h` interface. The probe opens a caller-selected
+regular journal read-only through a borrowed directory FD and `O_NOFOLLOW`,
+validates SRL1 checksums and the canonical G1H/G1P/G1F grammar, checks UTC
+dates and increasing timestamps, coordinates and segment transitions, and
+reports finished/unfinished state, point/segment counts, last verified GPS
+anchor and verified byte offset. A torn final record yields a *read-only*
+verified prefix. Corrupt complete records, invalid GPX, duplicate headers,
+post-footer data or a post-footer torn tail are rejected. No journal is
+truncated or repaired by the probe.
+
+Executed **for this subpackage** on an isolated local harness built from
+the GitHub-matched new probe C/header/test sources and a minimal
+`spica_store_from_errno` shim using the same enum/header contract:
+GCC strict C99 PASS; Clang strict C99 PASS; separate Clang AddressSanitizer
+PASS and UndefinedBehaviorSanitizer PASS; `clang --analyze` PASS. The
+deterministic fixture tested clean, incomplete, torn, corrupt and finalized
+journals, invalid dates/positions/time order, symlink and invalid name
+rejection. The newly authored three files were byte-for-byte Git-blob-SHA
+identical to the tested local files. The repository Makefile now includes
+the probe tests, but the full record `make test` and repository `make check`
+were **not** executed on a full fresh checkout because container DNS cannot
+resolve github.com. GitHub Actions intentionally not run (quota exhausted).
+No ARM cross-build, physical GT-I5700, microSD durability or flashing
+evidence exists.
+
+WP-1-02 remains **PARTIAL**: explicit authorized repair of torn tails,
+safe append-resume and monotonic GPS anchor recreation, atomic publication
+of completed/recovered GPX, versioned final/recovered ride metrics summary,
+and fault-injected end-to-end restart tests remain agent TODO.
+Physical GT-I5700 and real microSD power-loss tests remain MANUAL.
