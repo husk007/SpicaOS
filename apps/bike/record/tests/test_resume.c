@@ -3,6 +3,7 @@
 #include "spica_record_probe.h"
 
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,6 +112,24 @@ int main(void)
     assert(spica_record_resume(&simultaneous, dirfd, "link.srl", &cfg, 5000, 0).code != SPICA_OK);
     assert(spica_record_resume(&simultaneous, dirfd, "../escape", &cfg, 5000, 0).code != SPICA_OK);
     assert(spica_record_resume(&simultaneous, dirfd, "missing.srl", &cfg, 5000, 0).storage.code == SPICA_STORE_MISSING);
+    {
+        spica_store_log_t store;
+        struct stat missing;
+        store.fd = -1;
+        store.dirfd = -1;
+        store.failed = false;
+        assert(spica_store_log_open_existing(&store, dirfd, "missing.srl").code == SPICA_STORE_MISSING);
+        assert(fstatat(dirfd, "missing.srl", &missing, AT_SYMLINK_NOFOLLOW) == -1);
+        assert(errno == ENOENT); /* Reopen MUST NOT create a new journal. */
+    }
+    spica_record_init(&first);
+    assert(spica_record_begin(&first, dirfd, "header.srl", &cfg, 5000, 0).code == SPICA_OK);
+    assert(spica_record_close(&first).code == SPICA_OK);
+    spica_record_init(&simultaneous);
+    assert(spica_record_resume(&simultaneous, dirfd, "header.srl", &cfg, 5000, 100).code == SPICA_OK);
+    assert(simultaneous.codec.points == 0 && simultaneous.codec.segments == 0);
+    assert(spica_record_close(&simultaneous).code == SPICA_OK);
+    assert(unlinkat(dirfd, "header.srl", 0) == 0);
     assert(spica_record_resume(&simultaneous, dirfd, "ride.srl", &cfg, 0, 0).code == SPICA_ERR_INVALID);
 
     assert(unlinkat(dirfd, "link.srl", 0) == 0);
