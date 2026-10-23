@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-22
+Last updated: 2026-10-23
 
 ## Project state
 
@@ -23,6 +23,8 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 - deterministic kernel-toolchain selection and `out/kernel/TOOLCHAIN.txt` fingerprinting,
 - host-testable SpicaBike service contracts plus a bounded deterministic simulator.
 - host-testable RGB565 320x480 software renderer with clipped primitives, bitmap/text drawing and deterministic snapshot fixture.
+- crash-safe bounded local storage primitives with deterministic journal tests,
+- host-testable battery/power normalization and advisory display policy with replay fixtures.
 
 ## Evidence currently available
 
@@ -35,7 +37,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-04`: service/simulator foundations, GPS/NMEA replay, input abstraction and the framebuffer-compatible RGB565 renderer. With the WP-0B-05 repository implementation completed on merge, the next agent-actionable package is `WP-0B-06` (battery/power state contract). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract) on merge of the current package. The next agent-actionable package is `WP-1-01` (ride state machine and core metrics). Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -122,8 +124,10 @@ Host evidence (2026-10-22): `make -C apps/bike/storage test` using GCC and Clang
 
 Evidence not claimed: ARM/rootfs cross-build, real microSD removal/fault injection, fsync durability under actual power loss, physical GT-I5700 and install/recovery. Filesystem-specific behavior stays MANUAL. WP-1-02 owns actual GPX serialization and ride persistence policy.
 
-## WP-0B-06 — Battery/power state contract (PARTIAL)
+## WP-0B-06 — Battery/power state contract
 
-Host-only C99 API, deterministic replay fixture, tests, README and package Makefile are committed on `wp-0b-06-power-contract`. The required `apps/bike/power/src/spica_power.c` implementation is currently **not** committed: direct GitHub create-file operations were rejected twice on 2026-10-23 with `This tool call was blocked by OpenAI's safety checks.`. Do not claim repository buildability, PR or merge until the implementation is present.
+Repository scope completed for WP-0B-06: a portable allocation-free C99 battery/power sample normalizer, explicit unknown/present/absent and charging states, bounded monotonic-timestamp monitor with stale/unavailable and clock-rollback handling, plus advisory KEEP/DIM/BLANK display policy. Blanking is opt-in and the module performs no device I/O. Deterministic replay and edge-case fixtures, package README/Makefile and integration into the repository `scripts/check.sh` are present. Physical target adapters remain gated by WP-0B-07/WP-0B-08.
 
-Evidence (2026-10-23): recovered local source bundle passed `make -C apps/bike/power test` (GCC C99), separate Clang AddressSanitizer and UndefinedBehaviorSanitizer executions, and `clang --analyze`. Local header, test and Makefile blob IDs matched GitHub's branch. Full `make check` was not run: `git ls-remote` to GitHub failed DNS. GitHub Actions were not run because capacity is exhausted. ARM cross-build and real GT-I5700 battery, charging, display and power measurements remain MANUAL. No flash, install or other device modification was performed.
+Verified host evidence (2026-10-23): `make -C apps/bike/power test` PASS with GCC C99 and Clang C99; separate Clang AddressSanitizer and UndefinedBehaviorSanitizer runs PASS; `clang --analyze` PASS without findings. The tested implementation, header, Makefile, README, tests and fixture were verified byte-identical to the GitHub branch using Git blob SHA checks. `bash -n scripts/check.sh` validates shell syntax; a fresh full repository `make check` was not run because `git ls-remote` could not resolve github.com in the execution container. GitHub Actions were deliberately not run due to exhausted capacity.
+
+Not claimed: ARM/kernel/rootfs cross-build, physical GT-I5700 battery, external supply, charging, backlight timing, runtime/power draw, flash or install/recovery evidence. Those require owner-controlled device bring-up and MANUAL validation.
