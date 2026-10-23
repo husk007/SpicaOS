@@ -48,6 +48,10 @@ spica_store_status_t spica_store_discard_pending(int dirfd, const char *name);
 /* Open scans entire bounded-record journal and refuses corrupt/torn tails. */
 spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
                                           const char *name);
+/* Require an existing regular SRL1 file: no O_CREAT, no implicit repair.
+ * Intended for validated restart/reopen, not for fresh rides. */
+spica_store_status_t spica_store_log_open_existing(spica_store_log_t *log,
+                                                   int dirfd, const char *name);
 /* A record is NOT durable until checkpoint returns OK. */
 spica_store_status_t spica_store_log_append(spica_store_log_t *log,
                                             const void *data, size_t len);
