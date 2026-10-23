@@ -43,6 +43,12 @@ WP-0B-05 provides host-testable C99/POSIX storage primitives behind the hardware
 
 Ride data uses a single-writer, versioned, checksummed append journal with explicit checkpoints. Scanning distinguishes an incomplete final record from corrupted data: recovery may truncate only a torn tail and must not silently discard checksum/magic corruption. An append without checkpoint is not a durable record. The GPX serialization/ride policy is deferred to WP-1-02; device-specific microSD handling, filesystem flush reliability and power-loss behavior require later physical GT-I5700 evidence.
 
+## Battery and display power policy
+
+WP-0B-06 introduces a bounded allocation-free C99 monitor and advisory display policy without interacting with a battery, sysfs, backlight or scheduler. A future verified target adapter supplies battery presence, optional percentage, charging state and external power as explicit values including UNKNOWN. Normalization rejects invalid and out-of-order samples; missing, failed, stale or clock-rollback readings cannot be treated as fresh battery evidence.
+
+The display policy returns only KEEP/DIM/BLANK recommendations with explicit inactivity thresholds and a keep-awake override. Screen blanking is opt-in (disabled by default); low-battery warnings require fresh percentage data and no known external supply. The SpicaBike caller retains control of actual display actions and ride-time safety. Hardware paths, backlight behavior, charging semantics and real battery runtime remain MANUAL GT-I5700 evidence, with physical adapter work gated by WP-0B-07 and WP-0B-08. The coarse power type in the original service contract is not silently reinterpreted as this richer model.
+
 ## Graphics
 
 The first UI path is framebuffer-based. OpenFIMG is kept as a later reference for FIMG-3DSE acceleration; accelerated graphics are not a dependency for first boot.

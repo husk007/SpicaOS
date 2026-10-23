@@ -1,0 +1,7 @@
+# now_ms operation battery percent charge external expected_state expected_percent
+1000 sample P 54 C P F 54
+1200 tick - - U U F 54
+1501 tick - - U U S -1
+1600 sample P - U U F -1
+1700 unavailable - - U U S -1
+1800 sample A - U P F -1
