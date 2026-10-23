@@ -10,6 +10,7 @@ PUBLISH_BIN := tests/.spica-publish-test
 SUMMARY_BIN := tests/.spica-summary-test
 OWNER_BIN := tests/.spica-owner-test
 RECOVERY_BIN := tests/.spica-recovery-test
+STARTUP_BIN := tests/.spica-startup-test
 PROBE_SOURCES := src/spica_record_probe.c ../storage/src/spica_storage.c tests/test_probe.c
 SOURCES := src/spica_record.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_record.c
 RESUME_SOURCES := src/spica_record.c src/spica_record_resume.c src/spica_record_probe.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_resume.c
@@ -18,6 +19,7 @@ PUBLISH_SOURCES := src/spica_record_publish.c src/spica_record_probe.c tests/tes
 SUMMARY_SOURCES := src/spica_record_summary.c ../storage/src/spica_storage.c tests/test_summary.c
 OWNER_SOURCES := src/spica_record_owner.c tests/test_owner.c
 RECOVERY_SOURCES := src/spica_record_recovery.c tests/test_recovery.c
+STARTUP_SOURCES := src/spica_record_startup.c tests/test_startup.c
 
 .PHONY: test clean
 
@@ -30,7 +32,8 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(SUMMARY_SOURCES) $(LDLIBS) -o $(SUMMARY_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(OWNER_SOURCES) $(LDLIBS) -o $(OWNER_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(RECOVERY_SOURCES) $(LDLIBS) -o $(RECOVERY_BIN)
-	@trap 'rm -f $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); ./$(REPAIR_BIN); ./$(PUBLISH_BIN); ./$(SUMMARY_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(STARTUP_SOURCES) $(LDLIBS) -o $(STARTUP_BIN)
+	@trap 'rm -f $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); ./$(REPAIR_BIN); ./$(PUBLISH_BIN); ./$(SUMMARY_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
 
 clean:
-	rm -f $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
+	rm -f $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
