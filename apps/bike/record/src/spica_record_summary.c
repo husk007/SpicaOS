@@ -1,0 +1,187 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_record_summary.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define SUMMARY_CAP 1024u
+
+static spica_store_status_t result(spica_store_code_t code, int err)
+{
+    spica_store_status_t r = {code, err};
+    return r;
+}
+
+static bool simple_name(const char *name, const char *suffix)
+{
+    size_t i, len, suffix_len;
+    if (!name || !name[0]) return false;
+    for (i = 0; i <= SPICA_STORE_MAX_NAME; ++i) {
+        char c = name[i];
+        if (!c) break;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'))
+            return false;
+    }
+    if (i == 0 || i > SPICA_STORE_MAX_NAME) return false;
+    len = i;
+    suffix_len = strlen(suffix);
+    return len > suffix_len && strcmp(name + len - suffix_len, suffix) == 0;
+}
+
+static uint32_t fnv1a(const unsigned char *text, size_t len)
+{
+    uint32_t hash = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0; i < len; ++i)
+        hash = (hash ^ text[i]) * UINT32_C(16777619);
+    return hash;
+}
+
+static spica_store_status_t write_all(int fd, const char *text, size_t len)
+{
+    while (len) {
+        ssize_t n = write(fd, text, len);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) return spica_store_from_errno(errno);
+        if (n == 0) return spica_store_from_errno(EIO);
+        text += (size_t)n;
+        len -= (size_t)n;
+    }
+    return result(SPICA_STORE_OK, 0);
+}
+
+static bool valid_metrics(const spica_ride_metrics_t *m)
+{
+    if (!m || m->state != SPICA_RIDE_STOPPED ||
+        !isfinite(m->distance_m) || m->distance_m < 0.0 ||
+        !isfinite(m->current_speed_mps) || m->current_speed_mps < 0.0f ||
+        !isfinite(m->average_speed_mps) || m->average_speed_mps < 0.0f ||
+        !isfinite(m->max_speed_mps) || m->max_speed_mps < 0.0f ||
+        m->moving_ms > m->elapsed_ms)
+        return false;
+    return true;
+}
+
+spica_store_status_t spica_record_summary_save(
+    int dirfd, const char *gpx_name, const char *summary_name,
+    const spica_record_publish_info_t *publication,
+    const spica_ride_metrics_t *finished_metrics)
+{
+    struct stat dir, file, dest;
+    char pending[SPICA_STORE_MAX_NAME + 12u];
+    char payload[SUMMARY_CAP];
+    size_t length;
+    int n, fd = -1, source = -1;
+    bool created = false, linked = false;
+    spica_store_status_t r = result(SPICA_STORE_INVALID, 0);
+    if (dirfd < 0 || fstat(dirfd, &dir) < 0 || !S_ISDIR(dir.st_mode) ||
+        !simple_name(gpx_name, ".gpx") ||
+        !simple_name(summary_name, ".summary") || !publication ||
+        (publication->source.torn_tail && !publication->recovered) ||
+        publication->source.finished == publication->recovered ||
+        (publication->recovered ? finished_metrics != NULL :
+                                  !valid_metrics(finished_metrics)))
+        return r;
+
+    n = snprintf(pending, sizeof(pending), ".%s.pending", summary_name);
+    if (n < 0 || (size_t)n >= sizeof(pending)) return r;
+    source = openat(dirfd, gpx_name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (source < 0) return spica_store_from_errno(errno);
+    if (fstat(source, &file) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!S_ISREG(file.st_mode) || file.st_nlink != 1 || file.st_size <= 0) {
+        r = result(SPICA_STORE_INVALID, 0); goto done;
+    }
+    if (fstatat(dirfd, summary_name, &dest, AT_SYMLINK_NOFOLLOW) == 0) {
+        r = result(SPICA_STORE_BUSY, EEXIST); goto done;
+    }
+    if (errno != ENOENT) { r = spica_store_from_errno(errno); goto done; }
+
+    if (publication->recovered) {
+        n = snprintf(payload, sizeof(payload),
+            "SPICA_RIDE_SUMMARY_V1\n"
+            "gpx=%s\nstatus=recovered\npoints=%u\nsegments=%u\n"
+            "last_gps_utc_ms=%lld\nmetrics=unavailable\n"
+            "distance_m=unavailable\nelapsed_ms=unavailable\n"
+            "moving_ms=unavailable\naverage_speed_mps=unavailable\n"
+            "max_speed_mps=unavailable\n",
+            gpx_name, (unsigned)publication->source.points,
+            (unsigned)publication->source.segments,
+            (long long)publication->source.last_utc_ms);
+    } else {
+        n = snprintf(payload, sizeof(payload),
+            "SPICA_RIDE_SUMMARY_V1\n"
+            "gpx=%s\nstatus=finished\npoints=%u\nsegments=%u\n"
+            "last_gps_utc_ms=%lld\nmetrics=available\n"
+            "distance_m=%.3f\nelapsed_ms=%llu\nmoving_ms=%llu\n"
+            "average_speed_mps=%.3f\nmax_speed_mps=%.3f\n",
+            gpx_name, (unsigned)publication->source.points,
+            (unsigned)publication->source.segments,
+            (long long)publication->source.last_utc_ms,
+            finished_metrics->distance_m,
+            (unsigned long long)finished_metrics->elapsed_ms,
+            (unsigned long long)finished_metrics->moving_ms,
+            (double)finished_metrics->average_speed_mps,
+            (double)finished_metrics->max_speed_mps);
+    }
+    if (n < 0 || (size_t)n >= sizeof(payload) - 20u) {
+        r = result(SPICA_STORE_INVALID, 0); goto done;
+    }
+    length = (size_t)n;
+    n = snprintf(payload + length, sizeof(payload) - length, "fnv1a=%08x\n",
+                 (unsigned)fnv1a((const unsigned char *)payload, length));
+    if (n < 0 || (size_t)n >= sizeof(payload) - length) {
+        r = result(SPICA_STORE_INVALID, 0); goto done;
+    }
+    length += (size_t)n;
+
+    fd = openat(dirfd, pending, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+    if (fd < 0) { r = spica_store_from_errno(errno); goto done; }
+    created = true;
+    r = write_all(fd, payload, length);
+    if (r.code != SPICA_STORE_OK) goto done;
+    if (fsync(fd) < 0) { r = spica_store_from_errno(errno); goto done; }
+    if (fstatat(dirfd, gpx_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!S_ISREG(dest.st_mode) || dest.st_nlink != 1 ||
+        dest.st_ino != file.st_ino || dest.st_dev != file.st_dev ||
+        dest.st_size != file.st_size ||
+        dest.st_mtim.tv_sec != file.st_mtim.tv_sec ||
+        dest.st_mtim.tv_nsec != file.st_mtim.tv_nsec) {
+        r = result(SPICA_STORE_BUSY, 0); goto done;
+    }
+    if (linkat(dirfd, pending, dirfd, summary_name, 0) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    linked = true;
+    if (fsync(dirfd) < 0) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (unlinkat(dirfd, pending, 0) < 0) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    created = false;
+    if (fsync(dirfd) < 0) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    r = result(SPICA_STORE_OK, 0);
+done:
+    if (fd >= 0 && close(fd) < 0 && r.code == SPICA_STORE_OK)
+        r = spica_store_from_errno(errno);
+    if (source >= 0 && close(source) < 0 && r.code == SPICA_STORE_OK)
+        r = spica_store_from_errno(errno);
+    if (created && !linked) {
+        if (unlinkat(dirfd, pending, 0) < 0 || fsync(dirfd) < 0)
+            r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    }
+    return r;
+}
