@@ -292,3 +292,15 @@ prompt or GT-I5700 boot integration. Continuing the *same* journal
 across reboot remains separate work because old speed/distance/time
 metrics were never durably persisted; they must not be reported as
 complete-trip statistics.
+
+## Restart continuation and metric provenance (WP-1-02 partial)
+
+A caller may explicitly resume an *unchanged clean, unfinished* GPX journal
+after read-only inspection; the former recording process must be stopped.
+The previous GPX points remain intact and the new session begins with a track
+segment break and a fresh monotonic clock. Speed, duration and distance shown
+by the current session cannot be advertised as full-trip totals after a
+restart. Completed GPX output gets a summary with
+`status=continued_after_restart` and `metrics=unavailable`. Torn tails
+require an independent, authorized repair; automatic boot-to-resume is not
+implemented. Device input, screen and microSD paths remain unverified.

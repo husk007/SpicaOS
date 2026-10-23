@@ -309,3 +309,29 @@ Remaining repository work: associate startup choice with the live ride owner,
 support explicit clean continuation with correctly degraded metrics, and run
 real cross-module interruption/restart/failure tests. Physical ARM/GT-I5700
 and microSD power-loss acceptance remain MANUAL.
+
+## Explicit owner continuation after a clean restart (twelfth subpackage)
+
+After an explicit read-only `spica_record_startup_scan`, only
+`SPICA_STARTUP_CLEAN_UNFINISHED` may be passed to
+`spica_record_startup_continue` with `approved=true`. The selected journal
+snapshot (size, inode/device, modification time, GPX semantic prefix) is
+re-inspected before the existing `spica_record_resume` takes its cooperative
+writer lock and probes again. Torn tails, completed/corrupt logs, missing
+consent or changed snapshots fail closed; no automatic truncate/repair occurs.
+The caller guarantees the previous writer is dead/closed and provides new
+monotonic time, ride config and distinct unused output names.
+
+Continuation starts a fresh **session** ride engine from zero while appending
+to the existing GPX track after a segment break. `spica_ride_owner_metrics`
+returns session-only metrics; check `spica_ride_owner_has_full_trip_metrics`
+before presenting any value as a whole-trip aggregate. A later normal stop
+publishes a complete GPX with a `status=continued_after_restart`,
+`metrics=unavailable` versioned summary. Neither previous odometry nor a
+previous monotonic clock is reconstructed. Any failed publication still
+requires inspection instead of automatic retry; no physical target binding
+or appliance boot integration is installed.
+
+This continuation API does not solve the uncooperative-writer race (advisory
+locks do not block arbitrary file writes). The added owner/startup/summary
+contract regression cases are part of the existing record `make test` target.

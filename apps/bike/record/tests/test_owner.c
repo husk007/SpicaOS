@@ -3,15 +3,15 @@
 #include <stdio.h>
 #include <string.h>
 
-static int began, appended, paused_samples, checkpoints, finished, closed, published, summarized;
-static bool fail_begin, fail_append, fail_checkpoint, fail_finish, fail_close;
+static int began, resumed, appended, paused_samples, checkpoints, finished, closed, published, summarized, summary_unknown;
+static bool fail_begin, fail_resume, fail_append, fail_checkpoint, fail_finish, fail_close;
 static bool fail_publish, fail_summary, filter_sample, invalid_utc, auto_pause;
 static int summary_state;
 
 static void reset_fake(void)
 {
-    began = appended = paused_samples = checkpoints = finished = closed = published = summarized = 0;
-    fail_begin = fail_append = fail_checkpoint = fail_finish = fail_close = false;
+    began = resumed = appended = paused_samples = checkpoints = finished = closed = published = summarized = summary_unknown = 0;
+    fail_begin = fail_resume = fail_append = fail_checkpoint = fail_finish = fail_close = false;
     fail_publish = fail_summary = filter_sample = invalid_utc = auto_pause = false;
     summary_state = -1;
 }
@@ -56,6 +56,10 @@ spica_record_result_t spica_record_begin(spica_recorder_t *r,int d,const char *n
 { (void)d;(void)c;(void)step;(void)t;assert(strcmp(name,"ride.srl")==0);began++;
   if(fail_begin) return rec(SPICA_ERR_IO);
   r->open=true;return rec(SPICA_OK); }
+spica_record_result_t spica_record_resume(spica_recorder_t *r,int d,const char *name,const spica_gpx_config_t *c,uint32_t step,uint64_t t)
+{ (void)d;(void)c;(void)step;(void)t; assert(strcmp(name,"ride.srl")==0);resumed++;
+  if(fail_resume)return rec(SPICA_ERR_IO);
+  r->open=true; return rec(SPICA_OK); }
 spica_record_result_t spica_record_fix(spica_recorder_t *r,const spica_gps_fix_t *f,bool recording,uint64_t t)
 { (void)r;(void)t;if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
   assert(f!=NULL);appended++;if(fail_append)return rec(SPICA_ERR_IO);
@@ -76,6 +80,11 @@ spica_store_status_t spica_record_summary_save(int d,const char *gpx,const char 
  assert(p->source.finished && !p->recovered && metrics); summarized++;summary_state=(int)metrics->state;
  return store(fail_summary);}
 
+spica_store_status_t spica_record_summary_save_continued(int d,const char *gpx,const char *name,const spica_record_publish_info_t *p)
+{ (void)d; assert(strcmp(gpx,"ride.gpx")==0 && strcmp(name,"ride.summary")==0);
+  assert(p->source.finished && !p->recovered); summarized++;summary_unknown++;
+  return store(fail_summary); }
+
 static spica_ride_config_t ride_cfg(void){ spica_ride_config_t c={0}; c.max_step_speed_mps=40;return c; }
 static spica_gpx_config_t gpx_cfg(void){spica_gpx_config_t c={0};c.max_step_speed_mps=40;return c;}
 static spica_gps_fix_t good_fix(void){spica_gps_fix_t f={0};f.valid=true;f.utc_ms=1792000000000LL;return f;}
@@ -89,6 +98,7 @@ int main(void)
     spica_gps_fix_t f=good_fix();
     spica_ride_config_t rc=ride_cfg();spica_gpx_config_t gc=gpx_cfg();
     reset_fake();outcome=start(&owner);assert(outcome.code==SPICA_OK && began==1 && owner.state==SPICA_OWNER_ACTIVE);
+    assert(spica_ride_owner_has_full_trip_metrics(&owner));
     outcome=spica_ride_owner_fix(&owner,&f,200);assert(outcome.code==SPICA_OK && appended==1);
     outcome=spica_ride_owner_pause(&owner,300);assert(outcome.code==SPICA_OK && paused_samples==1 && checkpoints==1);
     outcome=spica_ride_owner_resume(&owner,400);assert(outcome.code==SPICA_OK);
@@ -128,6 +138,24 @@ int main(void)
     assert(outcome.code==SPICA_ERR_INVALID && owner.state==SPICA_OWNER_NEW && began==0);
     outcome=spica_ride_owner_begin(&owner,3,"ride.srl","ride.gpx","ride.summary",&rc,&gc,0,100);
     assert(outcome.code==SPICA_ERR_INVALID && owner.state==SPICA_OWNER_NEW && began==0);
+    reset_fake();spica_ride_owner_init(&owner);
+    assert(!spica_ride_owner_has_full_trip_metrics(&owner));
+    outcome=spica_ride_owner_continue(&owner,3,"ride.srl","ride.gpx","ride.summary",false,&rc,&gc,1000,100);
+    assert(outcome.code==SPICA_ERR_INVALID && resumed==0 && owner.state==SPICA_OWNER_NEW);
+    outcome=spica_ride_owner_continue(&owner,3,"ride.srl","ride.gpx","ride.summary",true,&rc,&gc,1000,100);
+    assert(outcome.code==SPICA_OK && resumed==1 && began==0 && owner.state==SPICA_OWNER_ACTIVE);
+    assert(!spica_ride_owner_has_full_trip_metrics(&owner));
+    outcome=spica_ride_owner_fix(&owner,&f,200);
+    assert(outcome.code==SPICA_OK);
+    outcome=spica_ride_owner_stop(&owner,300);
+    assert(outcome.code==SPICA_OK && summary_unknown==1 && summarized==1 && published==1);
+    assert(!spica_ride_owner_has_full_trip_metrics(&owner));
+    reset_fake();spica_ride_owner_init(&owner);fail_resume=true;
+    outcome=spica_ride_owner_continue(&owner,3,"ride.srl","ride.gpx","ride.summary",true,&rc,&gc,1000,100);
+    assert(outcome.code==SPICA_ERR_IO && owner.state==SPICA_OWNER_FAILED && summarized==0);
+    reset_fake();spica_ride_owner_init(&owner);
+    outcome=spica_ride_owner_continue(&owner,3,"../unsafe","ride.gpx","ride.summary",true,&rc,&gc,1000,100);
+    assert(outcome.code==SPICA_ERR_INVALID && resumed==0);
     assert(spica_ride_owner_metrics(NULL)==NULL);
     puts("GPX ride owner stub-host fixture: PASS");
     return 0;

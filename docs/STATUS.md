@@ -501,3 +501,30 @@ Remaining: owner-approved clean-journal continuation with explicit
 unknown pre-restart trip metrics, actual cross-module interruption and
 restart fixtures, eventual runtime startup integration, and separate
 MANUAL physical bring-up/durability evidence.
+
+## WP-1-02 — Explicit clean-session continuation after restart (2026-10-23)
+
+Status: **PARTIAL**. Added a guarded `spica_record_startup_continue` path,
+requiring a prior CLEAN unfinished journal inspection and separate approval.
+A fresh inspection compares identity, modification time and semantic GPX
+prefix before `spica_record_resume` performs its own locked revalidation.
+The ride owner now starts a new ride-engine epoch while preserving existing
+GPX track history; a forced GPX segment split prevents continuity across the
+unknown downtime. `spica_ride_owner_metrics` reports only post-restart
+session stats, distinguished by `spica_ride_owner_has_full_trip_metrics`.
+On stop, the versioned summary uses `continued_after_restart` with all
+full-trip metrics explicitly unavailable. Source journal never undergoes
+implicit repair or deletion. A torn tail must use a separate authorized
+repair protocol; this API refuses it.
+
+The owner/startup/summary regression fixtures were expanded to cover
+consent, changed snapshots, resumed owner lifecycle and summary provenance;
+these tests are wired to the existing record Makefile. Repository-wide
+`make check` and full real-module integration are **not claimed** because
+this runtime has no DNS resolution for github.com; GitHub Actions were not
+used due to quota. Physical ARM/GT-I5700/microSD durability and phone
+installation/recovery evidence remain MANUAL.
+
+Remaining agent TODO: actual cross-module power-interruption/restart/fault
+fixtures and application entrypoint attachment, with no invented hardware
+bindings. Continue from WP-1-02; do not advance to WP-1-03 yet.
