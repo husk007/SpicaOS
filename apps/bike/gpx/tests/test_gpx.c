@@ -16,6 +16,7 @@ static spica_gps_fix_t fixture(double lat, double lon, int64_t utc)
     f.longitude_deg = lon;
     f.utc_ms = utc;
     f.speed_mps = 5.0f;
+    f.fix_quality = 1u;
     f.altitude_m = 103.7f;
     return f;
 }
@@ -85,8 +86,17 @@ static void test_rejections_and_gaps(void)
     assert(spica_gpx_encode(&w, &f, true, 14000u, xml, sizeof(xml), &len) == SPICA_OK);
     assert(w.segments == 3u);
     assert(strstr(xml, "<ele>") == NULL);
+    f.utc_ms += 1000;
+    f.fix_quality = 0u;
+    f.altitude_m = 0.0f;
+    assert(spica_gpx_encode(&w, &f, true, 15000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(strstr(xml, "<ele>") == NULL);
     f.utc_ms = START_UTC;
     assert(spica_gpx_encode(&w, &f, true, 15000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.speed_mps = 999.0f;
+    f.utc_ms = START_UTC + 15000;
+    assert(spica_gpx_encode(&w, &f, true, 15000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    f.speed_mps = 5.0f;
     f.utc_ms = INT64_C(4102444800000);
     assert(spica_gpx_encode(&w, &f, true, 15000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
 }
