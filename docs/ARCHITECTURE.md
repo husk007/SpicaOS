@@ -123,3 +123,24 @@ For the first SpicaBike release, the minimal userspace may start SpicaBike direc
 ## Artifact policy
 
 Early artifacts are intentionally not branded as flashable firmware. A release becomes flashable only after the exact boot image format, partition map, recovery flow and device backup procedure are tested on the actual phone.
+
+## Conservative GPX journal continuation (WP-1-02 partial)
+
+A restart-aware C99/POSIX adapter now reuses the existing record probe and
+Gate 0B append journal for **explicit** continuation of a clean, unfinished
+G1H/G1P* stream. It will not infer that a journal is safe from SRL1 checksums
+alone: GPX semantics, point order, UTC timestamps and footer state are checked
+twice. Reopen validates inode/size, takes a nonblocking advisory writer lock,
+and checkpoints before returning a writable recorder. Only cooperating writers
+are serialized; the higher-level owner must still enforce a single writer.
+
+Because the monotonic counter cannot be transported across reboots, the codec
+restores persisted UTC/position/point/segment state but resets its monotonic
+sampling anchor to the new clock and forces a GPX segment boundary for the next
+point. Resume does not itself start the ride-state machine or bind to real GPS.
+Torn tails and fully corrupt/finished journals remain read-only errors at this
+API boundary. Any repair must be a separate, explicit, authorized operation
+after a GPX-level probe; only a verified trailing partial record may be
+discarded. Safe published GPX, ride-summary persistence and automatic startup
+flow are still outstanding. No phone/microSD power-failure durability evidence
+is claimed.
