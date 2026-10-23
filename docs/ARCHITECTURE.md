@@ -64,6 +64,22 @@ finalize GPX via a crash-safe storage strategy, and persist a versioned ride
 summary. The codec by itself does not provide durable recording or recovery.
 Actual microSD fsync and sudden power-loss behavior remain MANUAL phone evidence.
 
+## Host-only journal GPX export/recovery (WP-1-02 partial)
+
+The host script `scripts/gpx_journal.py` defines a small versioned
+`G1H:` / `G1P:` / `G1F:` envelope inside the existing checksummed
+`SRL1` storage records. Payloads carry the exact XML fragments produced by
+the GPX codec. It reconstructs a GPX document only after verifying each
+record, its sequence, bounded point grammar, coordinates and complete XML.
+
+Interrupted *tail* records may be ignored **only** on explicit export in
+recovery mode; the source journal remains unchanged. A complete record with
+bad checksum/magic or an unexpected payload is never silently repaired.
+Recovered GPX files are published as new files with fsync and no overwrite;
+stdout JSON is recovery metadata, not the ride metrics/summary. The tool is
+host-only, uses Python, and is not a phone storage binding. On-device append,
+checkpoint, finalized summary and physical microSD evidence remain pending.
+
 ## Battery and display power policy
 
 WP-0B-06 introduces a bounded allocation-free C99 monitor and advisory display policy without interacting with a battery, sysfs, backlight or scheduler. A future verified target adapter supplies battery presence, optional percentage, charging state and external power as explicit values including UNKNOWN. Normalization rejects invalid and out-of-order samples; missing, failed, stale or clock-rollback readings cannot be treated as fresh battery evidence.
