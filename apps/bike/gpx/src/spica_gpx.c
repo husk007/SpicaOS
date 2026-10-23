@@ -23,7 +23,7 @@ static spica_result_t literal(const char *value, char *out, size_t cap,
 
 spica_gpx_config_t spica_gpx_default_config(void)
 {
-    spica_gpx_config_t config = {1000u, 10000u, 65.0f};
+    spica_gpx_config_t config = {1000u, 10000u, 40.0f};
     return config;
 }
 
