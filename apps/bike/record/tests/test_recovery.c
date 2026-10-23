@@ -100,6 +100,9 @@ int main(void)
     fd = open(dir, O_RDONLY | O_DIRECTORY);
     assert(fd >= 0);
 
+    file = openat(fd, "ride.srl", O_CREAT | O_EXCL | O_RDWR, 0600);
+    assert(file >= 0 && ftruncate(file, 213) == 0 && close(file) == 0);
+
     reset();
     s = spica_record_recovery_inspect(fd, "ride.srl", &observed);
     assert(s.code == SPICA_STORE_OK && observed.probe_code == SPICA_STORE_OK);
@@ -115,6 +118,8 @@ int main(void)
     assert(publication.recovered && publication.source.points == 2u);
 
     reset();
+    file = openat(fd, "ride.srl", O_RDWR);
+    assert(file >= 0 && ftruncate(file, 214) == 0 && close(file) == 0);
     simulated.torn_tail = true;
     probe_code = SPICA_STORE_TORN_TAIL;
     s = spica_record_recovery_inspect(fd, "ride.srl", &observed);
@@ -123,6 +128,8 @@ int main(void)
         "ride.summary", &observed, true, &publication);
     assert(s.code == SPICA_STORE_OK && publications == 1u && summaries == 1u);
 
+    file = openat(fd, "ride.srl", O_RDWR);
+    assert(file >= 0 && ftruncate(file, 213) == 0 && close(file) == 0);
     reset();
     simulated.finished = true;
     s = spica_record_recovery_inspect(fd, "ride.srl", &observed);
@@ -157,6 +164,18 @@ int main(void)
         "ride.summary", &observed, true, &publication);
     assert(s.code == SPICA_STORE_CORRUPT);
     expect_no_writes();
+
+    reset();
+    (void)spica_record_recovery_inspect(fd, "ride.srl", &observed);
+    /* The file's identity/length matters even when mock probe metadata stays. */
+    file = openat(fd, "ride.srl", O_RDWR);
+    assert(file >= 0 && ftruncate(file, 215) == 0 && close(file) == 0);
+    s = spica_record_recovery_publish(fd, "ride.srl", "ride.gpx",
+        "ride.summary", &observed, true, &publication);
+    assert(s.code == SPICA_STORE_BUSY);
+    expect_no_writes();
+    file = openat(fd, "ride.srl", O_RDWR);
+    assert(file >= 0 && ftruncate(file, 213) == 0 && close(file) == 0);
 
     reset();
     (void)spica_record_recovery_inspect(fd, "ride.srl", &observed);
@@ -217,6 +236,7 @@ int main(void)
         "ride.summary", &observed, true, &publication);
     assert(s.code == SPICA_STORE_BUSY && summaries == 0u);
 
+    assert(unlinkat(fd, "ride.srl", 0) == 0);
     assert(close(fd) == 0 && rmdir(dir) == 0);
     puts("spica GPX owner-authorized recovery: PASS");
     return 0;
