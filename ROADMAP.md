@@ -332,11 +332,32 @@ on exact Git-blob-matching local sources/tests. The real dependency
 chain and full repository `make check` have NOT run because private
 GitHub checkout DNS is unavailable; no ARM/phone evidence is claimed.
 
-Remaining TODO **inside WP-1-02**: add caller-authorized startup
-probe/decision and clean-journal continuation, handle explicit torn-tail
-salvage/recovered GPX publication and metrics-unavailable summary without
-misrepresenting reboot-lost odometry, and execute real cross-module
-restart/interruption/failure fixtures. No user-visible boot or hardware
+Tenth coherent subpackage (2026-10-23): an explicit, owner-authorized
+GPX recovery coordinator (`spica_record_recovery_inspect` and
+`spica_record_recovery_publish`) connects the semantic read-only GPX
+probe to no-clobber recovered GPX publication and a versioned
+metrics-`unavailable` ride summary. Only unfinished clean journals
+or verified torn-tail prefixes qualify; finalized and corrupt
+journals are refused. Before output, a caller-approved inspection
+snapshot is compared against a fresh probe, and existing summary/
+pending names are checked to avoid avoidable half-publication.
+The original source is never repaired, truncated or deleted. If GPX
+publication succeeds but the summary fails, the caller receives its
+publication metadata and must inspect disk rather than retry blindly.
+Local GCC/Clang strict C99 tests, separate ASan/UBSan runs and Clang
+static analysis PASS against a lightweight contract-equivalent dependency
+shim and mocked probe/publisher/summary fault fixture; the source,
+header and fixture Git blob IDs match tested bytes. Full fresh-checkout
+`make check` and real cross-module tests were NOT executed because
+github.com DNS failed. GitHub Actions were intentionally skipped.
+No ARM cross-build, device, install or microSD physical evidence is claimed.
+
+Remaining TODO **inside WP-1-02**: wire startup inspection,
+explicit user choice and clean-journal continuation into the actual ride
+owner. Since the original ride-engine odometry is not persisted, continuation
+must never publish post-restart-only metrics as complete-trip totals.
+Exercise real cross-module restart/interruption/partial-write tests, not
+only mocked dependency contracts. No user-visible boot or hardware
 adapter is yet wired. Physical GT-I5700, ARM and real microSD power-loss
 acceptance stays MANUAL; no automatic phone modification is authorized.
 The package remains PARTIAL.

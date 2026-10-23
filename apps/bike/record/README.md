@@ -265,3 +265,47 @@ exercise full multi-module restart/fault fixtures. Metrics cannot be
 reconstructed from the current GPX journal after a crash unless future
 separately versioned checkpoints are added. Physical GT-I5700/microSD
 durability remains MANUAL.
+
+
+## Owner-approved recovered GPX + unknown-metrics summary (tenth WP-1-02 subpackage)
+
+The C99 `spica_record_recovery_inspect(dirfd, journal, &view)` performs a
+read-only semantic GPX/SRL1 probe. The caller must present its original
+inspection snapshot and explicit `approved=true` to
+`spica_record_recovery_publish(dirfd, journal, gpx, summary, &view, approved,
+&publication)`. This is a separate, conscious recovery decision, **not**
+automatic boot repair or reuse of a previous ride's volatile metrics.
+
+This operation accepts clean-but-unfinished G1H/G1P* journals and verified
+torn final SRL1 record prefixes; it refuses finished journals, invalid
+complete records, changed inspected state and unsafe filenames. A second
+probe runs before publication; a previously existing summary or stale
+`.<summary>.pending` blocks the operation before GPX publication. The
+existing publisher revalidates source identity and provides no-clobber
+creation; it synthesizes the GPX footer without modifying the journal.
+Then the summary writer receives **NULL metrics**, producing
+`status=recovered`, `metrics=unavailable`, not fictitious distance,
+speed or moving-time values.
+
+The caller MUST stop the original writer and prevent uncooperative writes.
+Advisory locks coordinate cooperating processes only. Recovery is not
+transactional across GPX and summary: a publisher or summary error
+(particularly `SPICA_STORE_DURABILITY_UNKNOWN`) can leave files on disk.
+Never automatically retry; inspect the original journal, output and
+`.pending` names. The returned publication metadata remains populated
+after successful GPX publication even if summary creation subsequently fails.
+Neither original log nor phone storage is erased, truncated or flashed.
+
+The deterministic `test_recovery.c` contract fixture is included in
+`make -C apps/bike/record test`. In the isolated environment it passed
+strict GCC/Clang C99, separate Clang ASan and UBSan, and Clang static
+analysis. The fixture mocks the probe/publisher/summary dependencies while
+using actual host POSIX directory operations to verify known summary and
+pending-name conflicts. **The real cross-module test target has not been
+executed** because the private checkout cannot resolve github.com.
+It is not hardware evidence.
+
+Remaining repository work: associate startup choice with the live ride owner,
+support explicit clean continuation with correctly degraded metrics, and run
+real cross-module interruption/restart/failure tests. Physical ARM/GT-I5700
+and microSD power-loss acceptance remain MANUAL.
