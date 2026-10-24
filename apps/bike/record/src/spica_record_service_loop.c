@@ -1,0 +1,184 @@
+#include "spica_record_service_loop.h"
+
+#include <string.h>
+
+static bool valid_canvas(const spica_canvas_t *canvas)
+{
+    spica_frame_t frame;
+    if (canvas == NULL) return false;
+    frame = spica_canvas_frame(canvas);
+    return frame.pixels != NULL && frame.width == 320u &&
+           frame.height == 480u && frame.format == SPICA_PIXEL_RGB565 &&
+           frame.stride_bytes >= 640u;
+}
+
+static spica_result_t show(spica_record_service_loop_t *loop)
+{
+    spica_frame_t frame;
+    spica_result_t status;
+    const spica_record_flow_t *flow = loop->flow;
+    if (!valid_canvas(loop->canvas) ||
+        !spica_record_screen_render(loop->canvas, flow))
+        return SPICA_ERR_INVALID;
+    frame = spica_canvas_frame(loop->canvas);
+    status = loop->services->display.present(loop->services->display.ctx,
+                                             &frame);
+    if (status != SPICA_OK) return status;
+    loop->rendered = true;
+    loop->rendered_state = flow->runtime.state;
+    loop->rendered_selected = flow->selected;
+    loop->rendered_confirmation = flow->confirm_abandon;
+    return SPICA_OK;
+}
+
+static spica_result_t show_if_changed(spica_record_service_loop_t *loop)
+{
+    if (!loop->rendered || loop->rendered_state != loop->flow->runtime.state ||
+        loop->rendered_selected != loop->flow->selected ||
+        loop->rendered_confirmation != loop->flow->confirm_abandon)
+        return show(loop);
+    return SPICA_OK;
+}
+
+spica_result_t spica_record_service_loop_start(
+    spica_record_service_loop_t *loop, spica_services_t *services,
+    spica_record_flow_t *flow, spica_canvas_t *canvas,
+    const spica_record_flow_request_t *request)
+{
+    spica_result_t status;
+    if (loop == NULL || services == NULL || flow == NULL || request == NULL ||
+        !valid_canvas(canvas)) return SPICA_ERR_INVALID;
+    memset(loop, 0, sizeof(*loop));
+    status = spica_services_start_all(services);
+    if (status != SPICA_OK) return status;
+    loop->services = services;
+    loop->flow = flow;
+    loop->canvas = canvas;
+    loop->request = request;
+    loop->started = true;
+    status = show(loop);
+    if (status != SPICA_OK) {
+        spica_record_service_loop_stop(loop);
+        return status;
+    }
+    return SPICA_OK;
+}
+
+static spica_result_t accept_input(spica_record_service_loop_t *loop,
+                                   const spica_input_event_t *event,
+                                   uint64_t now_ms)
+{
+    spica_record_runtime_state_t state = loop->flow->runtime.state;
+    spica_result_t result;
+    spica_storage_info_t info;
+    unsigned action;
+
+    if (event->action < SPICA_INPUT_START_STOP ||
+        event->action > SPICA_INPUT_PAGE_PREV ||
+        event->monotonic_ms > now_ms)
+        return SPICA_ERR_INVALID;
+    action = (unsigned)event->action;
+    if (!event->pressed) {
+        loop->key_held[action] = false;
+        return SPICA_ERR_AGAIN;
+    }
+    if (event->repeated || loop->key_held[action]) return SPICA_ERR_AGAIN;
+    loop->key_held[action] = true;
+    if (state == SPICA_RUNTIME_AWAITING_CHOICE) {
+        if (event->action == SPICA_INPUT_CONFIRM) {
+            result = loop->services->storage.get_info(
+                loop->services->storage.ctx, &info);
+            if (result != SPICA_OK) return result;
+            if (!info.available || info.read_only) return SPICA_ERR_UNAVAILABLE;
+        }
+        return spica_record_flow_input(loop->flow, event, loop->request);
+    }
+    if (state == SPICA_RUNTIME_RECORDING &&
+        event->action == SPICA_INPUT_START_STOP) {
+        spica_owner_result_t owner = spica_record_runtime_stop(
+            &loop->flow->runtime, now_ms);
+        return owner.code;
+    }
+    return SPICA_ERR_AGAIN;
+}
+
+spica_result_t spica_record_service_loop_step(
+    spica_record_service_loop_t *loop)
+{
+    uint64_t now_ms;
+    spica_input_event_t event;
+    spica_gps_fix_t fix;
+    spica_result_t result, input_result;
+    spica_owner_result_t owner;
+    bool processed = false;
+    if (loop == NULL || !loop->started || loop->faulted || !loop->services ||
+        !loop->flow || !valid_canvas(loop->canvas)) return SPICA_ERR_INVALID;
+
+    result = loop->services->clock.monotonic_ms(loop->services->clock.ctx,
+                                                &now_ms);
+    if (result != SPICA_OK) {
+        loop->faulted = true;
+        return result;
+    }
+    if (loop->have_clock && now_ms < loop->last_monotonic_ms) {
+        loop->faulted = true;
+        return SPICA_ERR_INVALID; /* Refuse clock rollback before any write. */
+    }
+    loop->have_clock = true;
+    loop->last_monotonic_ms = now_ms;
+
+    input_result = loop->services->input.poll(loop->services->input.ctx, &event);
+    if (input_result == SPICA_OK) {
+        result = accept_input(loop, &event, now_ms);
+        if (result != SPICA_OK && result != SPICA_ERR_AGAIN) {
+            /* Even on a delegated error, reflect the terminal state once. */
+            (void)show_if_changed(loop);
+            if (result != SPICA_ERR_UNAVAILABLE) loop->faulted = true;
+            return result;
+        }
+        processed = result == SPICA_OK;
+    } else if (input_result != SPICA_ERR_AGAIN &&
+               input_result != SPICA_ERR_END) {
+        loop->faulted = true;
+        return input_result;
+    }
+
+    if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+        result = loop->services->gps.next_fix(loop->services->gps.ctx, &fix);
+        if (result == SPICA_OK) {
+            owner = spica_record_runtime_fix(&loop->flow->runtime, &fix,
+                                              now_ms);
+            if (owner.code == SPICA_ERR_IO) {
+                (void)show_if_changed(loop);
+                loop->faulted = true;
+                return owner.code;
+            }
+            processed = true;
+        } else if (result != SPICA_ERR_AGAIN && result != SPICA_ERR_END) {
+            loop->faulted = true;
+            return result;
+        }
+        if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+            owner = spica_record_runtime_tick(&loop->flow->runtime, now_ms);
+            if (owner.code != SPICA_OK && owner.code != SPICA_ERR_AGAIN) {
+                (void)show_if_changed(loop);
+                loop->faulted = true;
+                return owner.code;
+            }
+            processed = true;
+        }
+    }
+    result = show_if_changed(loop);
+    if (result != SPICA_OK) {
+        loop->faulted = true;
+        return result;
+    }
+    return processed ? SPICA_OK : SPICA_ERR_AGAIN;
+}
+
+void spica_record_service_loop_stop(spica_record_service_loop_t *loop)
+{
+    if (loop == NULL || !loop->started) return;
+    spica_services_stop_all(loop->services);
+    loop->started = false;
+}
