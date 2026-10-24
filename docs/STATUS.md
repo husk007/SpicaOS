@@ -758,3 +758,26 @@ attempted git ls-remote could not resolve github.com; GitHub Actions
 were intentionally not invoked (quota). The next agent-actionable work
 is an actual checkout-based integration run and any fixes it exposes,
 without guessing physical adapter paths.
+
+## WP-1-02 — Explicit journal interruption after service faults (2026-10-24)
+
+Status: **PARTIAL**. Added an explicit one-shot service-loop interruption
+entry point usable after a sticky clock/GPS/input/display error if the ride
+runtime is still RECORDING. It calls the existing recorder close/interrupt
+path without GPX finalization, publication, automatic tail repair or device
+storage discovery. Service shutdown remains a separate caller action.
+After a close failure no retry is allowed; on a redraw error after a
+successful close, runtime INTERRUPTED still records the journal outcome.
+
+**Executed locally:** strict GCC and Clang C99 build/run PASS, independent
+Clang AddressSanitizer and UndefinedBehaviorSanitizer PASS, Clang static
+analysis PASS for a standalone isolated helper-contract harness (not the
+complete repository source or real storage modules). Its cases cover
+explicit interruption after a fault, one-shot refusal, close error and
+post-close display error. The committed `test_service_loop.c` mock-service
+fixture adds these cases but was **not run** against the complete repo:
+`github.com` DNS is unavailable to the container. Full package `make test`,
+linked real-module `integration`, root `make check`, cross-build and
+physical GT-I5700/microSD tests are **not claimed**. GitHub Actions were
+intentionally not used (quota exhausted). Next: execute and repair the
+all-real-source host integration suite, then verify safe service teardown.

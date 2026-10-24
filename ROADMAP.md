@@ -510,6 +510,20 @@ make check remain unexecuted because this host cannot resolve github.com;
 GitHub Actions intentionally skipped because quota is exhausted. No ARM,
 microSD or physical GT-I5700 evidence is claimed. WP-1-02 stays PARTIAL.
 
+Twenty-first coherent WP-1-02 subpackage (2026-10-24): a caller-explicit
+service-fault interruption API closes a still-recording unfinished GPX
+journal even when normal service-loop event dispatch is latched off. It
+never writes a GPX footer, retries after a close error, flashes a device,
+or silently discards a recording. A best-effort status redraw may fail
+after the close; runtime state retains the interruption outcome. Added
+mock-service regression cases for GPS fault, close failure, one-shot guard
+and display failure. Only a standalone helper-contract GCC/Clang/ASan/
+UBSan/analyzer harness was executed (PASS); full source linkage and
+repository `make check` remain unexecuted because github.com DNS prevents
+a complete private checkout. Actions omitted due to quota. Next: run and
+fix the full real-module integration tests; ARM/device/microSD evidence
+remains MANUAL. WP-1-02 stays PARTIAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
