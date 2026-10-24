@@ -609,6 +609,26 @@ Actions skipped (quota); cross-build, GT-I5700 and microSD evidence
 remain MANUAL. WP-1-02 stays PARTIAL. Next: execute and repair the
 complete real-source integration suite on an accessible checkout.
 
+Twenty-seventh coherent WP-1-02 subpackage (2026-10-24): fixed an
+eight-event lifetime limit in the Gate 0B host simulator's incremental
+input/GPS queues. A full unconsumed FIFO still rejects pushes with AGAIN;
+once entries have been consumed, the next push compacts only the pending
+entries and reclaims capacity in FIFO order. No allocation, hardware path or
+implicit GPX data mutation was added. The complete real-source service
+package was reconstructed locally from GitHub-matched blob SHAs. The
+unmodified implementation reproduced an assertion failure when pushing
+after consuming four of eight input events. After repair, GCC and Clang
+strict C99 package tests, separate Clang ASan and UBSan runs, and Clang
+static analysis PASS. The package test covers full backpressure,
+pending-order preservation and 100 sequential input/GPS iterations.
+The linked SpicaBike/GPX integration fixture now schedules 20 fixes
+(above the eight-slot capacity), but that full test was NOT executed:
+the isolated host still cannot resolve github.com for the rest of the
+private checkout. Root make check, ARM and GT-I5700/microSD tests remain
+unexecuted; GitHub Actions skipped (quota), physical evidence MANUAL.
+WP-1-02 remains PARTIAL, next requiring real-source linked record
+integration and root make check on an accessible full checkout.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
