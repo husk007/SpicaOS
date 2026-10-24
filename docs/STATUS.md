@@ -1081,3 +1081,37 @@ the isolated container still fails DNS resolution of `github.com`.
 GitHub Actions intentionally not triggered (quota exhausted). No flash
 or destructive commands were run. Next agent-safe work: run and repair
 the real-source record and full host checks on an accessible checkout.
+
+## WP-1-02 — Clean restart single-link journal guard (2026-10-24)
+
+Status: **PARTIAL**. Explicit `spica_record_resume` continuation previously
+accepted a valid, clean GPX journal even when it had two hard links.
+The recorder could then append through one name and modify the same inode
+visible through another. Restart now rejects `st_nlink != 1` before opening
+the writable log and checks both the opened and named inodes again after
+taking the nonblocking advisory writer lock. There is no truncation,
+automatic repair, new hardware path or phone operation. The in-repository
+`test_resume.c` regression creates a hard-link alias, expects BUSY with
+no recorder opened and unchanged source length, removes the alias and then
+checks ordinary clean restart.
+
+**Actually executed:** the original `spica_record_resume.c` was copied
+byte-for-byte from current GitHub main (blob
+`297a1f6301e86b862e593b157965157fe5469c4b`). An isolated POSIX host
+fixture with contract-compatible GPX, semantic-probe and storage shims
+reproduced the defect: the unpatched implementation incorrectly accepted
+the hard-linked journal (assertion failure, exit 134). The patched source
+matches the committed Git blob
+`0d70753ae223d0e9e6c68b22707c99c48477c7a6`.
+Strict GCC C99 PASS, Clang C99 PASS, separate Clang AddressSanitizer PASS,
+UndefinedBehaviorSanitizer PASS and Clang static analysis PASS. The fixture
+also confirms ordinary single-link restart remains accepted.
+
+**NOT executed:** the committed `test_resume.c` against real in-repo
+dependencies, `make -C apps/bike/record test` / `integration`,
+repository `make check`, ARM cross-build or GT-I5700/microSD tests.
+The isolated execution container still reports
+`Could not resolve host: github.com`, so a complete fresh private checkout
+remains unavailable. GitHub Actions were intentionally not run (quota).
+Next agent scope: complete actual linked host tests and fix any failures.
+Physical and destructive evidence remain MANUAL.
