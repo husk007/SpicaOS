@@ -338,9 +338,6 @@ static void test_continue_real_services_preserves_metric_provenance(void)
 }
 
 
-/* The GPX writer may already be open before a host loop is attached.
- * A GPS service-start failure must not strand that journal when the
- * common services contract rolls back partially started adapters. */
 /* A display adapter can start successfully but reject its first frame.
  * With no live writer all services must roll back cleanly and permit a
  * fresh start. An already-open real SRL1 journal instead remains explicitly
@@ -409,6 +406,9 @@ static void test_failed_first_frame_retains_live_real_journal(void)
     fixture_close();
 }
 
+/* The GPX writer may already be open before a host loop is attached.
+ * A GPS service-start failure must not strand that journal when the
+ * common services contract rolls back partially started adapters. */
 static void test_live_service_start_rollback_preserves_journal(void)
 {
     spica_input_event_t confirm = {
