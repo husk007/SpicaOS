@@ -210,7 +210,11 @@ spica_store_status_t spica_record_probe(int dirfd, const char *name,
         fstat(dirfd, &directory) < 0 || !S_ISDIR(directory.st_mode))
         return status(SPICA_STORE_INVALID, 0);
     memset(out, 0, sizeof(*out));
-    fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW);
+    /* Inspect file type only after a nonblocking open: an attacker or stale
+     * journal name may designate a FIFO with no writer. Plain O_RDONLY would
+     * block indefinitely before fstat() can reject that nonregular file.
+     * O_NONBLOCK has no effect on ordinary regular-file reads. */
+    fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) return spica_store_from_errno(errno);
     if (fstat(fd, &st) < 0) { r = spica_store_from_errno(errno); goto done; }
     if (!S_ISREG(st.st_mode) || st.st_size <= 0) {
