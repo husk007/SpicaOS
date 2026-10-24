@@ -548,7 +548,7 @@ static void test_reentrant_start_preserves_owner(void)
     display_works = false;
     assert(spica_record_service_loop_start(&loop, &services, &flow,
         &canvas, &request) == SPICA_ERR_IO);
-    assert(!loop.started && service_stops == 1u);
+    assert(!loop.started && !loop.services_started && service_stops == 1u);
     display_works = true;
     assert(spica_record_service_loop_start(&loop, &services, &flow,
         &canvas, &request) == SPICA_OK);

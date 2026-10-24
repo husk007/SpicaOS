@@ -79,6 +79,9 @@ spica_result_t spica_record_service_loop_start(
         }
         /* No live journal: ordinary startup rollback remains safe. */
         spica_services_stop_all(services);
+        /* Rollback is complete: a retry must not inherit a stale
+         * services-started flag after the failed first presentation. */
+        loop->services_started = false;
         loop->started = false;
         return status;
     }

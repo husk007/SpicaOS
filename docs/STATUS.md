@@ -1250,3 +1250,38 @@ complete linked integration and root `make check` were NOT executed because
 the host environment cannot resolve github.com for the private checkout.
 Actions intentionally skipped due to quota. WP-1-02 remains PARTIAL;
 cross-build, physical GT-I5700 and microSD durability remain unverified.
+
+
+## WP-1-02 — First RGB565 frame rollback and real-module replay (2026-10-25)
+
+Status: **PARTIAL**. After the service manager started its adapters, a
+failed *first* display presentation with no live recording caused the loop to
+stop the adapters but retain services_started=true even though
+started=false. The non-recording rollback now clears both flags and keeps
+retry semantics consistent. The already-live journal case is intentionally
+different: adapters remain running, normal polling remains fault-latched,
+and only an explicit interruption can close the unfinished SRL1 writer.
+
+Added a mock lifecycle assertion and two deterministic real-source host
+integration scenarios in tests/test_live_integration.c. The first injects
+a failed RGB565 presentation through the simulated display adapter before
+a recording begins, checks that every service is stopped and a subsequent
+startup succeeds. The second starts a real journal, rejects its first frame,
+then explicitly interrupts it even while a subsequent error redraw fails;
+the journal remains unfinished with no GPX publication. No phone paths,
+device flash, automatic recovery or destructive storage action is added.
+
+**Evidence collected:** GitHub API reads of current main, status,
+instructions and affected source files; branch-scope assertions (new test
+registration and static C brace balance) and a targeted diff review. The
+private checkout is unavailable in this execution container:
+git ls-remote https://github.com/husk007/SpicaOS.git HEAD fails with
+"Could not resolve host: github.com". **No C compilation, mock fixture,
+real-source integration, make check, sanitizers or cross-build ran in
+this run.** The new tests are committed as regression coverage but have
+not been demonstrated passing. GitHub Actions intentionally skipped
+(exhausted quota). Full host integration and subsequent fixes remain
+agent work once repository checkout becomes accessible. ARM, physical
+GT-I5700, microSD durability and installation/recovery remain unverified
+MANUAL evidence.
+

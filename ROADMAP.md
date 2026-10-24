@@ -792,6 +792,28 @@ Actions intentionally skipped (quota); GT-I5700/microSD evidence MANUAL.
 WP-1-02 remains PARTIAL; next: run the complete real-source host suites
 on an accessible checkout and fix any failures.
 
+
+Thirty-seventh coherent WP-1-02 subpackage (2026-10-25): a failed initial
+RGB565 frame in a non-recording service loop previously stopped all service
+adapters but left the internal services_started flag true. The rollback now
+clears the flag before permitting a fresh start. A lifecycle assertion and
+two additional **real-source** simulated-service integration scenarios check
+(1) non-live first-frame rejection, complete adapter stop and clean retry,
+and (2) first-frame rejection while a real SRL1 writer is already active:
+the loop must preserve explicit one-shot interruption, leave the journal
+unfinished and refuse GPX publication despite an error redraw. Neither
+scenario binds a real framebuffer, GPS path or microSD device.
+
+Verification this run: GitHub branch/main SHA and focused source/test
+invariant review; the new C scenarios were inspected but were **not linked
+or executed**, nor were the existing mock test, full package integration,
+root make check or ARM cross-build. The execution container still cannot
+resolve github.com for a complete private checkout. GitHub Actions were
+not started (quota). WP-1-02 stays PARTIAL pending actual real-source host
+test execution and any resulting fixes; device and physical durability
+evidence remain MANUAL.
+
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
