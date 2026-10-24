@@ -751,6 +751,18 @@ GitHub Actions skipped (quota); no ARM/GT-I5700/microSD evidence.
 WP-1-02 remains PARTIAL. Next: run/fix actual linked GPX and root
 host tests when checkout is accessible; phone evidence stays MANUAL.
 
+Additional safe host subpackage (2026-10-24): hardened the generic SRL1
+explicit torn-tail recovery used by the recorder's storage foundation.
+An active cooperating writer lock or hard-link alias now refuses truncation,
+a second checksum scan under an exclusive nonblocking lock plus path/inode
+revalidation guards against stale-file recovery, and a file with no verified
+record is never wiped to empty. Tests cover locked writers, hardlinks and
+all-unverified tails. A separate isolated POSIX contract fixture passed
+GCC/Clang strict C99, ASan, UBSan and Clang static analysis. The new
+repository test and full make check have **not** run because the private
+checkout is inaccessible over DNS; no CI, cross-build or device evidence.
+WP-1-02 remains PARTIAL; next step is real-source integrated host execution.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

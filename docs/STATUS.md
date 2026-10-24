@@ -1175,3 +1175,28 @@ module linkage, `make -C apps/bike/record integration`, root
 container; GitHub Actions deliberately skipped due to exhausted quota.
 Next: obtain a complete accessible checkout, run/fix all real-source
 host integration; device, power-loss and install/recovery remain MANUAL.
+
+## WP-1-02 — Cooperative-lock SRL1 torn-tail recovery (2026-10-24)
+
+Status: **PARTIAL**. The generic storage `spica_store_log_recover` could
+truncate a journal still held by an active writer or reached through a
+hard-link alias, and could erase an entirely unverified short record to
+an empty file. Recovery now requires a single-link regular inode, a
+nonblocking exclusive cooperative `flock`, unchanged pathname/inode/size,
+and a second checksum scan under the lock. It refuses recovery without at
+least one verified record. No automatic recovery, device paths or phone
+operation were introduced. GPX-specific owner consent and semantic probes
+remain separately mandatory.
+
+**Executed:** a disposable-host POSIX fixture for independent-fd advisory
+lock contention, hard-link identity and pathname identity with GCC and
+Clang strict C99, separate Clang ASan and UBSan runs, and Clang static
+analysis (all PASS). This is system-call-contract evidence only; it is
+**not** a compiled test of the repository's patched source.
+
+**Not executed:** new in-repository `test_recover_writer_guard`, full
+`make -C apps/bike/storage test`, linked GPX/record integration and root
+`make check` due to unavailable DNS/private checkout. GitHub Actions
+intentionally skipped (quota). No ARM cross-build, GT-I5700/microSD,
+flashing or recovery evidence is claimed. Next: run real-source host
+checks, resolve failures, then separately collect MANUAL physical evidence.
