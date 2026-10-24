@@ -125,6 +125,17 @@ int main(void)
     spica_record_init(&first);
     assert(spica_record_begin(&first, dirfd, "header.srl", &cfg, 5000, 0).code == SPICA_OK);
     assert(spica_record_close(&first).code == SPICA_OK);
+    /* A second hard link aliases the same writable inode, potentially from
+     * outside the ride directory. Clean continuation must reject it before
+     * opening a writer and must leave the existing journal untouched. */
+    assert(linkat(dirfd, "header.srl", dirfd, "alias.srl", 0) == 0);
+    before = file_bytes(dirfd, "header.srl");
+    spica_record_init(&simultaneous);
+    assert(spica_record_resume(&simultaneous, dirfd, "header.srl", &cfg,
+                               5000, 100).storage.code == SPICA_STORE_BUSY);
+    assert(simultaneous.journal.fd == -1 && !simultaneous.open);
+    assert(file_bytes(dirfd, "header.srl") == before);
+    assert(unlinkat(dirfd, "alias.srl", 0) == 0);
     spica_record_init(&simultaneous);
     assert(spica_record_resume(&simultaneous, dirfd, "header.srl", &cfg, 5000, 100).code == SPICA_OK);
     assert(simultaneous.codec.points == 0 && simultaneous.codec.segments == 0);
