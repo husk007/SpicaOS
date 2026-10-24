@@ -492,3 +492,21 @@ Startup display failure still rolls back the services started by that failed
 startup; this does not close or finalize the journal. A FAILED recorder
 requires manual file inspection, not blind retry. Mock-service regressions
 exercise normal and faulted shutdown refusal; there is no GT-I5700 binding.
+
+## Reentrant startup safety for the host service loop (WP-1-02 partial)
+
+A `spica_record_service_loop_t` must be zero-initialized before its first
+`spica_record_service_loop_start` call. Starting an already-started
+instance returns `SPICA_ERR_UNAVAILABLE` **without** resetting the instance,
+restarting services, or discarding the state of a live journal. This also
+applies to a loop faulted by an initial display failure while recording.
+To reuse an instance, first close/interrupt an active journal explicitly
+and then successfully stop its services; a non-recording failed first
+presentation rolls back and permits a subsequent start. Nothing in this
+policy invokes a device-specific service or mutates stored GPX data.
+
+The committed mock-service fixture covers these lifecycle transitions.
+Only an isolated contract-equivalent C99 fixture was executed for this
+change (GCC/Clang, ASan/UBSan, static analyzer PASS). Full linked-module
+integration and `make check` remain unverified due to unavailable
+private GitHub checkout; physical GT-I5700/microSD evidence remains MANUAL.

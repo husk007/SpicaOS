@@ -466,6 +466,53 @@ static void test_guarded_service_teardown(void)
     assert(!loop.started && service_stops == 1u);
 }
 
+/* Re-entering start cannot memset a live GPX owner or restart services.
+ * A failed first presentation with a live journal is also an active loop.
+ * Only a genuinely stopped/non-live failed start may be retried. */
+static void test_reentrant_start_preserves_owner(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && !loop.faulted && service_starts == 1u &&
+           service_stops == 0u && frames == 1u);
+    assert(flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 1u);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    display_works = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_IO);
+    assert(loop.started && loop.faulted);
+    display_works = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && loop.faulted && service_starts == 1u &&
+           service_stops == 0u);
+    assert(flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+
+    initialize();
+    display_works = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_IO);
+    assert(!loop.started && service_stops == 1u);
+    display_works = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    assert(service_starts == 2u && loop.started);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 2u);
+}
+
 int main(void)
 {
     test_choice_and_ride();
@@ -477,6 +524,7 @@ int main(void)
     test_fix_error_is_not_masked();
     test_explicit_interrupt_after_service_fault();
     test_guarded_service_teardown();
+    test_reentrant_start_preserves_owner();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }

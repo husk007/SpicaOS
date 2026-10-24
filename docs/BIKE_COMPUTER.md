@@ -370,3 +370,10 @@ normal service rollback still applies. Display failure during the explicit
 close may return an error even though the recording is safely INTERRUPTED.
 This behavior is simulated and does not establish hardware display or
 microSD durability evidence.
+
+A host service-loop instance must be zero-initialized before first start.
+A second start while already running or fault-latched refuses to reinitialize
+the loop, because that could orphan the live GPX writer. Explicit closure
+or interruption followed by service stop is required before starting again.
+This lifecycle guard is supported by isolated host policy tests, not
+physical GT-I5700 evidence.

@@ -26,7 +26,10 @@ typedef struct {
     bool rendered_confirmation;
 } spica_record_service_loop_t;
 
-/* Starts the supplied services, not the ride recorder. The guarded stop
+/* Caller must zero-initialize the loop before first use. Reentrant start
+ * returns UNAVAILABLE with no changes to the existing loop, recorder or
+ * services. A stopped loop may be started again after explicit close.
+ * Starts the supplied services, not the ride recorder. The guarded stop
  * refuses to tear down services while runtime is RECORDING: the caller must
  * explicitly finish or interrupt the ride first, including after a sticky
  * service fault. Stop never closes, repairs, publishes or discards a journal.
