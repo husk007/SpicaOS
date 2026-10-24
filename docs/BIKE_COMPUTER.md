@@ -326,7 +326,17 @@ separate confirmations. Key-release/repeat cannot authorize a write;
 BACK or selection changes cancel pending abandon consent. Once dispatched,
 failed storage operations are not retried in that instance.
 
-This is a replayable policy/UI adapter, not yet a rendered 320x480
-prompt, event loop bound to services, verified physical buttons or
-SpicaOS phone startup. Values from a continued ride still describe only
-the new session. All phone input/storage paths remain MANUAL.
+The record flow is now shown by a host-testable 320x480 high-contrast
+RGB565 startup-choice/status screen. It renders NEW/CONTINUE/RECOVER
+options as available, clearly distinguishes unfinished and torn journals,
+shows a highlighted selection and a separate confirmation warning when
+starting an independent new ride, and reports errors without encouraging
+blind retries. Continued-ride output displays SESSION DATA ONLY, never
+unproven whole-trip distance/speed/time. A bounded one-event/redraw step
+supports logical-key replay; the existing small RGB565 renderer requires
+no new GUI framework or runtime allocation.
+
+This is still a simulated display/input consumer, **not** a service-backed
+hardware loop, verified physical buttons, microSD path or SpicaOS phone
+startup. Values from a continued ride describe only its post-restart
+session. Hardware mapping, cross-build and physical proof stay MANUAL.

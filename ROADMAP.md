@@ -451,11 +451,31 @@ A real-module integration fixture now includes replayed logical choices
 for new ride, clean restart and GPX recovery, but has NOT been linked/run
 due to github.com DNS in the execution container. GitHub Actions skipped.
 
+Eighteenth coherent subpackage (2026-10-24): a direct 320x480 RGB565
+SpicaBike startup-choice/status page now consumes the existing
+`spica_record_flow` and the bounded software renderer. The small
+`spica_record_screen_step` drives a normalized logical event and redraws
+the selection, second-confirmation warning or terminal/error/recording state.
+A continued ride is explicitly labelled SESSION DATA ONLY, never as a
+complete-trip metric. The page has no hardware bindings or storage paths and
+validates the surface before dispatching any persistent action.
+A deterministic replay fixture includes no-scan, clean/torn/unsafe scans,
+selection/repeat, BACK cancellation, two-step consent, recovered/new/continued
+states, error non-retry, invalid surfaces and RGB565 snapshot hashes.
+GCC and Clang strict C99, separate Clang ASan/UBSan and static analyzer
+all PASS on 2026-10-24 against the Git-blob-matching real flow/render
+implementations and newly authored screen/test, with a small contract-
+equivalent runtime/header shim. The complete real dependency chain,
+package `make test` and repository `make check` are NOT claimed:
+the isolated host cannot resolve github.com to clone the private repository.
+GitHub Actions were intentionally not started (quota). This is a simulated
+host UI, not a verified framebuffer or GT-I5700 startup path.
+
 Remaining agent TODO in WP-1-02: run the committed full real-module
-integration fixture and complete checks on an accessible checkout, fix any
-discovered issues, and attach the host choice flow to a concrete simulated
-SpicaBike event loop/rendered prompt. The new input consumer is not a
-320x480 UI or phone boot hook. Mock-only evidence is not full integration.
+integration suite and root checks from a complete checkout, fix any discovered
+issues, and attach the existing simulated RGB565 chooser to a service-driven
+host input/display loop. The screen is host-only: there is still no verified
+GT-I5700 key/framebuffer/GPS/storage adapter or target boot hook.
 Target adapters and physical GT-I5700, ARM and microSD power-loss evidence
 remain MANUAL; no automatic phone modification is authorized. WP is PARTIAL.
 
