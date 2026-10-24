@@ -29,3 +29,24 @@ journal during restart. It does not repair a torn tail or prove GPX-specific
 semantics; the caller must first use `spica_record_probe` and enforce a
 single-writer/revalidation contract. This support API is not evidence of
 microSD power-failure durability or a target adapter.
+
+## Exclusive new journal descriptor for WP-1-02
+
+`spica_store_log_create_new` uses a single `openat(O_RDWR|O_CREAT|O_EXCL|
+O_NOFOLLOW|O_CLOEXEC)` and retains that exact descriptor throughout the
+fresh recording. It does not reserve a name, close it, and later reopen the
+path. A nonblocking exclusive `flock` remains held until
+`spica_store_log_close`; a different cooperating opener cannot acquire its
+own writer lock while recording. Failure after exclusive creation may leave
+an empty file for explicit inspection; it is never automatically removed or
+replaced. Existing permissive `spica_store_log_open` callers are unchanged.
+
+Both storage and GPX record test files contain regression checks for the
+single-inode lock and existing-name/symlink refusal. The new helper body
+passed a local POSIX contract fixture (GCC/Clang C99, Clang ASan/UBSan,
+static analyzer); **the committed actual storage/record package test
+binaries and root `make check` have not run** because the isolated host
+cannot resolve the private GitHub checkout. Advisory locks assume
+cooperating writers; they do not defend against a malicious external
+process changing directory entries. ARM and phone microSD evidence remain
+MANUAL.

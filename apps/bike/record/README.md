@@ -588,3 +588,28 @@ This new scenario is committed but **not yet linked or run**: the host
 cannot obtain the complete private checkout because github.com DNS is
 unavailable. It supplies intended regression coverage, not successful
 integration or physical GT-I5700/microSD evidence.
+
+## Single-open fresh journal and cooperative writer lock (WP-1-02)
+
+A fresh `spica_record_begin` previously used a reserve-close-reopen
+sequence: `openat(O_EXCL)` reserved the filename, but the reservation fd
+was closed and `spica_store_log_open` reopened the pathname before writing
+G1H. An external rename/replacement in that window could direct subsequent
+writes to a different inode. Fresh starts now call
+`spica_store_log_create_new`, retaining the *original* exclusive-create
+descriptor and its nonblocking advisory writer lock until the recorder
+closes. A duplicate name or symlink is never overwritten. This is a
+repository-host race hardening, not a claim of filesystem behavior on the
+actual GT-I5700.
+
+The record and storage regression fixtures assert writer-lock exclusion
+from a separately opened fd and successful release on close. A separate
+temporary-directory POSIX host experiment demonstrated that after a
+pathname replacement the retained descriptor writes to its original
+inode rather than the replacement; GCC/Clang C99, separate Clang
+ASan/UBSan and Clang static analysis all passed. The experiment compiles
+the helper body with small contract-equivalent dependencies; it is **not**
+a compiled full checkout. The in-repository test targets, root `make check`,
+cross-build, device and microSD power-loss tests remain unexecuted; the
+isolated container still cannot resolve github.com and GitHub Actions
+were intentionally skipped due to quota.

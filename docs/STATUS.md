@@ -1115,3 +1115,36 @@ The isolated execution container still reports
 remains unavailable. GitHub Actions were intentionally not run (quota).
 Next agent scope: complete actual linked host tests and fix any failures.
 Physical and destructive evidence remain MANUAL.
+
+## WP-1-02 — Retain exclusive new GPX journal fd (2026-10-24)
+
+Status: **PARTIAL**. The fresh recorder previously created a journal
+exclusively, then closed and reopened the name through
+`spica_store_log_open`. A rename or replacement between those operations
+could redirect writes to a different inode. Added the POSIX storage
+`spica_store_log_create_new` entry point: single O_EXCL creation, retained
+read/write fd, no reopening of the name, nonblocking cooperative writer
+`flock` held until close, and basic inode/link validation. The new
+recording path uses this API instead of reserve/close/reopen. It neither
+changes recovery decisions nor erases, truncates or flashes device data.
+Storage and recorder regression tests now check exclusive creation,
+symlink refusal, descriptor identity and writer-lock lifetime.
+
+**Executed:** a bounded local POSIX contract harness using the same
+new helper function body, with contract-equivalent storage declarations,
+passed strict GCC C99 and Clang C99 builds/runs, separate Clang AddressSanitizer
+and UndefinedBehaviorSanitizer builds/runs, and `clang --analyze`.
+The harness exercised duplicate-name refusal, independent flock contention,
+descriptor identity, release on close, and a simulated pathname replacement:
+writes through the retained fd went to the original inode while the new
+name's sentinel bytes stayed intact. This is isolated host/POSIX evidence,
+**not** an in-repository storage or GPX integration run.
+
+**Not executed:** committed `tests/test_storage.c` and `test_record.c`
+against all project sources, `make -C apps/bike/record test` /
+`integration`, root `make check`, ARM cross-build, physical GT-I5700,
+microSD durability or install/recovery. `git ls-remote` still fails:
+`Could not resolve host: github.com`. GitHub Actions were not run
+(exhausted quota). Next agent scope: obtain a complete accessible checkout,
+run and repair the real-source record and repository checks; physical
+power-loss/adapter/flash evidence remains MANUAL.

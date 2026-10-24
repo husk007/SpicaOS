@@ -714,6 +714,26 @@ checkout; GitHub Actions skipped (capacity). ARM, GT-I5700 and physical
 microSD durability remain MANUAL. WP-1-02 stays PARTIAL; next: run and
 repair the complete real-source integration suite on an accessible checkout.
 
+Thirty-third coherent WP-1-02 subpackage (2026-10-24): the fresh GPX
+recorder no longer reserves a new journal, closes the O_EXCL descriptor,
+then reopens its pathname through the permissive storage log opener.
+That gap permitted a renamed/replaced name to redirect writes to an
+unintended inode. A dedicated allocation-free C99/POSIX
+`spica_store_log_create_new` now atomically creates and retains the
+exact original fd, with an exclusive nonblocking cooperative writer
+flock and initial single-link regular-file check. `spica_record_begin`
+uses that fd directly until close. Both storage and GPX record fixtures
+now assert duplicate/symlink refusal, inode identity, flock contention
+and lock release. An isolated host POSIX fixture exercising the new
+function body passed strict GCC/Clang C99, separate Clang ASan/UBSan
+and static analysis; it also demonstrated retained-fd integrity
+across a deliberately replaced directory entry. **The actual committed
+full-module tests, record integration, root make check and ARM build
+were not executed**, because the container cannot resolve github.com
+for the private checkout. Actions skipped (quota). GT-I5700/microSD
+power-loss and install/recovery evidence remain MANUAL. WP-1-02 is
+PARTIAL; next scope is actual real-source host integration and fixes.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

@@ -44,6 +44,14 @@ spica_store_status_t spica_store_atomic_replace(int dirfd, const char *name,
 /* Explicitly discard only a validated regular pending file after a crash. */
 spica_store_status_t spica_store_discard_pending(int dirfd, const char *name);
 
+/* Fresh ride: exclusively create a new empty SRL1 journal and retain the
+ * original fd, avoiding any reserve/close/reopen name-replacement window.
+ * Takes a nonblocking advisory exclusive lock for cooperating writers.
+ * Caller initializes log->fd = -1 before use and closes with log_close().
+ * A failed post-creation check may leave an empty named file for inspection. */
+spica_store_status_t spica_store_log_create_new(spica_store_log_t *log,
+                                                int dirfd, const char *name);
+
 /* Single-writer append journal; no allocation; caller calls checkpoint. */
 /* Open scans entire bounded-record journal and refuses corrupt/torn tails. */
 spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,

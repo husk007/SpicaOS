@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -120,6 +121,40 @@ static void test_log(int dirfd)
     assert(unlinkat(dirfd, "ride.log", 0) == 0);
 }
 
+static void test_new_log_exclusive(int dirfd)
+{
+    spica_store_log_t writer = {.fd = -1, .dirfd = -1, .failed = false};
+    spica_store_log_t competitor = {.fd = -1, .dirfd = -1, .failed = false};
+    struct stat a, b;
+    int fd;
+    assert(spica_store_log_create_new(&writer, dirfd, "../escape").code ==
+           SPICA_STORE_INVALID);
+    assert_ok(spica_store_log_create_new(&writer, dirfd, "new.log"));
+    assert(spica_store_log_create_new(&competitor, dirfd, "new.log").code ==
+           SPICA_STORE_BUSY);
+    assert(competitor.fd == -1);
+    fd = openat(dirfd, "new.log", O_RDWR | O_NOFOLLOW);
+    assert(fd >= 0);
+    assert(fstat(fd, &a) == 0 && fstat(writer.fd, &b) == 0);
+    assert(a.st_dev == b.st_dev && a.st_ino == b.st_ino);
+    errno = 0;
+    assert(flock(fd, LOCK_EX | LOCK_NB) == -1);
+    assert(errno == EWOULDBLOCK || errno == EAGAIN);
+    assert_ok(spica_store_log_append(&writer, "one", 3u));
+    assert_ok(spica_store_log_checkpoint(&writer));
+    assert_ok(spica_store_log_close(&writer));
+    assert(flock(fd, LOCK_EX | LOCK_NB) == 0);
+    assert(flock(fd, LOCK_UN) == 0 && close(fd) == 0);
+    assert(spica_store_log_create_new(&competitor, dirfd, "new.log").code ==
+           SPICA_STORE_BUSY);
+    assert(unlinkat(dirfd, "new.log", 0) == 0);
+    assert(symlinkat("missing", dirfd, "new.log") == 0);
+    assert(spica_store_log_create_new(&competitor, dirfd, "new.log").code !=
+           SPICA_STORE_OK);
+    assert(competitor.fd == -1);
+    assert(unlinkat(dirfd, "new.log", 0) == 0);
+}
+
 int main(void)
 {
     char template_dir[] = "/tmp/spica-storage-XXXXXX";
@@ -131,6 +166,7 @@ int main(void)
     test_errno_mapping();
     test_atomic(dirfd);
     test_log(dirfd);
+    test_new_log_exclusive(dirfd);
     assert(close(dirfd) == 0);
     assert(rmdir(dir) == 0);
     puts("Spica storage host tests: OK");
