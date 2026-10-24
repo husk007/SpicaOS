@@ -148,9 +148,17 @@ spica_result_t spica_record_service_loop_step(
     if (input_result == SPICA_OK) {
         result = accept_input(loop, &event, now_ms);
         if (result != SPICA_OK && result != SPICA_ERR_AGAIN) {
-            /* Even on a delegated error, reflect the terminal state once. */
-            (void)show_if_changed(loop);
-            if (result != SPICA_ERR_UNAVAILABLE) loop->faulted = true;
+            /* A storage preflight denial has not dispatched any mutation
+             * and may be retried after a new key edge. UNAVAILABLE from an
+             * already dispatched/failed owner is terminal, even though it
+             * uses the same result code. A failed error redraw also latches
+             * the loop so we never authorize another unseen action. */
+            spica_result_t redraw = show_if_changed(loop);
+            if (result != SPICA_ERR_UNAVAILABLE ||
+                loop->flow->dispatched ||
+                loop->flow->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE ||
+                redraw != SPICA_OK)
+                loop->faulted = true;
             return result;
         }
         processed = result == SPICA_OK;

@@ -7,7 +7,7 @@
 static uint16_t pixels[320u * 480u];
 static unsigned frames, navigation, confirmations, stops, fixes, ticks, calls, service_starts, service_stops;
 static bool writable, display_works, gps_ready;
-static bool gps_fails, runtime_fail_on_fix, interrupt_fails;
+static bool gps_fails, runtime_fail_on_fix, interrupt_fails, unavailable_on_dispatch;
 static unsigned interruptions;
 static spica_result_t next_fix_result;
 static uint64_t now_ms;
@@ -59,8 +59,9 @@ spica_result_t spica_record_flow_input(spica_record_flow_t *f,
             return SPICA_ERR_AGAIN;
         }
         f->dispatched = true;
-        f->runtime.state = SPICA_RUNTIME_RECORDING;
-        return SPICA_OK;
+        f->runtime.state = unavailable_on_dispatch ?
+            SPICA_RUNTIME_FAILED : SPICA_RUNTIME_RECORDING;
+        return unavailable_on_dispatch ? SPICA_ERR_UNAVAILABLE : SPICA_OK;
     }
     return SPICA_ERR_AGAIN;
 }
@@ -184,6 +185,7 @@ static void initialize(void)
     writable = display_works = true;
     gps_ready = gps_fails = runtime_fail_on_fix = interrupt_fails = false;
     interruptions = 0u;
+    unavailable_on_dispatch = false;
     next_fix_result = SPICA_OK;
     now_ms = 1000u;
     services.clock.ctx = &flow;
@@ -247,7 +249,7 @@ static void test_readonly_clock_and_canvas(void)
     writable=false;
     enqueue(SPICA_INPUT_CONFIRM,true,false);
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_UNAVAILABLE);
-    assert(confirmations==0u && !flow.dispatched);
+    assert(confirmations==0u && !flow.dispatched && !loop.faulted);
     event_index=event_count=0u;
     now_ms=999u;
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
@@ -291,6 +293,46 @@ static void test_live_start_display_fault_keeps_services(void)
     assert(flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
     assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
     assert(service_stops == 1u);
+}
+
+
+/* UNAVAILABLE before dispatch means no write was attempted, so the user
+ * may try a new key edge when storage becomes writable. After dispatch
+ * the SAME code is terminal: the owner may have touched a journal, and
+ * subsequent input must be refused even when the error screen fails. */
+static void test_terminal_unavailable_after_dispatch(void)
+{
+    initialize();
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    consume();
+    enqueue(SPICA_INPUT_CONFIRM, false, false);
+    consume();
+    unavailable_on_dispatch = true;
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(flow.dispatched && flow.runtime.state == SPICA_RUNTIME_FAILED);
+    assert(loop.faulted && confirmations == 2u && frames == 3u);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    assert(confirmations == 2u);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+
+    initialize();
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    consume();
+    enqueue(SPICA_INPUT_CONFIRM, false, false);
+    consume();
+    unavailable_on_dispatch = true;
+    display_works = false; /* Terminal-state redraw now fails as well. */
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(flow.dispatched && flow.runtime.state == SPICA_RUNTIME_FAILED);
+    assert(loop.faulted && confirmations == 2u);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
 }
 
 static void test_runtime_io_halts_and_no_retry(void)
@@ -517,6 +559,7 @@ int main(void)
 {
     test_choice_and_ride();
     test_readonly_clock_and_canvas();
+    test_terminal_unavailable_after_dispatch();
     test_no_mutation_on_display_fault();
     test_live_start_display_fault_keeps_services();
     test_runtime_io_halts_and_no_retry();
