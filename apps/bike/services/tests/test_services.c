@@ -79,10 +79,67 @@ static void test_deterministic_services(void)
     spica_services_stop_all(&services);
 }
 
+static void replay_input(void)
+{
+    spica_sim_t sim;
+    spica_services_t services;
+    spica_input_event_t ev;
+    unsigned i;
+    spica_sim_init(&sim);
+    spica_sim_bind(&sim, &services);
+    assert(services.input.start(services.input.ctx) == SPICA_OK);
+    for (i = 0u; i < SPICA_SIM_QUEUE_CAPACITY; ++i) {
+        ev = (spica_input_event_t){SPICA_INPUT_PAGE_NEXT, true, false, i};
+        assert(spica_sim_push_input(&sim, &ev) == SPICA_OK);
+    }
+    ev.monotonic_ms = 99u;
+    assert(spica_sim_push_input(&sim, &ev) == SPICA_ERR_AGAIN);
+    for (i = 0u; i < 4u; ++i) {
+        assert(services.input.poll(services.input.ctx, &ev) == SPICA_OK);
+        assert(ev.monotonic_ms == i);
+    }
+    ev = (spica_input_event_t){SPICA_INPUT_CONFIRM, true, false, 100u};
+    assert(spica_sim_push_input(&sim, &ev) == SPICA_OK);
+    for (i = 4u; i < SPICA_SIM_QUEUE_CAPACITY; ++i) {
+        assert(services.input.poll(services.input.ctx, &ev) == SPICA_OK);
+        assert(ev.monotonic_ms == i);
+    }
+    assert(services.input.poll(services.input.ctx, &ev) == SPICA_OK);
+    assert(ev.action == SPICA_INPUT_CONFIRM && ev.monotonic_ms == 100u);
+    assert(services.input.poll(services.input.ctx, &ev) == SPICA_ERR_AGAIN);
+    for (i = 0; i < 100; ++i) {
+        ev = (spica_input_event_t){SPICA_INPUT_PAGE_NEXT, true, false, i + 200u};
+        assert(spica_sim_push_input(&sim, &ev) == SPICA_OK);
+        assert(services.input.poll(services.input.ctx, &ev) == SPICA_OK);
+        assert(ev.monotonic_ms == i + 200u);
+    }
+}
+
+static void replay_gps(void)
+{
+    spica_sim_t sim;
+    spica_services_t services;
+    spica_gps_fix_t fix = {0};
+    spica_gps_fix_t got;
+    unsigned i;
+    spica_sim_init(&sim);
+    spica_sim_bind(&sim, &services);
+    assert(services.gps.start(services.gps.ctx) == SPICA_OK);
+    for (i = 0u; i < 100u; ++i) {
+        fix.utc_ms = (int64_t)i;
+        assert(spica_sim_push_gps(&sim, &fix) == SPICA_OK);
+        assert(services.gps.next_fix(services.gps.ctx, &got) == SPICA_OK);
+        assert(got.utc_ms == (int64_t)i);
+    }
+    assert(services.gps.next_fix(services.gps.ctx, &got) == SPICA_ERR_END);
+}
+
 int main(void)
 {
     test_validation_and_rollback();
     test_deterministic_services();
+    replay_input();
+    replay_gps();
     assert(spica_result_name(SPICA_ERR_AGAIN)[0] == 'a');
     puts("Spica service host tests: OK");
     return 0;

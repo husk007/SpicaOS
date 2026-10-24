@@ -117,19 +117,24 @@ static void test_finish_with_real_recording(void)
 {
     char xml[8192], summary[4096];
     spica_record_probe_t probe;
+    unsigned i;
     fixture_open();
     start_loop();
     assert(test.sim.frames_presented == 1u);
     begin_ride();
-    position(1500u, INT64_C(1700000000000), 52.0);
-    position(3000u, INT64_C(1700000001500), 52.00001);
-    test.sim.monotonic_ms = 3200u;
+    /* One bounded queue must support a much longer ride replay than its
+     * eight-slot capacity when each GPS fix is consumed by the loop. */
+    for (i = 0u; i < 20u; ++i) {
+        position(1500u + i * 1500u, INT64_C(1700000000000) +
+                 (int64_t)(i * 1500u), 52.0 + (double)i * 0.00001);
+    }
+    test.sim.monotonic_ms = 31000u;
     queue_key(SPICA_INPUT_START_STOP);
     assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
     assert(test.flow.runtime.state == SPICA_RUNTIME_COMPLETE);
     assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
     assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code == SPICA_STORE_OK);
-    assert(probe.finished && probe.points == 2u);
+    assert(probe.finished && probe.points == 20u);
     file_text("ride.gpx", xml, sizeof(xml));
     assert(strstr(xml, "<trkpt ") != NULL);
     file_text("ride.summary", summary, sizeof(summary));

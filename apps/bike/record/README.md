@@ -18,6 +18,11 @@ Both record test recipes use POSIX shell `set -e`, so any individual test
 failure stops the suite with a nonzero exit code (the EXIT trap still removes
 built test binaries); a later passing test cannot hide an earlier failure.
 
+The normal-finish fixture now replays twenty GPS fixes through the same
+eight-slot bounded simulator (one fix consumed per step), so queue reuse is
+exercised by the real-source host suite once it can run. The extended linked
+fixture has not yet been executed in a complete checkout.
+
 The fixture covers a normal GPS-to-GPX/summary finish, GPS-service loss
 followed by explicit interruption and owner-selected recovery after a new
 read-only scan, and read-only-storage refusal. It is **not** proof of a
