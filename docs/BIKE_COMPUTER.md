@@ -341,6 +341,12 @@ hardware loop, verified physical buttons, microSD path or SpicaOS phone
 startup. Values from a continued ride describe only its post-restart
 session. Hardware mapping, cross-build and physical proof stay MANUAL.
 
+The caller-owned startup-choice state is bounded to at most three
+options. Both read-only selection inspection and key-driven dispatch
+refuse an impossible option count or out-of-range index before
+authorizing any GPX operation. This is a host-level fail-closed guard,
+not evidence of physical button mapping or storage durability.
+
 ## Synchronous service-backed startup loop (WP-1-02 partial)
 
 A host loop now connects the 320x480 startup chooser to the common
