@@ -69,7 +69,8 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
 
     if (fstatat(dirfd, journal_name, &existing, AT_SYMLINK_NOFOLLOW) < 0)
         return store_error(spica_store_from_errno(errno));
-    if (!S_ISREG(existing.st_mode) || existing.st_size < 0 ||
+    if (!S_ISREG(existing.st_mode) || existing.st_nlink != 1 ||
+        existing.st_size < 0 ||
         (uint64_t)existing.st_size != before.verified_bytes)
         return store_error(busy());
 
@@ -87,6 +88,7 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
         goto fail;
     }
     if (!S_ISREG(opened.st_mode) || !S_ISREG(named.st_mode) ||
+        opened.st_nlink != 1 || named.st_nlink != 1 ||
         existing.st_dev != opened.st_dev ||
         existing.st_ino != opened.st_ino ||
         named.st_dev != opened.st_dev || named.st_ino != opened.st_ino ||

@@ -694,6 +694,26 @@ GitHub Actions intentionally skipped (quota); no ARM, GT-I5700 or microSD
 power-loss evidence claimed. WP-1-02 remains PARTIAL. Next agent scope:
 run and fix the complete real-source record integration and root checks.
 
+Thirty-second coherent WP-1-02 subpackage (2026-10-24): explicit clean
+GPX journal continuation now rejects multiply linked regular files before
+writable reopen and rechecks both opened and named inode link counts under
+the advisory writer lock. Without this guard, a valid hard-linked journal
+could be continued through an alias, modifying the same inode visible from
+another name or directory. Added a real-module `test_resume.c` fixture
+creating a hard-link alias: continuation must return BUSY without a writer,
+leave source bytes unchanged and succeed after the alias is removed.
+The actual `spica_record_resume.c` source was reconstructed byte-identical
+to main (Git blob 297a1f63), the defect reproduced under GCC against a
+dependency-contract shim, and the patched source (Git blob 0d70753a)
+passed strict GCC/Clang C99 runs, individual Clang ASan/UBSan runs and
+Clang static analysis. These are isolated real-implementation host tests
+with shimmed storage/probe/GPX dependencies, NOT execution of the committed
+full-header regression, linked C integration suite or root `make check`.
+The isolated host still cannot resolve github.com for a complete private
+checkout; GitHub Actions skipped (capacity). ARM, GT-I5700 and physical
+microSD durability remain MANUAL. WP-1-02 stays PARTIAL; next: run and
+repair the complete real-source integration suite on an accessible checkout.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
