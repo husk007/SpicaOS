@@ -157,6 +157,15 @@ void spica_sim_set_available(spica_sim_t *sim, spica_sim_service_id_t service, b
 spica_result_t spica_sim_push_gps(spica_sim_t *sim, const spica_gps_fix_t *fix)
 {
     if (sim == NULL || fix == NULL) return SPICA_ERR_INVALID;
+    /* Finite buffer, but not a finite replay lifetime: reclaim only
+     * consumed entries while preserving FIFO order for pending fixes. */
+    if (sim->gps_count >= SPICA_SIM_QUEUE_CAPACITY && sim->gps_index > 0u) {
+        size_t pending = sim->gps_count - sim->gps_index;
+        memmove(sim->gps_queue, sim->gps_queue + sim->gps_index,
+                pending * sizeof(sim->gps_queue[0]));
+        sim->gps_count = pending;
+        sim->gps_index = 0u;
+    }
     if (sim->gps_count >= SPICA_SIM_QUEUE_CAPACITY) return SPICA_ERR_AGAIN;
     sim->gps_queue[sim->gps_count++] = *fix;
     return SPICA_OK;
@@ -165,6 +174,13 @@ spica_result_t spica_sim_push_gps(spica_sim_t *sim, const spica_gps_fix_t *fix)
 spica_result_t spica_sim_push_input(spica_sim_t *sim, const spica_input_event_t *event)
 {
     if (sim == NULL || event == NULL) return SPICA_ERR_INVALID;
+    if (sim->input_count >= SPICA_SIM_QUEUE_CAPACITY && sim->input_index > 0u) {
+        size_t pending = sim->input_count - sim->input_index;
+        memmove(sim->input_queue, sim->input_queue + sim->input_index,
+                pending * sizeof(sim->input_queue[0]));
+        sim->input_count = pending;
+        sim->input_index = 0u;
+    }
     if (sim->input_count >= SPICA_SIM_QUEUE_CAPACITY) return SPICA_ERR_AGAIN;
     sim->input_queue[sim->input_count++] = *event;
     return SPICA_OK;
