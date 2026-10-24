@@ -1053,3 +1053,31 @@ intentionally skipped due to exhausted capacity. Next: run and repair
 the complete real-source host integration suite on an accessible
 checkout; hardware/destructive evidence remains MANUAL.
 
+
+## WP-1-02 — Nonblocking read-only journal type inspection (2026-10-24)
+
+Status: **PARTIAL**. A caller-selected name could resolve to a FIFO with
+no writer. The read-only `spica_record_probe` previously called blocking
+`openat(O_RDONLY | O_NOFOLLOW)` before `fstat` could reject nonregular
+files. It now uses `O_NONBLOCK | O_CLOEXEC` as well, preserving symlink
+protection and ordinary regular-file SRL1 validation. Added a `mkfifoat`
+regression to the actual probe unit test: a three-second alarm ensures
+an older blocking implementation reports test failure rather than hanging
+an unattended host run. The FIFO is created and removed only inside that
+fixture's temporary host directory; no device storage is touched.
+
+**Actually executed in this run:** isolated POSIX host contract reproducer
+(`/tmp/spica_fifo_contract.c`) with GCC C99 PASS, Clang C99 PASS,
+Clang AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS and
+`clang --analyze` PASS. It verified that a no-writer FIFO blocks with
+plain `O_RDONLY`, while `O_NONBLOCK` returns immediately and `fstat`
+identifies the nonregular type. These are **POSIX syscall contract tests,
+not execution of the repository's modified probe module**.
+
+**Not executed:** committed `tests/test_probe.c`, real-source linked
+record `make test` / `make integration`, root `make check`, ARM cross-build,
+physical GT-I5700/microSD or installation/recovery. `git ls-remote` in
+the isolated container still fails DNS resolution of `github.com`.
+GitHub Actions intentionally not triggered (quota exhausted). No flash
+or destructive commands were run. Next agent-safe work: run and repair
+the real-source record and full host checks on an accessible checkout.

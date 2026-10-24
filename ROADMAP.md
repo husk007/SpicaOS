@@ -680,6 +680,20 @@ unavailable (github.com DNS). Actions deliberately skipped (quota).
 ARM/GT-I5700/microSD evidence remains MANUAL, WP-1-02 PARTIAL.
 Next: run and repair the complete linked host suite in a full checkout.
 
+Thirty-first coherent WP-1-02 subpackage (2026-10-24): the read-only
+GPX journal probe now opens caller-selected files with O_NONBLOCK before
+checking regular-file type. A named FIFO with no writer previously blocked
+forever in openat(), preventing the scanner from rejecting it. The new
+mkfifoat regression fixture enforces prompt CORRUPT refusal with a bounded
+alarm; existing regular-file SRL1 behavior is unchanged. A local isolated
+POSIX contract reproducer verified the old FIFO block and the new
+nonblocking open/fstat behavior with GCC, Clang, ASan, UBSan, and Clang
+static analysis (PASS). The **actual in-repository test_probe.c and full
+make check were NOT executed**: host DNS cannot reach private github.com.
+GitHub Actions intentionally skipped (quota); no ARM, GT-I5700 or microSD
+power-loss evidence claimed. WP-1-02 remains PARTIAL. Next agent scope:
+run and fix the complete real-source record integration and root checks.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

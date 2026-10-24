@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define HEAD "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
@@ -141,6 +142,14 @@ int main(void)
     assert(symlinkat("ride.srl",dirfd,"alias.srl")==0);
     assert(spica_record_probe(dirfd,"alias.srl",&info).code!=SPICA_STORE_OK);
     assert(unlinkat(dirfd,"alias.srl",0)==0);
+    /* A nonregular filename must not hang the read-only journal scan:
+     * opening a FIFO O_RDONLY without O_NONBLOCK waits for a writer.
+     * The alarm makes the regression fail promptly on that old behavior. */
+    assert(mkfifoat(dirfd,"pipe.srl",0600)==0);
+    alarm(3u);
+    assert(spica_record_probe(dirfd,"pipe.srl",&info).code==SPICA_STORE_CORRUPT);
+    alarm(0u);
+    assert(unlinkat(dirfd,"pipe.srl",0)==0);
     assert(unlinkat(dirfd,"ride.srl",0)==0);
     assert(close(dirfd)==0 && rmdir(path)==0);
     puts("Read-only GPX journal probe: PASS");

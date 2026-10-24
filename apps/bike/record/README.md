@@ -135,6 +135,16 @@ acceptance stays MANUAL.
 
 ## Read-only restart inspection (fourth WP-1-02 subpackage)
 
+The read-only probe opens a candidate with `O_NOFOLLOW | O_NONBLOCK` before
+`fstat` rejects nonregular inputs. Without `O_NONBLOCK`, a FIFO named like
+a journal can block forever waiting for a writer; this is not a safe scan
+failure. The `test_probe.c` `mkfifoat` regression has an alarm so an old
+blocking implementation fails promptly rather than hanging a host check.
+On regular files POSIX ignores `O_NONBLOCK`; journal framing and checksum
+validation are unchanged. The in-repo probe regression remains unexecuted
+until a full host checkout is available; an isolated POSIX FIFO open/fstat
+contract check passed using GCC and Clang (including sanitizers).
+
 `spica_record_probe` reads a caller-selected SRL1 journal using a borrowed
 directory descriptor, no heap, and no writes. It validates each FNV-1a
 checksum, exact G1H/G1P/G1F ordering, canonical GPX point structure,
