@@ -996,3 +996,29 @@ private checkout. GitHub Actions were not started or awaited because the
 quota is exhausted. No phone operations were performed. Next: execute
 and repair the complete linked C99 real-source suite when a checkout
 is available; keep physical and destructive evidence MANUAL.
+
+## WP-1-02 — Live simulated-service clean continuation (2026-10-24)
+
+Status: **PARTIAL**. Added a real-module host integration scenario to
+`apps/bike/record/tests/test_live_integration.c` for an owner-approved
+CONTINUE after explicitly interrupting a one-point ride. The fixture
+reopens the clean unfinished journal after resetting the simulated
+service clock, records one more fix, then stops and verifies a finished
+two-point, two-segment journal. It also checks the new GPX exists and
+the summary reports `status=continued_after_restart` with
+`metrics=unavailable`, rather than claiming whole-trip odometry.
+
+**Actually performed:** fetched the current `main`, AGENTS, roadmap,
+status and area documentation through the connected GitHub API; verified
+no open PR; compared the prior working branch against `main`; checked
+the new fixture's API usage against current record/flow/resume/GPX sources
+and recorded the exact branch diff. This is **static source review only**.
+A direct container `git ls-remote` failed with
+`Could not resolve host: github.com`.
+
+**NOT executed:** the new linked C fixture, package `integration`/`test`,
+root `make check`, sanitizers, ARM cross-build or any GT-I5700/microSD
+power-loss/installation tests. GitHub Actions deliberately not run
+(exhausted quota). Next: obtain an accessible checkout and run/repair
+the complete real-source host integration suite. Physical evidence
+remains MANUAL; no phone commands or destructive writes occurred.
