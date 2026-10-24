@@ -1200,3 +1200,36 @@ analysis (all PASS). This is system-call-contract evidence only; it is
 intentionally skipped (quota). No ARM cross-build, GT-I5700/microSD,
 flashing or recovery evidence is claimed. Next: run real-source host
 checks, resolve failures, then separately collect MANUAL physical evidence.
+
+## WP-1-02 — Explicit tail-repair FIFO name-swap guard (2026-10-24)
+
+Status: **PARTIAL**. The owner-authorized `spica_record_repair_tail` could
+block when a formerly verified regular journal filename was replaced with an
+unpaired FIFO between `fstatat` and its `O_RDWR` open. Its open now adds
+`O_NONBLOCK` alongside `O_NOFOLLOW`; the later exclusive flock and
+inode/name/type rechecks still refuse the swapped file and never truncate it.
+
+Added `tests/test_repair_fifo_race.c`, a deterministic GNU/Linux host-only
+linker-wrapped `openat` regression: a stub GPX semantic probe reports a
+torn tail, then the hook renames the 24-byte journal and replaces its name
+with a FIFO immediately before the real repair code opens it. The test
+rejects the missing `O_NONBLOCK` guard without hanging and verifies the
+original bytes remain intact with the new guard. No actual ride data or
+phone storage is used.
+
+**Executed in this run:** the baseline original repair translation unit
+was checked byte-for-byte against the GitHub blob, and the race fixture
+failed as expected on the old source (assertion). With the modified exact
+translation unit and repository headers, isolated fixture compilation and
+execution passed under strict GCC C99, Clang C99, Clang ASan, Clang UBSan,
+and `clang --analyze` without findings. This is **isolated real-implementation
+host evidence with stubbed probe/error dependencies**, not a complete
+repository build.
+
+**Not executed:** `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check`, ARM cross-build,
+or physical GT-I5700/microSD/power-loss/recovery acceptance. The execution
+container still cannot resolve github.com to obtain the full private
+checkout. GitHub Actions were neither launched nor awaited (quota).
+Next agent-safe work is a real-source full linked integration run when
+a full checkout is accessible; hardware acceptance remains MANUAL.
