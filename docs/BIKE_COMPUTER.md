@@ -360,3 +360,13 @@ current validated service clock, not a potentially older queued key
 timestamp. Recording faults are surfaced as terminal instead of silently
 accepting failed GPS owner operations; ordinary filtered fixes are
 nonterminal. This remains host-tested policy, not a device binding.
+
+If the very first display presentation fails while an already-approved
+ride journal is RECORDING, the loop reports a sticky fault but deliberately
+keeps the abstract services started. The caller must explicitly interrupt
+and close the journal before stopping services; a failed initial screen is
+not consent to abandon a live recording. For a non-recording startup error,
+normal service rollback still applies. Display failure during the explicit
+close may return an error even though the recording is safely INTERRUPTED.
+This behavior is simulated and does not establish hardware display or
+microSD durability evidence.
