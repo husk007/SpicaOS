@@ -436,13 +436,28 @@ UNEXECUTED because the container cannot access the private checkout over DNS.
 No Actions, ARM, microSD or physical phone evidence is claimed. This is an
 added regression guard, not a claim that runtime integration has passed.
 
-Remaining agent TODO in WP-1-02: execute the actual linked integration
-fixture and full checks on a complete checkout, fix any discoveries, and
-connect the hand-off to a concrete simulated SpicaBike runtime loop/UI
-only after relevant host verification. Mock-only evidence does not prove real integration.
-No target boot hook or verified hardware adapter is wired. Physical GT-I5700,
-ARM and microSD power-loss acceptance stay MANUAL, and no automatic
-phone modification is authorized. The package remains PARTIAL.
+Seventeenth coherent subpackage (2026-10-24): a portable
+`spica_record_flow` drives the real runtime's startup scan and three
+explicit actions through logical (not device-bound) input events. For
+ABSENT/FINISHED journals it exposes NEW; for CLEAN it offers CONTINUE,
+RECOVER and NEW; for TORN it offers only RECOVER and NEW; unsafe scans
+offer no action. Fresh, non-repeat CONFIRM is required for all writes;
+leaving unfinished data requires a second separate confirmation, which
+BACK or option navigation cancels. It never overwrites the former journal,
+and a delegated write/recovery attempt is one-shot even after an error.
+Host mock-contract tests (GCC/Clang strict C99, Clang ASan, UBSan, analyzer)
+passed locally against exact GitHub-matched flow source/header/test bytes.
+A real-module integration fixture now includes replayed logical choices
+for new ride, clean restart and GPX recovery, but has NOT been linked/run
+due to github.com DNS in the execution container. GitHub Actions skipped.
+
+Remaining agent TODO in WP-1-02: run the committed full real-module
+integration fixture and complete checks on an accessible checkout, fix any
+discovered issues, and attach the host choice flow to a concrete simulated
+SpicaBike event loop/rendered prompt. The new input consumer is not a
+320x480 UI or phone boot hook. Mock-only evidence is not full integration.
+Target adapters and physical GT-I5700, ARM and microSD power-loss evidence
+remain MANUAL; no automatic phone modification is authorized. WP is PARTIAL.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
