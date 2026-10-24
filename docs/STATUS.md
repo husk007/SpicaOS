@@ -927,3 +927,40 @@ GT-I5700 or microSD/power-loss tests. `git ls-remote` still reports
 Actions deliberately not run (quota exhausted). Next actionable scope:
 execute and fix full linked GPX/SpicaBike tests on an accessible checkout;
 physical and destructive evidence remains MANUAL.
+
+## WP-1-02 — Bounded incremental replay capacity (2026-10-24)
+
+Status: **PARTIAL**. The eight-slot host simulator had an unintended
+**lifetime** capacity limit: after eight total input events or GPS fixes,
+new pushes returned AGAIN even if all older entries were consumed. The
+repaired input/GPS push paths compact only consumed entries when the
+backing buffer fills, keep unconsumed FIFO ordering, preserve full-queue
+backpressure, and allow long streaming/replay sequences without allocation
+or device assumptions. The service fixture now covers initial full queues,
+partial consumption, pending-order preservation and 100 subsequent
+incremental pushes/polls of both types. The real-source SpicaBike/GPX
+integration fixture additionally requests 20 GPS fixes across one ride;
+that **linked** fixture is committed but remains **UNEXECUTED**.
+
+**Actually executed:** reconstructed the complete Gate 0B service
+package source, public headers, original test, source Makefile and service
+manager from GitHub; each original blob SHA matched. On the original
+simulator, an isolated replay reproduced a failed assertion on the first
+push after four of eight consumed input events. On the branch-identical
+fixed simulator (blob 06b61af3836caa3015dd32526127db31c3a7a75e)
+and updated service test (blob c0ffef27aa766f2783cd21e27ec8f2a98a57c314),
+the **actual full service package test** PASSED using strict GCC C99 and
+Clang C99, separate Clang AddressSanitizer and UndefinedBehaviorSanitizer
+runs, and Clang static analyzer. No dependencies were stubbed in this
+service-package check; it used the real service manager/simulator
+and public declarations. This is host+simulation evidence only.
+
+**Not executed:** the expanded linked make -C apps/bike/record integration
+fixture, complete record package test, repository-root make check,
+ARM cross-build or physical GT-I5700/microSD power-loss and installation
+checks. The isolated host still fails git ls-remote with
+Could not resolve host: github.com; this does not block other
+agent-safe work. GitHub Actions were intentionally skipped due to the
+exhausted quota. Next: execute and repair all-real-module GPX/SpicaBike
+integration on an accessible full checkout, leaving ARM/phone evidence
+MANUAL.
