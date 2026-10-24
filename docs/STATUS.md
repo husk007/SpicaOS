@@ -1148,3 +1148,30 @@ microSD durability or install/recovery. `git ls-remote` still fails:
 (exhausted quota). Next agent scope: obtain a complete accessible checkout,
 run and repair the real-source record and repository checks; physical
 power-loss/adapter/flash evidence remains MANUAL.
+
+## WP-1-02 — Nonblocking generic journal opens (2026-10-24)
+
+Status: **PARTIAL**. `spica_store_log_scan`, generic log open/reopen
+and explicit torn-tail recovery now open caller-selected existing names
+with `O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW`, then rely on the existing
+regular-file check. This closes a host hang where an unwritten FIFO at
+the selected name blocks the read-only scan before it can be rejected.
+The committed storage regression creates a local FIFO, covers all four
+entry points with a three-second watchdog, checks the invalid-type
+outcome and verifies the FIFO remains unchanged. No phone storage path,
+automatic truncation or new recovery authorization is introduced.
+
+**Executed:** an isolated POSIX/FIFO contract harness (not the repository
+storage source): GCC C99 PASS, Clang C99 PASS, separate Clang ASan PASS,
+Clang UBSan PASS and Clang static analysis PASS. It verified that the
+pre-fix read-only `openat` blocks without a writer (bounded subprocess
+alarm), whereas the new flag combinations return immediately and
+`fstat` identifies a FIFO.
+
+**Not executed:** the committed `test_storage.c`, actual storage/GPX
+module linkage, `make -C apps/bike/record integration`, root
+`make check`, ARM cross-build or any physical GT-I5700/microSD tests.
+`git ls-remote` fails to resolve github.com in this isolated test
+container; GitHub Actions deliberately skipped due to exhausted quota.
+Next: obtain a complete accessible checkout, run/fix all real-source
+host integration; device, power-loss and install/recovery remain MANUAL.

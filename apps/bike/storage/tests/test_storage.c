@@ -155,6 +155,33 @@ static void test_new_log_exclusive(int dirfd)
     assert(unlinkat(dirfd, "new.log", 0) == 0);
 }
 
+/* A journal name can resolve to an unwritten FIFO. A read-only open with
+ * no O_NONBLOCK blocks before the type check. Bound this regression so
+ * unattended make check cannot hang forever on the old implementation. */
+static void test_nonregular_log_paths(int dirfd)
+{
+    spica_store_log_t log = {.fd = -1, .dirfd = -1, .failed = false};
+    uint64_t good_end = 0u;
+    size_t count = 0u;
+    struct stat st;
+
+    assert(mkfifoat(dirfd, "ride.fifo", 0600) == 0);
+    alarm(3u);
+    assert(spica_store_log_scan(dirfd, "ride.fifo", &good_end, &count).code ==
+           SPICA_STORE_INVALID);
+    assert(spica_store_log_open_existing(&log, dirfd, "ride.fifo").code ==
+           SPICA_STORE_INVALID);
+    assert(spica_store_log_open(&log, dirfd, "ride.fifo").code ==
+           SPICA_STORE_INVALID);
+    assert(spica_store_log_recover(dirfd, "ride.fifo", &good_end).code ==
+           SPICA_STORE_INVALID);
+    alarm(0u);
+    assert(log.fd == -1);
+    assert(fstatat(dirfd, "ride.fifo", &st, AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISFIFO(st.st_mode));
+    assert(unlinkat(dirfd, "ride.fifo", 0) == 0);
+}
+
 int main(void)
 {
     char template_dir[] = "/tmp/spica-storage-XXXXXX";
@@ -167,6 +194,7 @@ int main(void)
     test_atomic(dirfd);
     test_log(dirfd);
     test_new_log_exclusive(dirfd);
+    test_nonregular_log_paths(dirfd);
     assert(close(dirfd) == 0);
     assert(rmdir(dir) == 0);
     puts("Spica storage host tests: OK");
