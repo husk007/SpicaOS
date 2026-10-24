@@ -6,6 +6,7 @@ TEST_BIN := tests/.spica-record-test
 PROBE_BIN := tests/.spica-probe-test
 RESUME_BIN := tests/.spica-resume-test
 REPAIR_BIN := tests/.spica-repair-test
+REPAIR_FIFO_RACE_BIN := tests/.spica-repair-fifo-race-test
 PUBLISH_BIN := tests/.spica-publish-test
 SUMMARY_BIN := tests/.spica-summary-test
 OWNER_BIN := tests/.spica-owner-test
@@ -21,6 +22,8 @@ PROBE_SOURCES := src/spica_record_probe.c ../storage/src/spica_storage.c tests/t
 SOURCES := src/spica_record.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_record.c
 RESUME_SOURCES := src/spica_record.c src/spica_record_resume.c src/spica_record_probe.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_resume.c
 REPAIR_SOURCES := src/spica_record.c src/spica_record_resume.c src/spica_record_repair.c src/spica_record_probe.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_repair.c
+# GNU/Linux-only linker wrapper: swap a regular journal name to FIFO at openat.
+REPAIR_FIFO_RACE_SOURCES := src/spica_record_repair.c tests/test_repair_fifo_race.c
 PUBLISH_SOURCES := src/spica_record_publish.c src/spica_record_probe.c tests/test_publish.c
 SUMMARY_SOURCES := src/spica_record_summary.c ../storage/src/spica_storage.c tests/test_summary.c
 OWNER_SOURCES := src/spica_record_owner.c tests/test_owner.c
@@ -61,6 +64,7 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(PROBE_SOURCES) $(LDLIBS) -o $(PROBE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SOURCES) $(LDLIBS) -o $(RESUME_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(REPAIR_SOURCES) $(LDLIBS) -o $(REPAIR_BIN)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(REPAIR_FIFO_RACE_SOURCES) -Wl,--wrap=openat $(LDLIBS) -o $(REPAIR_FIFO_RACE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PUBLISH_SOURCES) $(LDLIBS) -o $(PUBLISH_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(SUMMARY_SOURCES) $(LDLIBS) -o $(SUMMARY_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(OWNER_SOURCES) $(LDLIBS) -o $(OWNER_BIN)
@@ -72,7 +76,7 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SCREEN_SOURCES) $(LDLIBS) -o $(SCREEN_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SERVICE_LOOP_SOURCES) $(LDLIBS) -o $(SERVICE_LOOP_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIVE_INTEGRATION_CPPFLAGS) $(LIVE_INTEGRATION_SOURCES) $(LDLIBS) -o $(LIVE_INTEGRATION_BIN)
-	@set -e; trap 'rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); ./$(REPAIR_BIN); ./$(PUBLISH_BIN); ./$(SUMMARY_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(LIVE_INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); ./$(SERVICE_LOOP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
+	@set -e; trap 'rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); ./$(REPAIR_BIN); ./$(REPAIR_FIFO_RACE_BIN); ./$(PUBLISH_BIN); ./$(SUMMARY_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(LIVE_INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); ./$(SERVICE_LOOP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
 
 clean:
-	rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(FLOW_BIN) $(RUNTIME_BIN) $(INTEGRATION_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
+	rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(FLOW_BIN) $(RUNTIME_BIN) $(INTEGRATION_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
