@@ -80,6 +80,18 @@ separately inspect/recover the prior journal; do not blindly re-append.
 
 ## Verification
 
+For the no-mock real-source integration fixture alone, run
+`make -C apps/bike/record integration` on a complete host checkout.
+It now covers pre-existing GPX and summary collisions after a live runtime
+stop: the journal must remain finished/inspectable, occupied output bytes
+must not change, no pending output is left behind and the failed runtime
+must refuse another stop. The GPX-versus-summary conflict branches
+intentionally differ: a sidecar collision may leave a successfully published
+GPX. Inspect files after a failure rather than replaying stop/recovery blindly.
+
+This standalone target is not evidence of a passing integration run. It
+remains unexecuted until source access is available to the host compiler.
+
 Run `make -C apps/bike/record test`. Strict C99 tests cover filtering,
 pause-induced segmentation, checkpoint cadence, explicit checkpoint,
 exclusive name/symlink protection, interrupted tails, checksum corruption,

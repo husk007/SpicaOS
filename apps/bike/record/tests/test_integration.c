@@ -366,6 +366,65 @@ static void runtime_real_lifecycle(void)
     fixture_close(&f);
 }
 
+/* A failed last-mile publication may already have produced a durable
+ * journal or GPX. Neither collision may overwrite a pre-existing file nor
+ * grant the runtime a second stop attempt without a fresh inspection. */
+static void runtime_publication_conflicts(void)
+{
+    static const char *const occupied[] = {"ride.gpx", "ride.summary"};
+    size_t i;
+    for (i = 0u; i < sizeof(occupied) / sizeof(occupied[0]); ++i) {
+        fixture_t f;
+        spica_record_runtime_t runtime;
+        spica_record_probe_t probe;
+        spica_ride_config_t ride = spica_ride_default_config();
+        spica_gpx_config_t gpx = spica_gpx_default_config();
+        spica_gps_fix_t point = fix_at(INT64_C(1700000000000), 52.0);
+        char protected_text[64];
+        int fd;
+
+        fixture_open(&f);
+        spica_record_runtime_init(&runtime);
+        assert(spica_record_runtime_scan(&runtime, f.fd, "ride.srl").code ==
+               SPICA_STORE_MISSING);
+        assert(spica_record_runtime_new_ride(&runtime, "ride.srl",
+            "ride.gpx", "ride.summary", false, &ride, &gpx, 1000u,
+            100u).code == SPICA_OK);
+        assert(spica_record_runtime_fix(&runtime, &point, 1500u).code ==
+               SPICA_OK);
+
+        fd = openat(f.fd, occupied[i],
+                    O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
+        assert(fd >= 0);
+        assert(write(fd, "existing", 8u) == 8);
+        assert(close(fd) == 0);
+
+        assert(spica_record_runtime_stop(&runtime, 2000u).code ==
+               SPICA_ERR_IO);
+        assert(runtime.state == SPICA_RUNTIME_FAILED);
+        assert(spica_record_probe(f.fd, "ride.srl", &probe).code ==
+               SPICA_STORE_OK);
+        assert(probe.finished && probe.points == 1u);
+        assert(file_text(f.fd, occupied[i], protected_text,
+                         sizeof(protected_text)) == 8u);
+        assert(strcmp(protected_text, "existing") == 0);
+        if (i == 0u) {
+            assert(!exists(f.fd, "ride.summary"));
+        } else {
+            char xml[4096];
+            assert(exists(f.fd, "ride.gpx"));
+            (void)file_text(f.fd, "ride.gpx", xml, sizeof(xml));
+            assert(strstr(xml, "</gpx>") != NULL);
+        }
+        assert(!exists(f.fd, ".ride.gpx.pending"));
+        assert(!exists(f.fd, ".ride.summary.pending"));
+        assert(spica_record_runtime_stop(&runtime, 2001u).code ==
+               SPICA_ERR_INVALID);
+        assert(runtime.state == SPICA_RUNTIME_FAILED);
+        fixture_close(&f);
+    }
+}
+
 int main(void)
 {
     normal_finish();
@@ -374,6 +433,7 @@ int main(void)
     changed_snapshot_and_corruption();
     preflight_conflict();
     runtime_real_lifecycle();
+    runtime_publication_conflicts();
     puts("Spica GPX real-module restart/integrity integration: PASS");
     return 0;
 }
