@@ -423,6 +423,19 @@ Clang ASan/UBSan runs and Clang static analysis with a locally authored
 real-source integration binary were not run: private checkout still
 fails github.com DNS. No CI, ARM or device evidence is claimed. Physical operations remain MANUAL.
 
+Sixteenth coherent subpackage (2026-10-24): the existing real-module
+integration fixture now also injects GPX and summary destination collisions
+during live-runtime stop. It asserts a finished intact source journal,
+no-clobber behavior for existing destination bytes, clean pending names,
+correctly partial GPX+summary outcomes and terminal failure/no blind stop
+retry. A standalone `make -C apps/bike/record integration` target enables
+focused linked execution on a complete host checkout. The new assertions
+passed GCC/Clang C99 syntax validation only against a thin API-compatible
+declaration shim; the real-source executable and full `make check` remain
+UNEXECUTED because the container cannot access the private checkout over DNS.
+No Actions, ARM, microSD or physical phone evidence is claimed. This is an
+added regression guard, not a claim that runtime integration has passed.
+
 Remaining agent TODO in WP-1-02: execute the actual linked integration
 fixture and full checks on a complete checkout, fix any discoveries, and
 connect the hand-off to a concrete simulated SpicaBike runtime loop/UI
