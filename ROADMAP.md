@@ -495,6 +495,21 @@ code is not a phone startup hook: verified GT-I5700 key/framebuffer/GPS/
 microSD adapters and ARM/physical power-loss evidence remain MANUAL.
 No destructive phone modification is authorized. WP remains PARTIAL.
 
+Twentieth coherent subpackage (2026-10-24): service-backed logical
+input uses the validated current service clock for the recorder's
+start/continue timestamp, even if a queued key event is older; future
+key events remain rejected. The GPS bridge no longer silently accepts
+unexpected owner errors or an already-FAILED runtime. Filtered/rejected
+GPS samples (INVALID/AGAIN) may still leave a healthy ride recording.
+Deterministic queued-consent, future-key and fail-closed GPS regressions
+were added to the existing host service-loop fixture. GCC/Clang strict
+C99, Clang ASan, UBSan and static analysis passed for the Git-blob-matched
+source/fixture using a minimal service/record declaration shim, **not**
+the complete repository dependency graph. Full in-repo make test and
+make check remain unexecuted because this host cannot resolve github.com;
+GitHub Actions intentionally skipped because quota is exhausted. No ARM,
+microSD or physical GT-I5700 evidence is claimed. WP-1-02 stays PARTIAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
