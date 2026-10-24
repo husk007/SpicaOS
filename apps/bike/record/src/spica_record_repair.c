@@ -58,9 +58,10 @@ spica_store_status_t spica_record_repair_tail(int dirfd, const char *name,
     if (original.st_size < 0 || (uint64_t)original.st_size != expected_total_bytes)
         return busy();
 
-    /* O_NOFOLLOW, no O_CREAT: a missing/moved file is never recreated.
-     * Require a nonblocking single-writer lock, as in clean resume. */
-    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | O_CLOEXEC);
+    /* The name can be swapped to a FIFO after fstatat; O_NONBLOCK avoids
+     * waiting for a reader before fstat rejects the changed inode. Never
+     * create/follow a target, and still require a cooperative writer lock. */
+    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) return spica_store_from_errno(errno);
     if (flock(fd, LOCK_EX | LOCK_NB) < 0) {
         err = errno;
