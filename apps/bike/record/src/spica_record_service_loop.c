@@ -188,6 +188,29 @@ spica_result_t spica_record_service_loop_step(
     return processed ? SPICA_OK : SPICA_ERR_AGAIN;
 }
 
+/* Explicit owner-requested safe stop after a service/clock/display fault.
+ * The fault latch prevents normal event replay, but must not prevent the
+ * caller from closing an unfinished journal without finalizing a GPX.
+ * No automatic recovery/cleanup, and no second attempt after a close error. */
+spica_result_t spica_record_service_loop_interrupt(spica_record_service_loop_t *loop)
+{
+    spica_owner_result_t owner;
+    spica_result_t result;
+    if (loop == NULL || !loop->started || loop->services == NULL ||
+        loop->flow == NULL ||
+        loop->flow->runtime.state != SPICA_RUNTIME_RECORDING)
+        return SPICA_ERR_INVALID;
+    owner = spica_record_runtime_interrupt(&loop->flow->runtime);
+    if (owner.code != SPICA_OK ||
+        loop->flow->runtime.state != SPICA_RUNTIME_INTERRUPTED) {
+        loop->faulted = true;
+        return owner.code == SPICA_OK ? SPICA_ERR_IO : owner.code;
+    }
+    result = show_if_changed(loop);
+    if (result != SPICA_OK) loop->faulted = true;
+    return result;
+}
+
 void spica_record_service_loop_stop(spica_record_service_loop_t *loop)
 {
     if (loop == NULL || !loop->started) return;

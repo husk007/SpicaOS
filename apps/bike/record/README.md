@@ -465,3 +465,16 @@ runtime underneath the **real** flow and software renderer. The test can
 optionally emit a 320x480 P6 preview with `--ppm` when built separately.
 This is NOT a target framebuffer/input/microSD path or a verified physical
 phone boot UI. Tests do not imply successful cross-build or on-device safety.
+
+## Explicit interrupted-journal shutdown after service faults (WP-1-02)
+
+`spica_record_service_loop_interrupt` is an explicit owner action, not a
+background recovery policy. When a GPS/clock/input/display service faults
+while a ride is still RECORDING, the regular step function is latched off,
+but the caller may request a one-shot close of the unfinished GPX journal
+before stopping services. The journal is preserved: no GPX footer, no
+publication and no silent recovery. A failed close is terminal and requires
+file inspection, not a blind second call. A display redraw may fail *after*
+a successful journal close; inspect runtime INTERRUPTED versus FAILED to
+understand whether the recorder is still live. This API assumes a borrowed
+valid directory and does not assert GT-I5700 microSD behavior.

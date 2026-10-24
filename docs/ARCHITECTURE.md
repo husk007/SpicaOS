@@ -335,3 +335,15 @@ and its GPS bridge distinguishes benign rejected samples from an actual
 FAILED runtime or unexpected error; those faults stop further dispatch.
 This change does not strengthen microSD durability or establish a
 device-specific service implementation.
+
+## Explicit service-fault interruption boundary (WP-1-02 partial)
+
+The service-backed host loop latches normal input/GPS dispatch after a
+service failure, but exposes a separate owner-requested
+`spica_record_service_loop_interrupt` operation while the runtime is still
+RECORDING. It invokes the one-shot recorder interruption without publishing,
+truncating or repairing a journal, then best-effort redraws the status page.
+A recorder close error is terminal. A display error can be returned after the
+journal has already closed, distinguished by INTERRUPTED runtime state.
+Service teardown remains caller-owned. This is host-service policy, not
+physical GT-I5700 fault/durability evidence.

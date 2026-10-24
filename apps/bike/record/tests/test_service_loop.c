@@ -7,7 +7,8 @@
 static uint16_t pixels[320u * 480u];
 static unsigned frames, navigation, confirmations, stops, fixes, ticks, calls, service_starts, service_stops;
 static bool writable, display_works, gps_ready;
-static bool gps_fails, runtime_fail_on_fix;
+static bool gps_fails, runtime_fail_on_fix, interrupt_fails;
+static unsigned interruptions;
 static spica_result_t next_fix_result;
 static uint64_t now_ms;
 static spica_input_event_t events[32];
@@ -90,6 +91,17 @@ spica_owner_result_t spica_record_runtime_tick(spica_record_runtime_t *r,uint64_
     return (spica_owner_result_t){.code=SPICA_OK};
 }
 
+spica_owner_result_t spica_record_runtime_interrupt(spica_record_runtime_t *r)
+{
+    ++interruptions;
+    if (interrupt_fails) {
+        r->state = SPICA_RUNTIME_FAILED;
+        return (spica_owner_result_t){.code=SPICA_ERR_IO};
+    }
+    r->state = SPICA_RUNTIME_INTERRUPTED;
+    return (spica_owner_result_t){.code=SPICA_OK};
+}
+
 static spica_result_t mock_start_all(spica_services_t *s)
 {
     assert(s == &services);
@@ -158,7 +170,8 @@ static void initialize(void)
     event_count = event_index = 0u;
     service_starts = service_stops = 0u;
     writable = display_works = true;
-    gps_ready = gps_fails = runtime_fail_on_fix = false;
+    gps_ready = gps_fails = runtime_fail_on_fix = interrupt_fails = false;
+    interruptions = 0u;
     next_fix_result = SPICA_OK;
     now_ms = 1000u;
     services.clock.ctx = &flow;
@@ -330,6 +343,54 @@ static void test_fix_error_is_not_masked(void)
     spica_record_service_loop_stop(&loop);
 }
 
+/* A service fault must not force an abandoned live journal. The caller may
+ * explicitly close it once, without a footer or a surprise retry. A failed
+ * close and a post-close display failure remain distinguishable by state. */
+static void test_explicit_interrupt_after_service_fault(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_fails = true;
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(interruptions == 1u && frames == 2u);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(interruptions == 1u);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(interruptions == 0u);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    interrupt_fails = true;
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_FAILED);
+    assert(interruptions == 1u);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(interruptions == 1u);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    display_works = false;
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_IO);
+    assert(flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(loop.faulted && interruptions == 1u);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(interruptions == 1u);
+    spica_record_service_loop_stop(&loop);
+}
+
 int main(void)
 {
     test_choice_and_ride();
@@ -338,6 +399,7 @@ int main(void)
     test_runtime_io_halts_and_no_retry();
     test_queued_input_uses_service_clock();
     test_fix_error_is_not_masked();
+    test_explicit_interrupt_after_service_fault();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }

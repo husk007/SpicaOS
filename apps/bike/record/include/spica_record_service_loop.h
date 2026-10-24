@@ -42,6 +42,14 @@ spica_result_t spica_record_service_loop_start(
 spica_result_t spica_record_service_loop_step(
     spica_record_service_loop_t *loop);
 
+/* Explicit owner action, also permitted after a sticky service fault while
+ * runtime is still RECORDING. Closes the unfinished journal without a GPX
+ * footer/publication or destructive device access. Does NOT stop services.
+ * A failed close is terminal; do not retry blindly. Display failure after
+ * a successful close can return an error even though state is INTERRUPTED. */
+spica_result_t spica_record_service_loop_interrupt(
+    spica_record_service_loop_t *loop);
+
 void spica_record_service_loop_stop(spica_record_service_loop_t *loop);
 
 #endif
