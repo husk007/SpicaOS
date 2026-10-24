@@ -69,3 +69,25 @@ harness under GCC/Clang, ASan, UBSan and Clang static analysis.
 That harness did not compile the repository's complete storage source;
 the committed regression, complete GPX host integration and root
 `make check` still need an accessible checkout.
+
+## Lock-guarded explicit SRL1 tail recovery (WP-1-02)
+
+The generic `spica_store_log_recover` can discard bytes and therefore now
+requires a single-link ordinary journal and a nonblocking exclusive
+`flock`. It scans the checksum-verified prefix before opening for writing,
+then rechecks file identity, path identity, size and the checksum scan under
+the lock before truncating only the trailing incomplete record. A held writer
+lock or hard-link alias returns `BUSY` and leaves bytes untouched. A torn
+file with **zero verified records** is classified as `CORRUPT` rather than
+being silently truncated to empty. The caller's `good_end` output is
+cleared on failures, including uncertain durability.
+
+Locks are cooperative and cannot protect against a deliberately uncooperative
+writer. This low-level SRL1 operation checks record checksums, **not** GPX
+payload semantics. For SpicaBike recording, use the separate read-only GPX
+probe and explicitly authorized GPX repair workflow instead of treating
+this generic helper as owner consent. Local POSIX lock/link behavior was
+tested with GCC, Clang, ASan, UBSan and Clang analyzer; this repository's
+new test case and full `make check` were **not executed** because a complete
+private checkout remained unreachable from the execution container.
+Physical microSD durability is still MANUAL.

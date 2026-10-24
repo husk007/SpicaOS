@@ -333,25 +333,102 @@ spica_store_status_t spica_store_log_close(spica_store_log_t *log)
     return close(fd) < 0 ? spica_store_from_errno(errno) : result(SPICA_STORE_OK, 0);
 }
 
+/* Recovery is the ONLY generic SRL1 operation that discards bytes.
+ * Preserve the verified prefix only after cooperative writer exclusion,
+ * stable inode/name/size checks and a second checksum scan under the lock.
+ * Never erase an all-unverified file. GPX journals additionally require
+ * the GPX-semantic, explicit owner-authorized repair API. */
+static bool same_recover_file(const struct stat *a, const struct stat *b)
+{
+    return S_ISREG(a->st_mode) && S_ISREG(b->st_mode) &&
+           a->st_nlink == 1 && b->st_nlink == 1 &&
+           a->st_size >= 0 && a->st_size == b->st_size &&
+           a->st_dev == b->st_dev && a->st_ino == b->st_ino;
+}
+
 spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
                                              uint64_t *good_end)
 {
     spica_store_status_t r;
-    size_t count;
-    int fd;
+    struct stat initial, opened, named, current;
+    uint64_t inspected_end = 0u, locked_end = 0u;
+    size_t inspected_records = 0u, locked_records = 0u;
+    int fd, err;
+
     if (!valid_dir(dirfd) || !valid_name(name) || !good_end)
         return result(SPICA_STORE_INVALID, 0);
-    /* Explicit tail recovery must not hang on a special-file name. */
-    fd = openat(dirfd, name,
-                O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
-    if (fd < 0) return spica_store_from_errno(errno);
-    r = scan_fd(fd, good_end, &count);
-    if (r.code == SPICA_STORE_TORN_TAIL) {
-        if (ftruncate(fd, (off_t)*good_end) < 0) r = spica_store_from_errno(errno);
-        else if (fsync(fd) < 0) r = spica_store_from_errno(errno);
-        else if (fsync(dirfd) < 0) r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
-        else r = result(SPICA_STORE_OK, 0);
+    *good_end = 0u;
+    if (fstatat(dirfd, name, &initial, AT_SYMLINK_NOFOLLOW) < 0)
+        return spica_store_from_errno(errno);
+    if (!S_ISREG(initial.st_mode) || initial.st_size < 0)
+        return result(SPICA_STORE_INVALID, 0);
+    if (initial.st_nlink != 1)
+        return result(SPICA_STORE_BUSY, EBUSY);
+
+    r = spica_store_log_scan(dirfd, name, &inspected_end, &inspected_records);
+    if (r.code == SPICA_STORE_OK) {
+        *good_end = inspected_end; /* Already clean: no mutation needed. */
+        return r;
     }
-    if (close(fd) < 0 && r.code == SPICA_STORE_OK) r = spica_store_from_errno(errno);
+    if (r.code != SPICA_STORE_TORN_TAIL) return r;
+    if (inspected_records == 0u || inspected_end == 0u)
+        return result(SPICA_STORE_CORRUPT, 0);
+
+    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0) return spica_store_from_errno(errno);
+    if (flock(fd, LOCK_EX | LOCK_NB) < 0) {
+        err = errno;
+        r = (err == EWOULDBLOCK || err == EAGAIN) ?
+            result(SPICA_STORE_BUSY, err) : spica_store_from_errno(err);
+        goto done;
+    }
+    if (fstat(fd, &opened) < 0 ||
+        fstatat(dirfd, name, &named, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno);
+        goto done;
+    }
+    if (!same_recover_file(&initial, &opened) ||
+        !same_recover_file(&opened, &named)) {
+        r = result(SPICA_STORE_BUSY, EBUSY);
+        goto done;
+    }
+
+    r = scan_fd(fd, &locked_end, &locked_records);
+    if (r.code != SPICA_STORE_TORN_TAIL ||
+        locked_end != inspected_end || locked_records != inspected_records) {
+        if (r.code == SPICA_STORE_OK || r.code == SPICA_STORE_TORN_TAIL)
+            r = result(SPICA_STORE_BUSY, EBUSY);
+        goto done;
+    }
+    if ((uint64_t)(off_t)locked_end != locked_end) {
+        r = result(SPICA_STORE_INVALID, 0);
+        goto done;
+    }
+    if (fstat(fd, &current) < 0 ||
+        fstatat(dirfd, name, &named, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno);
+        goto done;
+    }
+    if (!same_recover_file(&opened, &current) ||
+        !same_recover_file(&opened, &named)) {
+        r = result(SPICA_STORE_BUSY, EBUSY);
+        goto done;
+    }
+
+    if (ftruncate(fd, (off_t)locked_end) < 0)
+        r = spica_store_from_errno(errno);
+    else if (fsync(fd) < 0)
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    else if (fsync(dirfd) < 0)
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    else {
+        r = result(SPICA_STORE_OK, 0);
+        *good_end = locked_end;
+    }
+done:
+    if (close(fd) < 0 && r.code == SPICA_STORE_OK) {
+        *good_end = 0u;
+        r = spica_store_from_errno(errno);
+    }
     return r;
 }

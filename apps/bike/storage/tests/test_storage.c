@@ -182,6 +182,49 @@ static void test_nonregular_log_paths(int dirfd)
     assert(unlinkat(dirfd, "ride.fifo", 0) == 0);
 }
 
+/* Explicit generic recovery must not truncate an active, locked writer,
+ * a hard-linked alias, or an all-unverified torn file. Each refusal keeps
+ * exactly the original on-disk bytes and leaves the user's log untouched. */
+static void test_recover_writer_guard(int dirfd)
+{
+    spica_store_log_t writer = {.fd = -1, .dirfd = -1, .failed = false};
+    struct stat before, after;
+    uint64_t end = 999u;
+    size_t count = 0u;
+    int fd;
+
+    assert_ok(spica_store_log_create_new(&writer, dirfd, "guard.log"));
+    assert_ok(spica_store_log_append(&writer, "one", 3u));
+    assert_ok(spica_store_log_checkpoint(&writer));
+    assert(write(writer.fd, "SRL", 3u) == 3);
+    assert(fstat(writer.fd, &before) == 0);
+    assert(spica_store_log_recover(dirfd, "guard.log", &end).code ==
+           SPICA_STORE_BUSY);
+    assert(end == 0u);
+    assert(fstat(writer.fd, &after) == 0 && before.st_size == after.st_size);
+    assert_ok(spica_store_log_close(&writer));
+
+    assert(linkat(dirfd, "guard.log", dirfd, "alias.log", 0) == 0);
+    assert(spica_store_log_recover(dirfd, "guard.log", &end).code ==
+           SPICA_STORE_BUSY);
+    assert(fstatat(dirfd, "alias.log", &after, AT_SYMLINK_NOFOLLOW) == 0);
+    assert(after.st_size == before.st_size);
+    assert(unlinkat(dirfd, "alias.log", 0) == 0);
+    assert_ok(spica_store_log_recover(dirfd, "guard.log", &end));
+    assert(end == 13u);
+    assert_ok(spica_store_log_scan(dirfd, "guard.log", &end, &count));
+    assert(end == 13u && count == 1u);
+    assert(unlinkat(dirfd, "guard.log", 0) == 0);
+
+    fd = openat(dirfd, "unverified.log", O_WRONLY | O_CREAT | O_EXCL, 0600);
+    assert(fd >= 0 && write(fd, "SRL", 3u) == 3 && close(fd) == 0);
+    assert(spica_store_log_recover(dirfd, "unverified.log", &end).code ==
+           SPICA_STORE_CORRUPT);
+    assert(fstatat(dirfd, "unverified.log", &after, AT_SYMLINK_NOFOLLOW) == 0);
+    assert(after.st_size == 3);
+    assert(unlinkat(dirfd, "unverified.log", 0) == 0);
+}
+
 int main(void)
 {
     char template_dir[] = "/tmp/spica-storage-XXXXXX";
@@ -195,6 +238,7 @@ int main(void)
     test_log(dirfd);
     test_new_log_exclusive(dirfd);
     test_nonregular_log_paths(dirfd);
+    test_recover_writer_guard(dirfd);
     assert(close(dirfd) == 0);
     assert(rmdir(dir) == 0);
     puts("Spica storage host tests: OK");
