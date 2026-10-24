@@ -727,3 +727,34 @@ GitHub Actions intentionally not run (quota). No ARM cross-build, phone
 framebuffer/input/GPS adapter, microSD power-loss, GT-I5700 installation
 or recovery evidence is claimed. Next: real checkout integration and
 repair, keeping physical/destructive acceptance MANUAL.
+
+## WP-1-02 — Service-loop clock provenance / terminal GPS faults (2026-10-24)
+
+Status: **PARTIAL**. The service-backed startup loop now copies a validated
+input event and substitutes the authoritative monotonic time returned by its
+clock service before dispatching a new/continued ride decision. This keeps
+an old queued CONFIRM from backdating an initial journal checkpoint; future
+events and clock rollback still fail closed. Recording now exposes unexpected
+GPS owner errors or a runtime entering FAILED instead of reporting success
+and continuing. Ordinary rejected GPS fixes (INVALID/AGAIN) remain
+nonterminal while the runtime itself stays healthy. No new hardware,
+storage path, journal format or implicit recovery policy is introduced.
+
+**Actually executed** on an isolated local copy byte-identical to the
+new GitHub blob sources/tests: GCC C99 -Wall -Wextra -Werror -pedantic -O2
+compile+run PASS, Clang C99 compile+run PASS, independent Clang
+AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS, and
+clang --analyze PASS. The fixture covers input queued before clock
+advancement, release-separated consent, future-key refusal, unexpected
+non-I/O GPS failure, a FAILED runtime, a terminal AGAIN-to-IO conversion,
+and nonterminal rejected fixes. Only required service/record types
+and callbacks were supplied through a locally authored
+**contract-equivalent header shim**; the full repository was not compiled.
+
+**Not executed:** full actual-header make -C apps/bike/record test,
+all-real-source POSIX GPX/restart integration, repository make check,
+ARM cross-build, microSD power-loss or physical GT-I5700 checks. An
+attempted git ls-remote could not resolve github.com; GitHub Actions
+were intentionally not invoked (quota). The next agent-actionable work
+is an actual checkout-based integration run and any fixes it exposes,
+without guessing physical adapter paths.

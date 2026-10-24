@@ -71,6 +71,7 @@ static spica_result_t accept_input(spica_record_service_loop_t *loop,
     spica_record_runtime_state_t state = loop->flow->runtime.state;
     spica_result_t result;
     spica_storage_info_t info;
+    spica_input_event_t clocked_event;
     unsigned action;
 
     if (event->action < SPICA_INPUT_START_STOP ||
@@ -91,7 +92,12 @@ static spica_result_t accept_input(spica_record_service_loop_t *loop,
             if (result != SPICA_OK) return result;
             if (!info.available || info.read_only) return SPICA_ERR_UNAVAILABLE;
         }
-        return spica_record_flow_input(loop->flow, event, loop->request);
+        /* An input may have sat in a replay/driver queue. The ride journal
+         * must begin at the validated service clock, not at queue time. */
+        clocked_event = *event;
+        clocked_event.monotonic_ms = now_ms;
+        return spica_record_flow_input(loop->flow, &clocked_event,
+                                       loop->request);
     }
     if (state == SPICA_RUNTIME_RECORDING &&
         event->action == SPICA_INPUT_START_STOP) {
@@ -148,12 +154,18 @@ spica_result_t spica_record_service_loop_step(
         if (result == SPICA_OK) {
             owner = spica_record_runtime_fix(&loop->flow->runtime, &fix,
                                               now_ms);
-            if (owner.code == SPICA_ERR_IO) {
+            /* INVALID can mean a rejected GPS sample. Other unexpected
+             * errors, or a runtime that has entered FAILED, must be visible
+             * to the caller and must never be retried by this loop. */
+            if (loop->flow->runtime.state == SPICA_RUNTIME_FAILED ||
+                (owner.code != SPICA_OK && owner.code != SPICA_ERR_AGAIN &&
+                 owner.code != SPICA_ERR_INVALID)) {
                 (void)show_if_changed(loop);
                 loop->faulted = true;
-                return owner.code;
+                return (owner.code == SPICA_OK || owner.code == SPICA_ERR_AGAIN) ?
+                       SPICA_ERR_IO : owner.code;
             }
-            processed = true;
+            processed = owner.code == SPICA_OK;
         } else if (result != SPICA_ERR_AGAIN && result != SPICA_ERR_END) {
             loop->faulted = true;
             return result;

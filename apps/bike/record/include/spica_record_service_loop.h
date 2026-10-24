@@ -6,7 +6,10 @@
 
 /* Synchronous, bounded host/service adapter. The caller owns the already
  * scanned flow, journal directory, choice request, RGB565 pixels and service
- * adapters. No hardware paths or automatic journal recovery are inferred. */
+ * adapters. Queued input is checked against the service clock; explicit
+ * actions use that validated clock (not an older key-event timestamp).
+ * Terminal runtime/GPS faults remain one-shot. No hardware paths or
+ * automatic journal recovery are inferred. */
 typedef struct {
     spica_services_t *services;
     spica_record_flow_t *flow;

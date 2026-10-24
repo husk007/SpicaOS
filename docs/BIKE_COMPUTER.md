@@ -354,3 +354,9 @@ fresh START_STOP press explicitly stops it. Display redraws follow
 state changes rather than every GPS sample. Missing/read-only storage
 blocks authorization and service failure stops further autonomous
 mutations. This is host simulation behavior only, not on-phone evidence.
+
+The host service loop timestamps confirmed startup actions with the
+current validated service clock, not a potentially older queued key
+timestamp. Recording faults are surfaced as terminal instead of silently
+accepting failed GPS owner operations; ordinary filtered fixes are
+nonterminal. This remains host-tested policy, not a device binding.

@@ -7,7 +7,8 @@
 static uint16_t pixels[320u * 480u];
 static unsigned frames, navigation, confirmations, stops, fixes, ticks, calls, service_starts, service_stops;
 static bool writable, display_works, gps_ready;
-static bool gps_fails;
+static bool gps_fails, runtime_fail_on_fix;
+static spica_result_t next_fix_result;
 static uint64_t now_ms;
 static spica_input_event_t events[32];
 static unsigned event_count, event_index;
@@ -37,6 +38,8 @@ spica_result_t spica_record_flow_input(spica_record_flow_t *f,
     const spica_input_event_t *e,const spica_record_flow_request_t *r)
 {
     assert(r == &request);
+    /* A delayed input may be queued, but the recorder starts at clock time. */
+    assert(e->monotonic_ms == now_ms);
     if (f->dispatched || f->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE)
         return SPICA_ERR_INVALID;
     if (e->action == SPICA_INPUT_PAGE_NEXT) {
@@ -73,7 +76,12 @@ spica_owner_result_t spica_record_runtime_fix(spica_record_runtime_t *r,
 {
     assert(r->state == SPICA_RUNTIME_RECORDING && f->valid && t == now_ms);
     ++fixes;
-    return (spica_owner_result_t){.code=SPICA_OK};
+    if (runtime_fail_on_fix) {
+        r->state = SPICA_RUNTIME_FAILED;
+        return (spica_owner_result_t){.code=next_fix_result == SPICA_OK ?
+                                      SPICA_ERR_INVALID : next_fix_result};
+    }
+    return (spica_owner_result_t){.code=next_fix_result};
 }
 spica_owner_result_t spica_record_runtime_tick(spica_record_runtime_t *r,uint64_t t)
 {
@@ -150,7 +158,8 @@ static void initialize(void)
     event_count = event_index = 0u;
     service_starts = service_stops = 0u;
     writable = display_works = true;
-    gps_ready = gps_fails = false;
+    gps_ready = gps_fails = runtime_fail_on_fix = false;
+    next_fix_result = SPICA_OK;
     now_ms = 1000u;
     services.clock.ctx = &flow;
     services.clock.monotonic_ms = clock_read;
@@ -244,12 +253,91 @@ static void test_no_mutation_on_display_fault(void)
     assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_ERR_IO);
     assert(!loop.started && service_stops==1u && confirmations==0u);
 }
+
+/* Old buffered keys do not backdate the first checkpoint. The service clock
+ * (not the input queue timestamp) is authoritative for a new ride. */
+static void test_queued_input_uses_service_clock(void)
+{
+    initialize();
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    enqueue(SPICA_INPUT_CONFIRM,true,false);
+    now_ms = 2000u;
+    consume(); assert(confirmations==1u && !flow.dispatched);
+    enqueue(SPICA_INPUT_CONFIRM,false,false);
+    consume();
+    enqueue(SPICA_INPUT_CONFIRM,true,false);
+    now_ms = 3000u;
+    consume();
+    assert(confirmations==2u && flow.dispatched);
+    assert(flow.runtime.state==SPICA_RUNTIME_RECORDING);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    enqueue(SPICA_INPUT_CONFIRM,true,false);
+    events[0].monotonic_ms = now_ms + 1u;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(loop.faulted && confirmations==0u && !flow.dispatched);
+    spica_record_service_loop_stop(&loop);
+}
+
+/* Non-I/O owner failures must not be silently reported as success. A GPX
+ * validation rejection alone remains nonfatal, but a FAILED runtime is not. */
+static void test_fix_error_is_not_masked(void)
+{
+    initialize();
+    flow.runtime.state=SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_ready=true;
+    next_fix_result=SPICA_ERR_UNAVAILABLE;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_UNAVAILABLE);
+    assert(loop.faulted && fixes==1u && ticks==0u);
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(fixes==1u);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    flow.runtime.state=SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_ready=true;
+    runtime_fail_on_fix=true;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(loop.faulted && flow.runtime.state==SPICA_RUNTIME_FAILED);
+    assert(frames==2u && fixes==1u && ticks==0u);
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(fixes==1u);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    flow.runtime.state=SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_ready=true;
+    next_fix_result=SPICA_ERR_INVALID;
+    consume();
+    assert(!loop.faulted && flow.runtime.state==SPICA_RUNTIME_RECORDING);
+    assert(fixes==1u && ticks==1u);
+    spica_record_service_loop_stop(&loop);
+
+    initialize();
+    flow.runtime.state=SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_ready=true;
+    runtime_fail_on_fix=true;
+    next_fix_result=SPICA_ERR_AGAIN;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state==SPICA_RUNTIME_FAILED);
+    assert(ticks==0u);
+    spica_record_service_loop_stop(&loop);
+}
+
 int main(void)
 {
     test_choice_and_ride();
     test_readonly_clock_and_canvas();
     test_no_mutation_on_display_fault();
     test_runtime_io_halts_and_no_retry();
+    test_queued_input_uses_service_clock();
+    test_fix_error_is_not_masked();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }

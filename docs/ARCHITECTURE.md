@@ -327,3 +327,11 @@ decisions. The caller supplies all directories, filenames and pixels.
 Stopping services is not a GPX commit: the caller must explicitly
 stop or interrupt any live recording first. None of this establishes
 a verified GT-I5700 display, keypad, GPS or microSD binding.
+
+The service-backed startup loop uses a validated monotonic clock sample
+for a confirmed ride action, even when its logical input event sat in a
+host/input replay queue. It rejects events claiming a future timestamp,
+and its GPS bridge distinguishes benign rejected samples from an actual
+FAILED runtime or unexpected error; those faults stop further dispatch.
+This change does not strengthen microSD durability or establish a
+device-specific service implementation.
