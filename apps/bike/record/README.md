@@ -613,3 +613,21 @@ a compiled full checkout. The in-repository test targets, root `make check`,
 cross-build, device and microSD power-loss tests remain unexecuted; the
 isolated container still cannot resolve github.com and GitHub Actions
 were intentionally skipped due to quota.
+
+### Nonblocking authorized tail-repair open and deterministic FIFO-swap test
+
+The explicit, owner-approved `spica_record_repair_tail` must never block
+while opening a journal name that could have changed after inspection.
+Its `O_RDWR | O_NOFOLLOW | O_NONBLOCK` open is nonblocking even if an
+unpaired FIFO replaces a formerly regular file between `fstatat` and
+`openat`. The subsequent cooperative lock and inode/name/type revalidation
+reject a changed file; it is **not** a reason to bypass explicit owner
+consent or to repair an unrelated path.
+
+`make -C apps/bike/record test` includes a GNU/Linux-only linker-wrapped
+`openat` race fixture. The fixture runs the real repair translation unit
+against stubbed semantic-probe/errno dependencies, swaps the journal name
+at the open boundary, checks that `O_NONBLOCK` was used, and confirms that
+the original file is not truncated. The wrapper returns early if the flag is
+absent so a regression fails rather than leaving a hanging test process.
+This host simulation is not physical GT-I5700 or microSD evidence.

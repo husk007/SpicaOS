@@ -763,6 +763,18 @@ repository test and full make check have **not** run because the private
 checkout is inaccessible over DNS; no CI, cross-build or device evidence.
 WP-1-02 remains PARTIAL; next step is real-source integrated host execution.
 
+Repository hardening (2026-10-24): explicit owner-approved torn-tail
+repair now uses a nonblocking O_NOFOLLOW open after preflight inspection, so
+a race replacing the journal name with an unpaired FIFO cannot hang before
+the locked inode check. A GNU/Linux host-only, linker-wrapped deterministic
+race fixture is included in the record package tests. The real repair C
+translation unit passed GCC/Clang, ASan, UBSan and static analysis in an
+isolated build with stubbed semantic probe and errno mapper; the original
+source was verified against its GitHub blob. The repository-wide tests and
+full linked-module integration were **not** run (container cannot resolve
+github.com). Actions remain disabled due to quota. This is not ARM/GT-I5700
+or physical microSD evidence. WP-1-02 remains PARTIAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
