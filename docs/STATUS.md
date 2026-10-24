@@ -835,3 +835,31 @@ capacity. No device writes occurred.
 Next: obtain a complete accessible checkout, link/run the real-module
 integration and simulated services/loop tests, then fix failures
 before closing WP-1-02. ARM and physical evidence remain MANUAL.
+
+## WP-1-02 — Guard reentrant SpicaBike service start (2026-10-24)
+
+Status: **PARTIAL**. A second `spica_record_service_loop_start` on an
+already-started loop now returns `SPICA_ERR_UNAVAILABLE` before clearing
+the loop or starting services again. This includes the fault-latched
+first-frame failure path with a live GPX journal; its recorder, service
+lifetime, and one-shot interruption path remain intact. Explicitly stopped
+loops and rolled-back non-recording startup failures may be started again.
+The caller must zero-initialize the loop before first use. The in-repo
+`test_service_loop.c` adds deterministic scenarios for live double-start,
+faulted live double-start, and safe retry after non-live rollback.
+
+**Actually executed locally:** an isolated, contract-equivalent C99 startup
+lifecycle fixture covering these three states: strict GCC and Clang
+compile/run PASS, separate Clang AddressSanitizer and UBSan PASS, and
+Clang static analyzer PASS. This fixture is **not** the complete
+`spica_record_service_loop.c` compiled against the actual project headers.
+The committed mock-service test additions were not executed in a full
+checkout.
+
+**Not executed:** actual-source `make -C apps/bike/record test`,
+`integration`, repository `make check`, ARM cross-build and physical
+GT-I5700/microSD power-loss tests. A direct GitHub clone still fails on
+host DNS resolution; GitHub Actions were deliberately skipped (quota).
+There are no automatic device writes or invented hardware bindings.
+Next: obtain a full checkout, execute and repair integrated tests, and
+keep ARM/device/recovery evidence MANUAL.
