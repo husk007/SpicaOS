@@ -188,15 +188,20 @@ background poller, device path or autonomous restart is added. The caller
 retains the one-writer guarantee; advisory locks do not prevent an unrelated
 process from writing without taking the same lock.
 
-Torn-tail, full-record corruption, finished journals, symlinks, invalid names
-and disappeared/changed files are refused. There is **no implicit truncate**.
+Torn-tail, full-record corruption, finished journals, symlinks, hard-linked
+journals (`st_nlink != 1`), invalid names and disappeared/changed files are
+refused. The hard-link count is checked before writable reopen and again
+under the nonblocking writer lock: a journal with multiple directory names
+may alias another owner's file and must not be continued in place. There is
+**no implicit truncate**.
 For explicit owner-authorized tail handling, use the separate
 `spica_record_repair_tail` contract below after GPX semantic inspection;
 never call generic Gate 0B recovery on an unverified GPX journal.
 
 `tests/test_resume.c` covers valid restart/segment boundary, double writer,
-completed/corrupt/torn journal refusal, manual torn-tail recovery, name/link
-rejection and preservation of the existing file on refusals. It is wired into
+completed/corrupt/torn journal refusal, manual torn-tail recovery,
+symlink/hard-link/name rejection and preservation of the existing file on
+refusals. It is wired into
 `make -C apps/bike/record test` and therefore the top-level `make check`.
 On 2026-10-23, strict GCC and Clang C99 builds, individual Clang ASan/UBSan
 and static analysis passed for the branch-matching restart source against a
