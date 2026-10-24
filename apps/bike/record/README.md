@@ -648,3 +648,23 @@ A regression test uses mocked service lifecycle failures and a second test
 checks the real journal/flow/GPX/storage modules with simulated failed GPS
 startup. This behavior does not infer a GT-I5700 service binding or physical
 microSD durability. Full linked-suite execution remains pending.
+
+
+## First-frame display failure: non-live rollback versus active journal
+
+The service loop now clears both started and services_started when its
+initial RGB565 presentation fails **before** any ride recording is active.
+All started service adapters are stopped, and a new start can be attempted
+with a working display. If an SRL1 writer already owns an unfinished ride,
+the failed frame instead retains running adapters and a fault latch: the
+caller must explicitly interrupt the journal, without synthesizing a GPX
+footer. A failing status redraw does not undo a successful interruption.
+
+The real-source simulator suite includes both paths, verifying complete
+non-live adapter rollback/restart and retention of an unfinished real journal
+after a live first-frame failure. The mock service-loop fixture also asserts
+the cleared start flag. These scenarios have **not been linked or run** on
+a complete checkout in this run (private GitHub checkout DNS failure);
+they are not physical GT-I5700/framebuffer/microSD evidence. Actions
+remain intentionally unused because the quota is exhausted.
+
