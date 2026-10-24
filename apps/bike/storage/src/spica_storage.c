@@ -211,7 +211,9 @@ spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
     int fd;
     if (!valid_dir(dirfd) || !valid_name(name) || !good_end || !records)
         return result(SPICA_STORE_INVALID, 0);
-    fd = openat(dirfd, name, O_RDONLY | O_NOFOLLOW);
+    /* Refuse FIFO/device paths without waiting for a reader or writer. */
+    fd = openat(dirfd, name,
+                O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) return spica_store_from_errno(errno);
     r = scan_fd(fd, good_end, records);
     if (close(fd) < 0 && r.code == SPICA_STORE_OK) r = spica_store_from_errno(errno);
@@ -264,7 +266,9 @@ static spica_store_status_t log_open_mode(spica_store_log_t *log, int dirfd,
     int fd;
     if (!log || log->fd != -1 || !valid_dir(dirfd) || !valid_name(name))
         return result(SPICA_STORE_INVALID, 0);
-    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | (create ? O_CREAT : 0), 0600);
+    /* The subsequent scan rejects nonregular nodes. Opening must not wait. */
+    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | O_NONBLOCK |
+                O_CLOEXEC | (create ? O_CREAT : 0), 0600);
     if (fd < 0) return spica_store_from_errno(errno);
     r = scan_fd(fd, &end, &count);
     if (r.code == SPICA_STORE_OK && lseek(fd, 0, SEEK_END) < 0)
@@ -337,7 +341,9 @@ spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
     int fd;
     if (!valid_dir(dirfd) || !valid_name(name) || !good_end)
         return result(SPICA_STORE_INVALID, 0);
-    fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW);
+    /* Explicit tail recovery must not hang on a special-file name. */
+    fd = openat(dirfd, name,
+                O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) return spica_store_from_errno(errno);
     r = scan_fd(fd, good_end, &count);
     if (r.code == SPICA_STORE_TORN_TAIL) {

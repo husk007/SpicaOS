@@ -50,3 +50,22 @@ cannot resolve the private GitHub checkout. Advisory locks assume
 cooperating writers; they do not defend against a malicious external
 process changing directory entries. ARM and phone microSD evidence remain
 MANUAL.
+
+## Nonblocking type checks for journal paths (WP-1-02)
+
+Existing journal scan, open/reopen and explicit torn-tail recovery open
+caller-relative names with `O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW` before
+checking for an ordinary file. This prevents an accidental FIFO path
+with no writer from hanging a host replay or recovery tool at open time.
+A nonregular opened object is rejected by the existing `fstat` guard;
+ordinary regular-file journal reads and writes retain their semantics.
+The test fixture uses a real local FIFO with a bounded alarm and asserts
+that no journal writer is installed or special-file bytes mutated.
+This does not add any GT-I5700 device path, change recovery consent or
+authorize destructive device operations.
+
+The FIFO-open behavior was confirmed by an isolated POSIX contract
+harness under GCC/Clang, ASan, UBSan and Clang static analysis.
+That harness did not compile the repository's complete storage source;
+the committed regression, complete GPX host integration and root
+`make check` still need an accessible checkout.

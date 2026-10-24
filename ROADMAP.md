@@ -734,6 +734,23 @@ for the private checkout. Actions skipped (quota). GT-I5700/microSD
 power-loss and install/recovery evidence remain MANUAL. WP-1-02 is
 PARTIAL; next scope is actual real-source host integration and fixes.
 
+Thirty-fourth coherent WP-1-02 subpackage (2026-10-24): generic
+SRL1 journal scan, open/reopen and explicit recovery now use
+`O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW` while opening caller-selected
+existing paths. An unwritten FIFO no longer blocks before the existing
+regular-file `fstat` check; ordinary files preserve the original
+checksummed-journal behavior. A bounded `mkfifoat` regression was added
+to the actual storage test source for scan/open/reopen/recovery.
+An isolated Linux/POSIX host contract harness confirmed the pre-fix
+blocking FIFO open (terminated by alarm) and nonblocking read/write opens,
+with GCC/Clang C99, separate ASan/UBSan and Clang analyzer PASS.
+The complete repository storage test, real-source record integration
+and root `make check` were NOT executed: github.com DNS still prevents
+fetching the private checkout into the host test container.
+GitHub Actions skipped (quota); no ARM/GT-I5700/microSD evidence.
+WP-1-02 remains PARTIAL. Next: run/fix actual linked GPX and root
+host tests when checkout is accessible; phone evidence stays MANUAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
