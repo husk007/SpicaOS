@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
@@ -215,6 +216,43 @@ spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
     r = scan_fd(fd, good_end, records);
     if (close(fd) < 0 && r.code == SPICA_STORE_OK) r = spica_store_from_errno(errno);
     return r;
+}
+
+/* GPX fresh rides must retain the SAME fd obtained by O_EXCL.
+ * Do not reserve, close and reopen a name: it can be replaced in between.
+ * This new empty journal needs no checksum scan. The advisory lock also
+ * excludes cooperating recovery/publication while the writer is live. */
+spica_store_status_t spica_store_log_create_new(spica_store_log_t *log,
+                                                int dirfd, const char *name)
+{
+    struct stat st;
+    spica_store_status_t r;
+    int fd, err;
+    if (!log || log->fd != -1 || !valid_dir(dirfd) || !valid_name(name))
+        return result(SPICA_STORE_INVALID, 0);
+    fd = openat(dirfd, name,
+                O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return spica_store_from_errno(errno);
+    if (flock(fd, LOCK_EX | LOCK_NB) < 0) {
+        err = errno;
+        r = (err == EWOULDBLOCK || err == EAGAIN) ?
+            result(SPICA_STORE_BUSY, err) : spica_store_from_errno(err);
+        (void)close(fd); /* Leave reserved name untouched for inspection. */
+        return r;
+    }
+    if (fstat(fd, &st) < 0) {
+        err = errno;
+        (void)close(fd);
+        return spica_store_from_errno(err);
+    }
+    if (!S_ISREG(st.st_mode) || st.st_nlink != 1) {
+        (void)close(fd);
+        return result(SPICA_STORE_BUSY, EBUSY);
+    }
+    log->fd = fd;
+    log->dirfd = dirfd; /* Borrowed; never close caller-owned directory. */
+    log->failed = false;
+    return result(SPICA_STORE_OK, 0);
 }
 
 static spica_store_status_t log_open_mode(spica_store_log_t *log, int dirfd,
