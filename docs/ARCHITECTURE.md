@@ -312,3 +312,18 @@ feed a future renderer without coupling crash-safe recording to UI or
 GT-I5700 adapters. Unfinished-journal abandonment uses a second consent;
 failed storage operations require a new inspection before a later retry.
 This is not a device boot hook or a completed screen implementation.
+
+## Service-backed startup/replay bridge (WP-1-02 partial)
+
+The bounded `spica_record_service_loop` composes the existing
+`spica_record_flow` and RGB565 status screen with the hardware-neutral
+Gate 0B service table. It starts and stops those services, polls one
+normalized key event and one GPS fix per host step, reads monotonic
+time, and presents a frame only after a meaningful screen transition.
+Inputs must include a release between fresh presses; read-only or
+unavailable storage prevents explicit CONFIRM. Faulted service state
+does not retry mutations; a new inspected flow is required for later
+decisions. The caller supplies all directories, filenames and pixels.
+Stopping services is not a GPX commit: the caller must explicitly
+stop or interrupt any live recording first. None of this establishes
+a verified GT-I5700 display, keypad, GPS or microSD binding.
