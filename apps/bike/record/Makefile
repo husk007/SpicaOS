@@ -15,6 +15,7 @@ INTEGRATION_BIN := tests/.spica-integration-test
 RUNTIME_BIN := tests/.spica-runtime-test
 FLOW_BIN := tests/.spica-flow-test
 SCREEN_BIN := tests/.spica-screen-test
+SERVICE_LOOP_BIN := tests/.spica-service-loop-test
 PROBE_SOURCES := src/spica_record_probe.c ../storage/src/spica_storage.c tests/test_probe.c
 SOURCES := src/spica_record.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_record.c
 RESUME_SOURCES := src/spica_record.c src/spica_record_resume.c src/spica_record_probe.c ../gpx/src/spica_gpx.c ../storage/src/spica_storage.c tests/test_resume.c
@@ -28,6 +29,7 @@ RUNTIME_SOURCES := src/spica_record_runtime.c tests/test_runtime.c
 FLOW_SOURCES := src/spica_record_flow.c tests/test_flow.c
 SCREEN_SOURCES := src/spica_record_flow.c src/spica_record_screen.c \
 	../render/src/spica_render.c tests/test_screen.c
+SERVICE_LOOP_SOURCES := src/spica_record_service_loop.c tests/test_service_loop.c
 
 # Full POSIX host integration: no mocked internal record/ride/GPX/storage APIs.
 INTEGRATION_SOURCES := src/spica_record.c src/spica_record_resume.c \
@@ -60,7 +62,8 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(RUNTIME_SOURCES) $(LDLIBS) -o $(RUNTIME_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(FLOW_SOURCES) $(LDLIBS) -o $(FLOW_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SCREEN_SOURCES) $(LDLIBS) -o $(SCREEN_BIN)
-	@trap 'rm -f $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); ./$(REPAIR_BIN); ./$(PUBLISH_BIN); ./$(SUMMARY_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SERVICE_LOOP_SOURCES) $(LDLIBS) -o $(SERVICE_LOOP_BIN)
+	@trap 'rm -f $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(RESUME_BIN); ./$(REPAIR_BIN); ./$(PUBLISH_BIN); ./$(SUMMARY_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); ./$(SERVICE_LOOP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
 
 clean:
-	rm -f $(SCREEN_BIN) $(FLOW_BIN) $(RUNTIME_BIN) $(INTEGRATION_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
+	rm -f $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(FLOW_BIN) $(RUNTIME_BIN) $(INTEGRATION_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(RESUME_BIN) $(REPAIR_BIN) $(PUBLISH_BIN) $(SUMMARY_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
