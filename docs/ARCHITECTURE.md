@@ -117,6 +117,15 @@ The first UI path is framebuffer-based. OpenFIMG is kept as a later reference fo
 
 WP-0B-04 adds a portable, bounded C99 RGB565 software canvas: caller-owned pixels, width/height/stride validation, clipped primitives, a tiny bitmap font, and deterministic 320x480 host snapshots. The canvas produces the existing `spica_frame_t` value for a future display adapter. It does not open device files, assume the physical framebuffer byte order, or validate phone refresh/page-flipping behavior. Those details remain manual GT-I5700 evidence.
 
+The WP-1-02 host SpicaBike choice page renders the already validated
+startup/action policy through the same 320x480 RGB565 canvas. It is a
+bounded synchronous consumer of `spica_record_flow`: a logical input event
+is passed to the one-shot flow and then the view is redrawn. An invalid
+screen surface refuses dispatch before persistent action. The page conveys
+non-durable post-restart odometry as SESSION DATA ONLY, warns before leaving
+an unfinished journal, and never guesses filesystem or physical key paths.
+It does not replace the future service-bound event loop or target adapter.
+
 Hardware-facing paths such as framebuffer nodes, input event devices, battery sysfs entries and GPS protocol/device bindings must come from recorded GT-I5700 bring-up evidence. Domain code and host tests must not depend on guessed Linux device numbers or Samsung-specific userspace behavior.
 
 For the first SpicaBike release, the minimal userspace may start SpicaBike directly. A general multi-module SpicaOS launcher is a later shell/polish feature and is not required to prove the bicycle-computer MVP.

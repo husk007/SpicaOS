@@ -441,3 +441,27 @@ and recovery. The real-module integration case was **not run** in the
 could not be fetched (github.com DNS). Only the byte-identical standalone
 flow with a contract shim was tested under GCC/Clang, Clang ASan/UBSan and
 Clang static analysis. Device tests remain MANUAL.
+
+## Simulated RGB565 startup screen (WP-1-02 partial)
+
+`spica_record_screen_render(canvas, flow)` draws a high-contrast 320x480
+RGB565 startup/status screen with the existing `spica_render` primitives.
+The view consumes only the journal category, already authorized choices,
+selection/confirmation state, runtime state and full-trip-metrics provenance.
+No filesystem mutation occurs while rendering. The caller supplies a bound
+320x480 canvas and selected journal; an invalid canvas/flow is rejected.
+
+`spica_record_screen_step(canvas, flow, event, request)` optionally delegates
+exactly one logical input event to `spica_record_flow_input`, then redraws.
+Pass NULL for event to redraw without any write. It refuses invalid canvas
+geometry before dispatch. Back cancels pending leave-confirmation; key repeats
+are ignored by the underlying flow. An unfinished journal is retained when
+starting another ride, subject to explicit double confirmation. Error state
+is terminal for that flow: do not retry writes without fresh inspection.
+
+`make -C apps/bike/record test` includes `tests/test_screen.c`, a strict
+host RGB565 screen/input replay with deterministic FNV64 frames and a mock
+runtime underneath the **real** flow and software renderer. The test can
+optionally emit a 320x480 P6 preview with `--ppm` when built separately.
+This is NOT a target framebuffer/input/microSD path or a verified physical
+phone boot UI. Tests do not imply successful cross-build or on-device safety.

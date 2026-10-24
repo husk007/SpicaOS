@@ -661,3 +661,38 @@ to exhausted quota. This is a host policy test, not proven 320x480 UI or
 physical input/microSD durability. GT-I5700 and flash/install evidence
 remain MANUAL. Next: full-source integration verification and safe simulated
 SpicaBike UI/loop attachment.
+
+## WP-1-02 — Host-rendered startup-choice page (2026-10-24)
+
+Status: **PARTIAL**. Added a bounded RGB565 320x480 `spica_record_screen`
+read-only page and one-event/redraw step on top of the existing
+`spica_record_flow`. The UI displays eligible NEW/CONTINUE/RECOVER choices
+from the journal category, selected action, a distinct second CONFIRM warning
+before leaving an unfinished ride, and no-action/failure/recorded/recovered
+outcomes. A continued ride visibly says SESSION DATA ONLY and OLD METRICS
+UNKNOWN. Invalid canvas dimensions or choice indices are refused before
+delegating any filesystem mutation. The renderer owns no persistent state
+or physical device path.
+
+**Actually executed (2026-10-24):** strict GCC C99 host
+compile+run PASS; strict Clang C99 compile+run PASS; separate
+AddressSanitizer PASS and UndefinedBehaviorSanitizer PASS; Clang
+static analyzer PASS. A deterministic mock-runtime replay links the
+**real GitHub-byte-identical** `spica_record_flow.c` and
+`spica_render.c` (verified blob SHA) with the new screen and test sources.
+Tests cover absent/clean/torn/unsafe journal state, PAGE/NEXT input, ignored
+repeats/releases, BACK cancellation, two-confirm abandonment, one-shot
+non-retry after failed storage action, continuation metric provenance,
+invalid framebuffer dimensions, buffer canaries and two locked RGB565
+FNV64 snapshots. An RGB565 PPM preview was generated and visually inspected.
+The local shim supplies only a contract-equivalent runtime/header boundary;
+there were no real filesystem-dependent record-module calls.
+
+**Not executed:** full real-header/linked-record `make -C apps/bike/record
+test`, root `make check`, ARM cross-build and physical phone tests:
+`github.com` still cannot be resolved from the isolated host, so a full
+private checkout is unavailable. GitHub Actions intentionally skipped
+because capacity is exhausted. No actual framebuffer/input/GPS/microSD
+or recovery evidence is claimed. Next: execute all-real-source tests and
+join the rendered host chooser to a service-backed simulated application
+loop, keeping hardware work MANUAL.
