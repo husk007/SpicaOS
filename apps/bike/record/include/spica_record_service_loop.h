@@ -46,7 +46,9 @@ spica_result_t spica_record_service_loop_start(
  * Only fresh rising input edges can authorize a write; two confirmations
  * require a release in between. Storage must report writable for CONFIRM.
  * AGAIN/END from a service is not a fake GPS sample or key press.
- * An error after a mutating action never retries it. */
+ * A pre-dispatch missing/read-only storage denial remains nonterminal;
+ * an unavailable error after dispatch latches a terminal fault. A failed
+ * error-state redraw also latches the loop. No mutation retries. */
 spica_result_t spica_record_service_loop_step(
     spica_record_service_loop_t *loop);
 
