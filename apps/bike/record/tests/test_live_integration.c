@@ -341,6 +341,74 @@ static void test_continue_real_services_preserves_metric_provenance(void)
 /* The GPX writer may already be open before a host loop is attached.
  * A GPS service-start failure must not strand that journal when the
  * common services contract rolls back partially started adapters. */
+/* A display adapter can start successfully but reject its first frame.
+ * With no live writer all services must roll back cleanly and permit a
+ * fresh start. An already-open real SRL1 journal instead remains explicitly
+ * interruptible; losing the display is not consent to finalize/delete it. */
+static spica_result_t reject_first_frame(void *ctx, const spica_frame_t *frame)
+{
+    assert(ctx == &test.sim);
+    assert(frame != NULL && frame->pixels == pixels &&
+           frame->width == 320u && frame->height == 480u);
+    return SPICA_ERR_IO;
+}
+
+static void test_failed_first_frame_nonlive_restarts_cleanly(void)
+{
+    unsigned i;
+    fixture_open();
+    test.services.display.present = reject_first_frame;
+    assert(spica_record_service_loop_start(&test.loop, &test.services,
+        &test.flow, &test.canvas, &test.request) == SPICA_ERR_IO);
+    assert(!test.loop.started && !test.loop.services_started &&
+           !test.loop.faulted);
+    for (i = 0u; i < (unsigned)SPICA_SIM_SERVICE_COUNT; ++i)
+        assert(!test.sim.started[i]);
+    assert(spica_record_service_loop_stop(&test.loop) ==
+           SPICA_ERR_NOT_STARTED);
+    assert(faccessat(test.dirfd, "ride.srl", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+    spica_sim_bind(&test.sim, &test.services);
+    start_loop();
+    assert(test.sim.frames_presented == 1u);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    fixture_close();
+}
+
+static void test_failed_first_frame_retains_live_real_journal(void)
+{
+    spica_input_event_t confirm = {
+        SPICA_INPUT_CONFIRM, true, false, 1000u
+    };
+    spica_record_probe_t probe;
+    unsigned i;
+    fixture_open();
+    assert(spica_record_flow_input(&test.flow, &confirm,
+                                   &test.request) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    test.services.display.present = reject_first_frame;
+    assert(spica_record_service_loop_start(&test.loop, &test.services,
+        &test.flow, &test.canvas, &test.request) == SPICA_ERR_IO);
+    assert(test.loop.started && test.loop.services_started && test.loop.faulted);
+    for (i = 0u; i < (unsigned)SPICA_SIM_SERVICE_COUNT; ++i)
+        assert(test.sim.started[i]);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_ERR_UNAVAILABLE);
+    /* The explicit close succeeds even when the error redraw also fails. */
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_ERR_IO);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    for (i = 0u; i < (unsigned)SPICA_SIM_SERVICE_COUNT; ++i)
+        assert(!test.sim.started[i]);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(!probe.finished && !probe.torn_tail && probe.points == 0u);
+    assert(faccessat(test.dirfd, "ride.gpx", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+    fixture_close();
+}
+
 static void test_live_service_start_rollback_preserves_journal(void)
 {
     spica_input_event_t confirm = {
@@ -382,6 +450,8 @@ int main(void)
     test_abandon_requires_fresh_confirmation();
     test_continue_real_services_preserves_metric_provenance();
     test_live_service_start_rollback_preserves_journal();
+    test_failed_first_frame_nonlive_restarts_cleanly();
+    test_failed_first_frame_retains_live_real_journal();
     puts("SpicaBike real-source service-loop integration: PASS");
     return 0;
 }
