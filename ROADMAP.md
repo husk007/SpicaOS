@@ -590,6 +590,25 @@ container cannot resolve private github.com checkout. GitHub Actions skipped
 PARTIAL. Next: fetch a complete checkout, run/fix all real-module tests,
 and only then consider completion of repository-side WP-1-02.
 
+Twenty-sixth coherent WP-1-02 subpackage (2026-10-24): fixed
+service-loop classification of `SPICA_ERR_UNAVAILABLE`. A pre-dispatch
+missing/read-only storage result remains a safe nonterminal denial, but an
+`UNAVAILABLE` returned *after* the one-shot flow has dispatched a write
+now latches `faulted` (as do failed error-state redraws). This prevents
+continued polling under a misleading recoverable status after potentially
+mutating the GPX journal. Deterministic mock-service regression cases were
+added for both paths and the redraw-failure case.
+GCC/Clang strict C99 compile-and-run, separate Clang ASan/UBSan runs, and
+Clang static analysis all PASS on a locally reconstructed real
+`spica_record_service_loop.c` with contract-equivalent service/record
+header stubs; baseline source and real public loop header matched GitHub
+blob SHAs, and the modified source blob matched the tested local file.
+The in-repository combined test and root `make check` were NOT run:
+container DNS cannot resolve github.com for a private checkout.
+Actions skipped (quota); cross-build, GT-I5700 and microSD evidence
+remain MANUAL. WP-1-02 stays PARTIAL. Next: execute and repair the
+complete real-source integration suite on an accessible checkout.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
