@@ -377,3 +377,11 @@ the loop, because that could orphan the live GPX writer. Explicit closure
 or interruption followed by service stop is required before starting again.
 This lifecycle guard is supported by isolated host policy tests, not
 physical GT-I5700 evidence.
+
+A storage preflight `UNAVAILABLE` before dispatch is nonterminal: no
+journal action was attempted, so a fresh user key edge may retry after
+storage becomes writable. After the flow dispatches an operation, even the
+same `UNAVAILABLE` status is terminal and latches further polling.
+Failure to redraw an error state also latches the loop. This distinction
+is verified with a host-only contract stub; no device or microSD behavior
+is inferred.
