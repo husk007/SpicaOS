@@ -278,12 +278,72 @@ static void test_abandon_requires_fresh_confirmation(void)
     fixture_close();
 }
 
+/* Resuming a clean unfinished SRL1 stream is a different recording epoch.
+ * The first journal stays intact until the explicitly resumed writer
+ * finalizes it; a fresh segment and unknown whole-trip metrics are mandatory.
+ * Exercise the real owner, flow, GPX and POSIX storage implementations. */
+static void test_continue_real_services_preserves_metric_provenance(void)
+{
+    spica_store_status_t scanned;
+    spica_record_probe_t probe;
+    char xml[8192], summary[4096];
+
+    fixture_open();
+    start_loop();
+    begin_ride();
+    position(1500u, INT64_C(1700000000000), 52.0);
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(!probe.finished && probe.points == 1u);
+    assert(faccessat(test.dirfd, "ride.gpx", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+
+    spica_record_flow_init(&test.flow);
+    scanned = spica_record_flow_scan(&test.flow, test.dirfd, "ride.srl");
+    assert(scanned.code == SPICA_STORE_OK);
+    assert(test.flow.runtime.startup.kind == SPICA_STARTUP_CLEAN_UNFINISHED);
+    assert(test.flow.options[0] == SPICA_FLOW_CONTINUE);
+
+    /* A new service clock must not inherit the first session's monotonic
+     * anchor. The persisted GPX time/point provenance is retained. */
+    spica_sim_init(&test.sim);
+    test.sim.monotonic_ms = 5000u;
+    spica_sim_bind(&test.sim, &test.services);
+    start_loop();
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(!spica_ride_owner_has_full_trip_metrics(
+               &test.flow.runtime.owner));
+
+    position(6500u, INT64_C(1700000005000), 52.00001);
+    test.sim.monotonic_ms = 7500u;
+    queue_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_COMPLETE);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(probe.finished && probe.points == 2u && probe.segments == 2u);
+    file_text("ride.gpx", xml, sizeof(xml));
+    assert(strstr(xml, "<trkpt ") != NULL);
+    file_text("ride.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=continued_after_restart\n") != NULL);
+    assert(strstr(summary, "metrics=unavailable\n") != NULL);
+    fixture_close();
+}
+
 int main(void)
 {
     test_finish_with_real_recording();
     test_service_fault_explicit_interrupt_and_recovery();
     test_readonly_refuses_start();
     test_abandon_requires_fresh_confirmation();
+    test_continue_real_services_preserves_metric_provenance();
     puts("SpicaBike real-source service-loop integration: PASS");
     return 0;
 }

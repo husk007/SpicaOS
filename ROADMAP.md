@@ -647,6 +647,21 @@ GitHub Actions intentionally skipped due to quota. WP-1-02 stays PARTIAL.
 Next: obtain a complete checkout, execute and repair all-real-source host
 integration and the repository test suite, keeping phone work MANUAL.
 
+Twenty-ninth coherent WP-1-02 subpackage (2026-10-24): extended the
+all-real-source host/simulated-service integration test with a separate,
+owner-confirmed CONTINUE replay for a clean interrupted GPX journal. It
+checks the resumed session uses a fresh monotonic clock epoch, writes one
+new point as a separate GPX track segment, finishes the existing SRL1
+journal, and publishes a summary explicitly marking whole-trip metrics
+unavailable. The original unfinished journal is not automatically
+published before the owner's decision. This is a committed deterministic
+fixture only; the full C link/run and root `make check` remain UNEXECUTED
+because the isolated host cannot resolve github.com to obtain the private
+checkout. Source/API cross-checks are static evidence, not host test passes.
+Actions intentionally skipped (quota). ARM/GT-I5700/microSD remain MANUAL.
+WP-1-02 remains PARTIAL; next: run and fix the full linked host suites.
+
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

@@ -556,3 +556,20 @@ invariants. A fresh private clone still fails DNS on the isolated host, so
 the real-source linked integration, root `make check`, cross-build and
 physical microSD tests are not reported as PASS. GitHub Actions were
 intentionally skipped (exhausted quota).
+
+## Host replay: continued recording after restart (WP-1-02)
+
+`test_live_integration.c` also covers a clean unfinished journal resumed
+with a **fresh simulated service-clock epoch**. After an explicit first
+session interruption, the chooser offers CONTINUE; a new CONFIRM starts
+appending to the same SRL1 journal, with a new GPX segment. Stopping the
+second session must produce a complete two-point/two-segment GPX and a
+versioned summary with `status=continued_after_restart` and
+`metrics=unavailable`. The second session's ride metrics are never
+presented as known whole-trip metrics. The original ride is neither
+recovered nor deleted automatically.
+
+This new scenario is committed but **not yet linked or run**: the host
+cannot obtain the complete private checkout because github.com DNS is
+unavailable. It supplies intended regression coverage, not successful
+integration or physical GT-I5700/microSD evidence.
