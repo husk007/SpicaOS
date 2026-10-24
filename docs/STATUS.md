@@ -894,3 +894,36 @@ GT-I5700 and microSD/power-loss/installation/recovery. Do not treat the
 new integration scenarios as passed. GitHub Actions intentionally skipped
 (quota exhausted). Next: run/fix the actual all-real-source suite on a
 complete checkout; keep physical/destructive acceptance MANUAL.
+
+## WP-1-02 — Terminal unavailable after dispatched GPX action (2026-10-24)
+
+Status: **PARTIAL**. The service loop distinguishes a missing/read-only
+storage preflight denial (no dispatched operation; safe to retry on a fresh
+key edge) from the same `SPICA_ERR_UNAVAILABLE` code returned after
+dispatch. The latter now latches the loop, including if rendering the
+failure screen also fails. A dispatched action is one-shot and may have
+already changed the journal. Regression scenarios were added to the
+repository's mock-service fixture. No implicit GPX recovery, file deletion
+or physical device operation was added.
+
+**Actually executed:** verified the original `spica_record_service_loop.c`
+and its public loop header matched GitHub `main` blob SHAs. An isolated
+reproducer compiled the real, complete implementation against only
+contract-equivalent dependent types/callback stubs and reproduced a
+previously failing assertion: dispatched `UNAVAILABLE` had left
+`loop.faulted=false`. After the change (modified source Git blob SHA
+`42c9199e2818795f51845513a15895945227295c`), strict GCC C99
+compile/run PASS, strict Clang C99 compile/run PASS, standalone Clang
+AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS, and Clang static
+analysis PASS. Fixtures cover nonterminal read-only denial, terminal
+post-dispatch unavailable, and failure to redraw the error state.
+These are **isolated actual-implementation tests with mocked dependencies**,
+not the full repository suite.
+
+**Not executed:** committed complete-header `test_service_loop.c`,
+real-source recording `integration`, root `make check`, ARM cross-build,
+GT-I5700 or microSD/power-loss tests. `git ls-remote` still reports
+`Could not resolve host: github.com` for the private checkout. GitHub
+Actions deliberately not run (quota exhausted). Next actionable scope:
+execute and fix full linked GPX/SpicaBike tests on an accessible checkout;
+physical and destructive evidence remains MANUAL.
