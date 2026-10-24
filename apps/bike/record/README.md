@@ -6,6 +6,26 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Real-source service-loop host integration replay (WP-1-02)
+
+`make -C apps/bike/record integration` compiles and runs both the original
+real-source GPX restart fixture and `test_live_integration.c`. The latter
+links the actual GPX journal, ride engine, startup/flow/runtime, 320x480
+renderer, service loop and abstract service manager. Only GPS, clock, input,
+display, power and storage-presence callbacks use the deterministic Gate 0B
+simulator. Files are written only inside owned temporary host directories.
+Both record test recipes use POSIX shell `set -e`, so any individual test
+failure stops the suite with a nonzero exit code (the EXIT trap still removes
+built test binaries); a later passing test cannot hide an earlier failure.
+
+The fixture covers a normal GPS-to-GPX/summary finish, GPS-service loss
+followed by explicit interruption and owner-selected recovery after a new
+read-only scan, and read-only-storage refusal. It is **not** proof of a
+physical GT-I5700 adapter or microSD durability. The new linked suite and
+complete `make check` remain **unexecuted** until the entire private repo
+is accessible to a host compiler; only isolated strict-C99 syntax checks
+have been performed with an API declaration shim.
+
 ## Host runtime events (WP-1-02, fifteenth subpackage)
 
 `spica_record_runtime` now accepts explicit host-supplied clock ticks, GPS
