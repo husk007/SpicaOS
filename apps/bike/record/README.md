@@ -14,6 +14,9 @@ links the actual GPX journal, ride engine, startup/flow/runtime, 320x480
 renderer, service loop and abstract service manager. Only GPS, clock, input,
 display, power and storage-presence callbacks use the deterministic Gate 0B
 simulator. Files are written only inside owned temporary host directories.
+Both record test recipes use POSIX shell `set -e`, so any individual test
+failure stops the suite with a nonzero exit code (the EXIT trap still removes
+built test binaries); a later passing test cannot hide an earlier failure.
 
 The fixture covers a normal GPS-to-GPX/summary finish, GPS-service loss
 followed by explicit interruption and owner-selected recovery after a new

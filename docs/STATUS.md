@@ -881,7 +881,11 @@ All filesystem mutations in this test use isolated temporary host folders.
 shim reflecting the GitHub service/flow/record API signatures (PASS).
 This is a syntax-level check, **not** a real-header compile/link or runtime
 host integration result. Reviewed Makefile source membership, no target paths
-or physical device operations were added. A direct container `git ls-remote`
+or physical device operations were added. The integration/test shell
+recipes now use `set -e`; a separate local POSIX shell reproduction
+confirmed a `false; true` sequence exits 0 without fail-fast and 1
+with fail-fast. This checks failure propagation semantics, **not** the
+linked GPX test executables. A direct container `git ls-remote`
 failed with `Could not resolve host: github.com`.
 
 **Not executed:** linked `make -C apps/bike/record integration`, full record

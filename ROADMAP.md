@@ -579,7 +579,9 @@ simulator in one host executable. The scripted scenarios cover ordinary
 GPS-to-GPX completion, a simulated GPS-service failure followed by explicit
 interruption and read-only restart/recovery consent, plus read-only storage
 refusal. Both `make -C apps/bike/record integration` and package `test`
-include the new binary, separate from mock-only tests. Strict GCC/Clang C99
+include the new binary, separate from mock-only tests. Their shell recipes
+are now fail-fast (`set -e`) so an earlier failing binary is not concealed
+by a later passing one. Strict GCC/Clang C99
 syntax checks of the new fixture passed with a contract-equivalent type/API
 shim; the linked full-source binary, full package/root `make check`, ARM
 cross-build and physical phone tests remain **UNEXECUTED**, since the
