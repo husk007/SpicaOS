@@ -58,7 +58,10 @@ spica_result_t spica_record_service_loop_start(
     loop->started = true;
     status = show(loop);
     if (status != SPICA_OK) {
-        spica_record_service_loop_stop(loop);
+        /* Startup failed before handing off the service loop: unwind
+         * started services even if the supplied runtime was already live. */
+        spica_services_stop_all(services);
+        loop->started = false;
         return status;
     }
     return SPICA_OK;
@@ -211,9 +214,17 @@ spica_result_t spica_record_service_loop_interrupt(spica_record_service_loop_t *
     return result;
 }
 
-void spica_record_service_loop_stop(spica_record_service_loop_t *loop)
+spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop)
 {
-    if (loop == NULL || !loop->started) return;
+    if (loop == NULL) return SPICA_ERR_INVALID;
+    if (!loop->started) return SPICA_ERR_NOT_STARTED;
+    if (loop->services == NULL || loop->flow == NULL)
+        return SPICA_ERR_INVALID;
+    /* Never tear down a service that may still be needed to close a live
+     * journal. The caller must choose stop or explicit interruption first. */
+    if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING)
+        return SPICA_ERR_UNAVAILABLE;
     spica_services_stop_all(loop->services);
     loop->started = false;
+    return SPICA_OK;
 }

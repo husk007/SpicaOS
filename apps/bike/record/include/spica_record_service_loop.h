@@ -26,9 +26,11 @@ typedef struct {
     bool rendered_confirmation;
 } spica_record_service_loop_t;
 
-/* Starts/stops the supplied services, not the ride recorder. A stop never
- * publishes, repairs, discards or closes a potentially live GPX journal.
- * The caller must explicitly stop/interrupt a ride before final teardown. */
+/* Starts the supplied services, not the ride recorder. The guarded stop
+ * refuses to tear down services while runtime is RECORDING: the caller must
+ * explicitly finish or interrupt the ride first, including after a sticky
+ * service fault. Stop never closes, repairs, publishes or discards a journal.
+ * A failed startup unwinds only the services it just started. */
 spica_result_t spica_record_service_loop_start(
     spica_record_service_loop_t *loop, spica_services_t *services,
     spica_record_flow_t *flow, spica_canvas_t *canvas,
@@ -50,6 +52,9 @@ spica_result_t spica_record_service_loop_step(
 spica_result_t spica_record_service_loop_interrupt(
     spica_record_service_loop_t *loop);
 
-void spica_record_service_loop_stop(spica_record_service_loop_t *loop);
+/* Returns UNAVAILABLE without side effects while the journal is live;
+ * OK after stopping services, NOT_STARTED if already stopped, INVALID for
+ * invalid input. A FAILED runtime requires manual journal inspection. */
+spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop);
 
 #endif

@@ -478,3 +478,17 @@ file inspection, not a blind second call. A display redraw may fail *after*
 a successful journal close; inspect runtime INTERRUPTED versus FAILED to
 understand whether the recorder is still live. This API assumes a borrowed
 valid directory and does not assert GT-I5700 microSD behavior.
+
+## Guarded service teardown (WP-1-02 partial)
+
+`spica_record_service_loop_stop` now returns a status instead of silently
+shutting down a service while its GPX journal is still RECORDING. An active
+ride returns `SPICA_ERR_UNAVAILABLE` and leaves services running, even when
+normal event handling is fault-latched. The caller must first deliberately
+finish via the normal ride stop, or explicitly interrupt and preserve the
+unfinished journal; it can then stop the services. A repeated stop returns
+`SPICA_ERR_NOT_STARTED`. Invalid pointers return `SPICA_ERR_INVALID`.
+Startup display failure still rolls back the services started by that failed
+startup; this does not close or finalize the journal. A FAILED recorder
+requires manual file inspection, not blind retry. Mock-service regressions
+exercise normal and faulted shutdown refusal; there is no GT-I5700 binding.

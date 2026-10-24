@@ -524,6 +524,22 @@ a complete private checkout. Actions omitted due to quota. Next: run and
 fix the full real-module integration tests; ARM/device/microSD evidence
 remains MANUAL. WP-1-02 stays PARTIAL.
 
+Twenty-second coherent WP-1-02 subpackage (2026-10-24): service teardown
+now refuses to stop abstract services while a GPX journal remains RECORDING,
+including after a sticky GPS/clock/input/display fault. The caller must
+explicitly finish the ride or interrupt its journal first. Failed-startup
+service rollback remains independent of this live-ride guard. A previously
+void stop API now returns OK, UNAVAILABLE, NOT_STARTED or INVALID; existing
+service-loop mock fixtures were updated to close live journals before cleanup
+and to test normal/fault-latched shutdown refusal. The exact guarded-stop
+function body was exercised in an isolated C99 fixture with GCC, Clang,
+Clang ASan/UBSan and static analysis (PASS). The committed complete service
+loop fixture and all-real GPX integration were NOT run: github.com remains
+unreachable from the isolated host. No Actions, ARM or phone evidence is
+claimed. Next: obtain a complete accessible checkout, execute/fix
+`make -C apps/bike/record test`, `integration` and root `make check`.
+WP-1-02 remains PARTIAL; physical microSD/power-loss evidence is MANUAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
