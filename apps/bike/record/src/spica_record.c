@@ -72,7 +72,6 @@ spica_record_result_t spica_record_begin(spica_recorder_t *recorder, int dirfd,
     spica_store_status_t s;
     char xml[SPICA_STORE_MAX_RECORD];
     size_t len;
-    int fd;
     struct stat directory;
     spica_record_result_t r;
     if (dirfd < 0 || fstat(dirfd, &directory) < 0 || !S_ISDIR(directory.st_mode) ||
@@ -84,12 +83,11 @@ spica_record_result_t spica_record_begin(spica_recorder_t *recorder, int dirfd,
         spica_gpx_header(xml, sizeof(xml), &len) != SPICA_OK)
         return ok(SPICA_ERR_INVALID);
 
-    /* Gate 0B's log_open uses O_CREAT; first reserve the name exclusively. */
-    fd = openat(dirfd, journal_name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
-    if (fd < 0) return storage_error(spica_store_from_errno(errno));
-    recorder->failed = true; /* Preserve an interrupted journal for inspection. */
-    if (close(fd) < 0) return storage_error(spica_store_from_errno(errno));
-    s = spica_store_log_open(&recorder->journal, dirfd, journal_name);
+    /* The storage layer atomically creates and keeps the exact O_EXCL fd.
+     * Never close and reopen by filename between reservation and G1H:
+     * a rename/symlink swap could otherwise redirect journal writes.
+     * The same fd remains locked until record_close(). */
+    s = spica_store_log_create_new(&recorder->journal, dirfd, journal_name);
     if (s.code != SPICA_STORE_OK) return storage_error(s);
     recorder->open = true;
     recorder->codec = candidate;
