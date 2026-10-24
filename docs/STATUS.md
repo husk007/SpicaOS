@@ -1233,3 +1233,20 @@ container still cannot resolve github.com to obtain the full private
 checkout. GitHub Actions were neither launched nor awaited (quota).
 Next agent-safe work is a real-source full linked integration run when
 a full checkout is accessible; hardware acceptance remains MANUAL.
+
+
+WP-1-02 service-start rollback safety (2026-10-25): when a live recording
+owner already exists but a service adapter fails during startup, the host
+service loop retains a fault-latched explicit journal-interruption path.
+The common services manager already rolls back partially started adapters;
+interrupt now closes the unfinished journal without an unavailable display,
+and stop avoids stopping rolled-back adapters again. A non-recording failed
+start still permits a fresh retry. Regression fixtures were committed for a
+mocked start failure and a real-record/GPX/storage flow with simulated GPS
+startup failure. Executed locally: isolated strict C99 lifecycle reproducer
+with the original behavior and patched contract, GCC and Clang PASS; Clang
+ASan, UBSan and static analysis PASS. The actual repository fixtures,
+complete linked integration and root `make check` were NOT executed because
+the host environment cannot resolve github.com for the private checkout.
+Actions intentionally skipped due to quota. WP-1-02 remains PARTIAL;
+cross-build, physical GT-I5700 and microSD durability remain unverified.

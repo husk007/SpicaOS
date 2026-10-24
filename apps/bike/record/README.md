@@ -631,3 +631,20 @@ at the open boundary, checks that `O_NONBLOCK` was used, and confirms that
 the original file is not truncated. The wrapper returns early if the flag is
 absent so a regression fails rather than leaving a hanging test process.
 This host simulation is not physical GT-I5700 or microSD evidence.
+
+
+## Service-start failure with an already-live journal (WP-1-02)
+
+A caller can attach the host service loop to an already recording GPX owner.
+If `spica_services_start_all` fails (for example, no GPS adapter), that
+function rolls back the adapters it started. The loop now retains the live
+owner as `started=true, faulted=true, services_started=false`: no polling or
+second start is permitted, but the caller can explicitly interrupt the
+unfinished journal once and then stop the loop. Interrupt does not attempt
+to draw through the rolled-back display and stop does not stop services twice.
+For a non-recording flow a failed service start remains retryable.
+
+A regression test uses mocked service lifecycle failures and a second test
+checks the real journal/flow/GPX/storage modules with simulated failed GPS
+startup. This behavior does not infer a GT-I5700 service binding or physical
+microSD durability. Full linked-suite execution remains pending.

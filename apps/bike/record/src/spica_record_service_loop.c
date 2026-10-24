@@ -51,12 +51,22 @@ spica_result_t spica_record_service_loop_start(
     /* A second start must not forget the active journal or its services. */
     if (loop->started) return SPICA_ERR_UNAVAILABLE;
     memset(loop, 0, sizeof(*loop));
-    status = spica_services_start_all(services);
-    if (status != SPICA_OK) return status;
+    /* The caller may already own a live GPX journal. Save the flow before
+     * attempting services: a partial start rolls back its own adapters,
+     * but must not make the journal impossible to interrupt explicitly. */
     loop->services = services;
     loop->flow = flow;
     loop->canvas = canvas;
     loop->request = request;
+    status = spica_services_start_all(services);
+    if (status != SPICA_OK) {
+        if (flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+            loop->started = true;
+            loop->faulted = true;
+        }
+        return status;
+    }
+    loop->services_started = true;
     loop->started = true;
     status = show(loop);
     if (status != SPICA_OK) {
@@ -225,6 +235,9 @@ spica_result_t spica_record_service_loop_interrupt(spica_record_service_loop_t *
         loop->faulted = true;
         return owner.code == SPICA_OK ? SPICA_ERR_IO : owner.code;
     }
+    /* A service-start rollback already stopped its adapters. The recorder
+     * has been closed, but a display redraw is neither possible nor needed. */
+    if (!loop->services_started) return SPICA_OK;
     result = show_if_changed(loop);
     if (result != SPICA_OK) loop->faulted = true;
     return result;
@@ -240,7 +253,9 @@ spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop)
      * journal. The caller must choose stop or explicit interruption first. */
     if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING)
         return SPICA_ERR_UNAVAILABLE;
-    spica_services_stop_all(loop->services);
+    if (loop->services_started)
+        spica_services_stop_all(loop->services);
+    loop->services_started = false;
     loop->started = false;
     return SPICA_OK;
 }

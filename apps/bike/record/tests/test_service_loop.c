@@ -8,6 +8,7 @@ static uint16_t pixels[320u * 480u];
 static unsigned frames, navigation, confirmations, stops, fixes, ticks, calls, service_starts, service_stops;
 static bool writable, display_works, gps_ready;
 static bool gps_fails, runtime_fail_on_fix, interrupt_fails, unavailable_on_dispatch;
+static bool startup_fails;
 static unsigned interruptions;
 static spica_result_t next_fix_result;
 static uint64_t now_ms;
@@ -107,7 +108,7 @@ static spica_result_t mock_start_all(spica_services_t *s)
 {
     assert(s == &services);
     service_starts++;
-    return SPICA_OK;
+    return startup_fails ? SPICA_ERR_UNAVAILABLE : SPICA_OK;
 }
 static void mock_stop_all(spica_services_t *s)
 {
@@ -186,6 +187,7 @@ static void initialize(void)
     gps_ready = gps_fails = runtime_fail_on_fix = interrupt_fails = false;
     interruptions = 0u;
     unavailable_on_dispatch = false;
+    startup_fails = false;
     next_fix_result = SPICA_OK;
     now_ms = 1000u;
     services.clock.ctx = &flow;
@@ -555,6 +557,45 @@ static void test_reentrant_start_preserves_owner(void)
     assert(service_stops == 2u);
 }
 
+
+/* An already-open journal must remain explicitly closable even when one of
+ * the service adapters cannot start and start_all rolls back. Do not retry
+ * the service start, draw through stopped adapters or call stop_all twice. */
+static void test_live_failed_service_start_retains_close_path(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    startup_fails = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && loop.faulted && !loop.services_started);
+    assert(service_starts == 1u && service_stops == 0u && frames == 0u);
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(service_starts == 1u);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(interruptions == 1u && frames == 0u);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 0u);
+
+    /* No live recorder: failed service start remains safely retryable. */
+    initialize();
+    startup_fails = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(!loop.started && !loop.services_started);
+    startup_fails = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    assert(loop.services_started && service_starts == 2u && frames == 1u);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 1u);
+}
+
 int main(void)
 {
     test_choice_and_ride();
@@ -568,6 +609,7 @@ int main(void)
     test_explicit_interrupt_after_service_fault();
     test_guarded_service_teardown();
     test_reentrant_start_preserves_owner();
+    test_live_failed_service_start_retains_close_path();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }
