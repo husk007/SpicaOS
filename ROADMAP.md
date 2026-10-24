@@ -629,6 +629,24 @@ unexecuted; GitHub Actions skipped (quota), physical evidence MANUAL.
 WP-1-02 remains PARTIAL, next requiring real-source linked record
 integration and root make check on an accessible full checkout.
 
+Twenty-eighth coherent WP-1-02 subpackage (2026-10-24): extended the
+all-real-source, simulated-services GPX integration fixture with explicit
+abandonment of a clean unfinished recording. Separate PAGE_NEXT events
+select NEW; the first CONFIRM only arms consent; an extra held CONFIRM
+does not write; only a release followed by a fresh CONFIRM can start a
+distinct new journal. The fixture then records/finalizes the new ride and
+asserts that the older journal remains unfinished, with no GPX output
+silently published for it. All file operations are inside an isolated
+host temporary directory. The GitHub tree and record Makefile were
+statically checked: all 33 declared C source paths exist; consent and
+cleanup checks were inspected against current real-source policy.
+**The linked integration test itself was NOT executed** because the
+isolated host cannot resolve github.com for a complete private checkout.
+Root make check, ARM, physical GT-I5700/microSD evidence remain unavailable;
+GitHub Actions intentionally skipped due to quota. WP-1-02 stays PARTIAL.
+Next: obtain a complete checkout, execute and repair all-real-source host
+integration and the repository test suite, keeping phone work MANUAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
