@@ -557,6 +557,21 @@ skipped (quota); ARM/GT-I5700/microSD physical evidence remains MANUAL.
 WP-1-02 is PARTIAL. Next agent sub-scope: full real-source integration
 and root make check as soon as a complete checkout is accessible.
 
+Twenty-fourth coherent WP-1-02 subpackage (2026-10-24): service-loop start now
+rejects reentrant calls while already started, including a fault-latched live
+journal after initial display failure. It preserves the existing loop, GPX
+runtime and service lifetimes instead of resetting them with memset and
+starting a second service set. A stopped loop or a non-live startup failure
+can still be restarted deliberately. Callers must zero-initialize the loop
+before its first start. Deterministic mock-service regressions were committed.
+An isolated lifecycle contract fixture (not full repository sources) passed
+strict GCC/Clang C99, separate Clang ASan/UBSan, and Clang static analysis.
+Complete record make test/integration and root make check remain UNEXECUTED:
+private github.com DNS access is unavailable in the host container.
+GitHub Actions were intentionally not run (quota); no ARM/physical/microSD
+or device evidence is claimed. WP-1-02 stays PARTIAL. Next agent sub-scope:
+obtain complete checkout and execute/fix real-source integrated checks.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
