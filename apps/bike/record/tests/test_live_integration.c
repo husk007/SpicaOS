@@ -56,7 +56,8 @@ static void fixture_close(void)
 {
     static const char *const names[] = {
         "ride.srl", "ride.gpx", "ride.summary", ".ride.gpx.pending",
-        ".ride.summary.pending"
+        ".ride.summary.pending", "fresh.srl", "fresh.gpx",
+        "fresh.summary", ".fresh.gpx.pending", ".fresh.summary.pending"
     };
     size_t i;
     assert(!test.loop.started);
@@ -75,6 +76,12 @@ static void start_loop(void)
 static void queue_key(spica_input_action_t action)
 {
     spica_input_event_t event = { action, true, false, test.sim.monotonic_ms };
+    assert(spica_sim_push_input(&test.sim, &event) == SPICA_OK);
+}
+
+static void release_key(spica_input_action_t action)
+{
+    spica_input_event_t event = { action, false, false, test.sim.monotonic_ms };
     assert(spica_sim_push_input(&test.sim, &event) == SPICA_OK);
 }
 
@@ -201,11 +208,82 @@ static void test_readonly_refuses_start(void)
     fixture_close();
 }
 
+/* The complete host path must not abandon an unfinished journal from a
+ * held CONFIRM key. The old journal stays untouched; the new ride uses
+ * distinct names after two independent press edges and explicit selection. */
+static void test_abandon_requires_fresh_confirmation(void)
+{
+    spica_store_status_t scanned;
+    spica_record_probe_t old_probe, new_probe;
+
+    fixture_open();
+    start_loop();
+    begin_ride();
+    position(1500u, INT64_C(1700000000000), 52.0);
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+
+    spica_record_flow_init(&test.flow);
+    scanned = spica_record_flow_scan(&test.flow, test.dirfd, "ride.srl");
+    assert(scanned.code == SPICA_STORE_OK);
+    assert(test.flow.runtime.startup.kind == SPICA_STARTUP_CLEAN_UNFINISHED);
+    assert(test.flow.option_count == 3u);
+    test.request.new_journal_name = "fresh.srl";
+    test.request.gpx_name = "fresh.gpx";
+    test.request.summary_name = "fresh.summary";
+    spica_sim_init(&test.sim);
+    test.sim.monotonic_ms = 4000u;
+    spica_sim_bind(&test.sim, &test.services);
+    start_loop();
+
+    queue_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    release_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    queue_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    assert(test.flow.options[test.flow.selected] == SPICA_FLOW_NEW_RIDE);
+
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    assert(test.flow.confirm_abandon && !test.flow.dispatched);
+    /* A second pressed event without a release is not fresh consent. */
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    assert(test.flow.confirm_abandon && !test.flow.dispatched);
+    assert(faccessat(test.dirfd, "fresh.srl", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+
+    release_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.dispatched);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    position(5500u, INT64_C(1700000005500), 52.001);
+    test.sim.monotonic_ms = 6000u;
+    queue_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_COMPLETE);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+
+    assert(spica_record_probe(test.dirfd, "ride.srl", &old_probe).code ==
+           SPICA_STORE_OK);
+    assert(!old_probe.finished && old_probe.points == 1u);
+    assert(spica_record_probe(test.dirfd, "fresh.srl", &new_probe).code ==
+           SPICA_STORE_OK);
+    assert(new_probe.finished && new_probe.points == 1u);
+    assert(faccessat(test.dirfd, "ride.gpx", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+    fixture_close();
+}
+
 int main(void)
 {
     test_finish_with_real_recording();
     test_service_fault_explicit_interrupt_and_recovery();
     test_readonly_refuses_start();
+    test_abandon_requires_fresh_confirmation();
     puts("SpicaBike real-source service-loop integration: PASS");
     return 0;
 }

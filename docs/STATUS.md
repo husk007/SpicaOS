@@ -964,3 +964,35 @@ agent-safe work. GitHub Actions were intentionally skipped due to the
 exhausted quota. Next: execute and repair all-real-module GPX/SpicaBike
 integration on an accessible full checkout, leaving ARM/phone evidence
 MANUAL.
+
+## WP-1-02 — Separate-consent unfinished-ride host integration (2026-10-24)
+
+Status: **PARTIAL**. Extended `apps/bike/record/tests/test_live_integration.c`
+with a full-module host replay for leaving an explicitly interrupted,
+clean unfinished journal. Navigation to NEW needs two release-separated
+PAGE_NEXT presses; the first CONFIRM requests consent, an unreleased second
+press cannot dispatch the new ride, and a released fresh CONFIRM writes
+only a separate `fresh.srl` journal. The scenario verifies the old journal
+is still unfinished, a new GPX journal is finalized, and no old GPX was
+silently published. All files are confined to an isolated temporary host
+folder, not the GT-I5700.
+
+**Actually performed:** checked the current `main` SHA and open PR/working
+branches via the GitHub connection; compared recent historical branches
+with `main`; read current AGENTS/ROADMAP/design documents. Statically
+verified the exact changed test blob and GitHub recursive file tree:
+all 33 C source paths named by record-package Makefile source variables
+exist, the release-separated consent fixture is registered in main(),
+the old/new journal assertions and cleanup names are present, and the
+current real loop/flow implementation contains the expected one-shot
+consent guards. This is **static/repository evidence only**, not a C
+compile or runtime test.
+
+**NOT executed:** `make -C apps/bike/record integration`,
+`make -C apps/bike/record test`, `make check`, sanitizer runtime,
+ARM cross-build or GT-I5700/microSD physical test; the isolated host
+reports `Could not resolve host: github.com`, preventing a complete
+private checkout. GitHub Actions were not started or awaited because the
+quota is exhausted. No phone operations were performed. Next: execute
+and repair the complete linked C99 real-source suite when a checkout
+is available; keep physical and destructive evidence MANUAL.
