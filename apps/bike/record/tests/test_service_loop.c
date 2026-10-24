@@ -160,9 +160,21 @@ static void enqueue(spica_input_action_t action,bool pressed,bool repeated)
     assert(event_count < 32u);
     events[event_count++] = (spica_input_event_t){action,pressed,repeated,now_ms};
 }
+/* Tests may finish in RECORDING or in a latched service fault. Never
+ * clear their services without an explicit one-shot journal interruption. */
+static void stop_safely(void)
+{
+    if (!loop.started) return;
+    if (flow.runtime.state == SPICA_RUNTIME_RECORDING) {
+        assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+        assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    }
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+}
+
 static void initialize(void)
 {
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
     memset(&loop,0,sizeof(loop));
     memset(&flow,0,sizeof(flow));
     memset(&services,0,sizeof(services));
@@ -221,7 +233,7 @@ static void test_choice_and_ride(void)
     assert(flow.runtime.state==SPICA_RUNTIME_COMPLETE);
     enqueue(SPICA_INPUT_START_STOP,false,false);
     consume(); assert(stops==1u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
     assert(service_stops==1u);
 }
 static void test_readonly_clock_and_canvas(void)
@@ -243,7 +255,7 @@ static void test_readonly_clock_and_canvas(void)
     now_ms=1500u;
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
     assert(confirmations==0u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 }
 static void test_runtime_io_halts_and_no_retry(void)
 {
@@ -257,7 +269,7 @@ static void test_runtime_io_halts_and_no_retry(void)
     gps_fails=false;
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
     assert(stops==0u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 }
 static void test_no_mutation_on_display_fault(void)
 {
@@ -283,7 +295,7 @@ static void test_queued_input_uses_service_clock(void)
     consume();
     assert(confirmations==2u && flow.dispatched);
     assert(flow.runtime.state==SPICA_RUNTIME_RECORDING);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
@@ -291,7 +303,7 @@ static void test_queued_input_uses_service_clock(void)
     events[0].monotonic_ms = now_ms + 1u;
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
     assert(loop.faulted && confirmations==0u && !flow.dispatched);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 }
 
 /* Non-I/O owner failures must not be silently reported as success. A GPX
@@ -307,7 +319,7 @@ static void test_fix_error_is_not_masked(void)
     assert(loop.faulted && fixes==1u && ticks==0u);
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
     assert(fixes==1u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     flow.runtime.state=SPICA_RUNTIME_RECORDING;
@@ -319,7 +331,7 @@ static void test_fix_error_is_not_masked(void)
     assert(frames==2u && fixes==1u && ticks==0u);
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
     assert(fixes==1u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     flow.runtime.state=SPICA_RUNTIME_RECORDING;
@@ -329,7 +341,7 @@ static void test_fix_error_is_not_masked(void)
     consume();
     assert(!loop.faulted && flow.runtime.state==SPICA_RUNTIME_RECORDING);
     assert(fixes==1u && ticks==1u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     flow.runtime.state=SPICA_RUNTIME_RECORDING;
@@ -340,7 +352,7 @@ static void test_fix_error_is_not_masked(void)
     assert(spica_record_service_loop_step(&loop)==SPICA_ERR_IO);
     assert(loop.faulted && flow.runtime.state==SPICA_RUNTIME_FAILED);
     assert(ticks==0u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 }
 
 /* A service fault must not force an abandoned live journal. The caller may
@@ -360,13 +372,13 @@ static void test_explicit_interrupt_after_service_fault(void)
     assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
     assert(interruptions == 1u);
     assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
     assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
     assert(interruptions == 0u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     flow.runtime.state = SPICA_RUNTIME_RECORDING;
@@ -377,7 +389,7 @@ static void test_explicit_interrupt_after_service_fault(void)
     assert(interruptions == 1u);
     assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
     assert(interruptions == 1u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
 
     initialize();
     flow.runtime.state = SPICA_RUNTIME_RECORDING;
@@ -388,7 +400,34 @@ static void test_explicit_interrupt_after_service_fault(void)
     assert(loop.faulted && interruptions == 1u);
     assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
     assert(interruptions == 1u);
-    spica_record_service_loop_stop(&loop);
+    stop_safely();
+}
+
+/* A live journal must prevent service teardown, including after a
+ * service fault. It is the owner who chooses a separate journal interrupt. */
+static void test_guarded_service_teardown(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && service_stops == 0u && interruptions == 0u);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 1u);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_NOT_STARTED);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_fails = true;
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && service_stops == 0u);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 1u);
 }
 
 int main(void)
@@ -400,6 +439,7 @@ int main(void)
     test_queued_input_uses_service_clock();
     test_fix_error_is_not_masked();
     test_explicit_interrupt_after_service_fault();
+    test_guarded_service_teardown();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }
