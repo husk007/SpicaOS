@@ -340,3 +340,17 @@ This is still a simulated display/input consumer, **not** a service-backed
 hardware loop, verified physical buttons, microSD path or SpicaOS phone
 startup. Values from a continued ride describe only its post-restart
 session. Hardware mapping, cross-build and physical proof stay MANUAL.
+
+## Synchronous service-backed startup loop (WP-1-02 partial)
+
+A host loop now connects the 320x480 startup chooser to the common
+clock/input/display/GPS/storage service contract. It uses a caller-owned
+RGB565 canvas and caller-selected journal; no automatic scan, filename
+selection, recovery or hardware probing is performed. Repeated key
+presses are ignored until a release, and a second consent confirmation
+cannot be generated from a held key. During recording, a normalized
+GPS sample and clock tick advance the current ride session, while a
+fresh START_STOP press explicitly stops it. Display redraws follow
+state changes rather than every GPS sample. Missing/read-only storage
+blocks authorization and service failure stops further autonomous
+mutations. This is host simulation behavior only, not on-phone evidence.

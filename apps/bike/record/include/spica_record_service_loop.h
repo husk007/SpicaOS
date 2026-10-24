@@ -1,0 +1,44 @@
+#ifndef SPICA_RECORD_SERVICE_LOOP_H
+#define SPICA_RECORD_SERVICE_LOOP_H
+
+#include "spica_record_screen.h"
+#include "spica_services.h"
+
+/* Synchronous, bounded host/service adapter. The caller owns the already
+ * scanned flow, journal directory, choice request, RGB565 pixels and service
+ * adapters. No hardware paths or automatic journal recovery are inferred. */
+typedef struct {
+    spica_services_t *services;
+    spica_record_flow_t *flow;
+    spica_canvas_t *canvas;
+    const spica_record_flow_request_t *request;
+    bool started;
+    bool faulted; /* Sticky: require a fresh inspected flow after service fault. */
+    bool key_held[5];
+    bool have_clock;
+    uint64_t last_monotonic_ms;
+    bool rendered;
+    spica_record_runtime_state_t rendered_state;
+    unsigned rendered_selected;
+    bool rendered_confirmation;
+} spica_record_service_loop_t;
+
+/* Starts/stops the supplied services, not the ride recorder. A stop never
+ * publishes, repairs, discards or closes a potentially live GPX journal.
+ * The caller must explicitly stop/interrupt a ride before final teardown. */
+spica_result_t spica_record_service_loop_start(
+    spica_record_service_loop_t *loop, spica_services_t *services,
+    spica_record_flow_t *flow, spica_canvas_t *canvas,
+    const spica_record_flow_request_t *request);
+
+/* One bounded poll, clock tick, optional GPS fix and redraw when view changes.
+ * Only fresh rising input edges can authorize a write; two confirmations
+ * require a release in between. Storage must report writable for CONFIRM.
+ * AGAIN/END from a service is not a fake GPS sample or key press.
+ * An error after a mutating action never retries it. */
+spica_result_t spica_record_service_loop_step(
+    spica_record_service_loop_t *loop);
+
+void spica_record_service_loop_stop(spica_record_service_loop_t *loop);
+
+#endif

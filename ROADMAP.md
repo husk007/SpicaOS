@@ -471,13 +471,29 @@ the isolated host cannot resolve github.com to clone the private repository.
 GitHub Actions were intentionally not started (quota). This is a simulated
 host UI, not a verified framebuffer or GT-I5700 startup path.
 
-Remaining agent TODO in WP-1-02: run the committed full real-module
-integration suite and root checks from a complete checkout, fix any discovered
-issues, and attach the existing simulated RGB565 chooser to a service-driven
-host input/display loop. The screen is host-only: there is still no verified
-GT-I5700 key/framebuffer/GPS/storage adapter or target boot hook.
-Target adapters and physical GT-I5700, ARM and microSD power-loss evidence
-remain MANUAL; no automatic phone modification is authorized. WP is PARTIAL.
+Nineteenth coherent subpackage (2026-10-24): a bounded synchronous
+`spica_record_service_loop` now attaches the startup-choice RGB565 screen
+to abstract clock, logical-input, GPS, storage-information and display
+service callbacks. Each call polls at most one event and one GPS sample,
+feeds the already-approved live runtime, and redraws only on a changed
+screen state. A fresh input press must follow a release before a second
+CONFIRM; repeats, read-only/unavailable storage and clock rollback never
+authorize a mutation. STOP routes through the existing one-shot ride
+runtime; service errors latch a fault rather than repeatedly writing.
+No input code, framebuffer path, GPS device or storage filename is guessed.
+A deterministic host fixture uses mocked record/runtime and service
+callbacks. Exact new Git blob bytes passed GCC/Clang C99 compile+run,
+Clang ASan/UBSan and static analysis against an API-equivalent header
+shim. The complete in-repository `make test` and real-module integration
+still could not execute because private GitHub checkout DNS is unavailable.
+Actions omitted (quota); no ARM or physical evidence claimed.
+
+Remaining agent TODO in WP-1-02: run and fix full-source integration and
+`make check` on a complete checkout, including this new host loop against
+actual service/simulator/record implementations. Service-backed simulator
+code is not a phone startup hook: verified GT-I5700 key/framebuffer/GPS/
+microSD adapters and ARM/physical power-loss evidence remain MANUAL.
+No destructive phone modification is authorized. WP remains PARTIAL.
 
 ### ⬜ WP-1-03 — 320x480 ride data pages
 

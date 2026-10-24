@@ -1,0 +1,255 @@
+#include "spica_record_service_loop.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static uint16_t pixels[320u * 480u];
+static unsigned frames, navigation, confirmations, stops, fixes, ticks, calls, service_starts, service_stops;
+static bool writable, display_works, gps_ready;
+static bool gps_fails;
+static uint64_t now_ms;
+static spica_input_event_t events[32];
+static unsigned event_count, event_index;
+static spica_services_t services;
+static spica_canvas_t canvas = {pixels, 320u * 480u, 320u, 320u, 480u};
+static spica_record_flow_t flow;
+static spica_record_flow_request_t request;
+static spica_record_service_loop_t loop;
+
+spica_frame_t spica_canvas_frame(const spica_canvas_t *c)
+{
+    spica_frame_t f = {NULL,0,0,0,SPICA_PIXEL_RGB565};
+    if (c && c->pixels && c->capacity_pixels >= 320u * 480u &&
+        c->stride_pixels == 320u) {
+        f = (spica_frame_t){c->pixels,c->width,c->height,640u,SPICA_PIXEL_RGB565};
+    }
+    return f;
+}
+
+bool spica_record_screen_render(spica_canvas_t *c,const spica_record_flow_t *f)
+{
+    return c && f && f->option_count <= 3u &&
+        (f->option_count == 0u || f->selected < f->option_count);
+}
+
+spica_result_t spica_record_flow_input(spica_record_flow_t *f,
+    const spica_input_event_t *e,const spica_record_flow_request_t *r)
+{
+    assert(r == &request);
+    if (f->dispatched || f->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE)
+        return SPICA_ERR_INVALID;
+    if (e->action == SPICA_INPUT_PAGE_NEXT) {
+        f->selected = (f->selected + 1u) % f->option_count;
+        ++navigation;
+        return SPICA_ERR_AGAIN;
+    }
+    if (e->action == SPICA_INPUT_BACK) {
+        f->confirm_abandon = false;
+        return SPICA_ERR_AGAIN;
+    }
+    if (e->action == SPICA_INPUT_CONFIRM) {
+        ++confirmations;
+        if (!f->confirm_abandon) {
+            f->confirm_abandon = true;
+            return SPICA_ERR_AGAIN;
+        }
+        f->dispatched = true;
+        f->runtime.state = SPICA_RUNTIME_RECORDING;
+        return SPICA_OK;
+    }
+    return SPICA_ERR_AGAIN;
+}
+
+spica_owner_result_t spica_record_runtime_stop(spica_record_runtime_t *r,uint64_t t)
+{
+    assert(t == now_ms);
+    ++stops;
+    r->state = SPICA_RUNTIME_COMPLETE;
+    return (spica_owner_result_t){.code=SPICA_OK};
+}
+spica_owner_result_t spica_record_runtime_fix(spica_record_runtime_t *r,
+    const spica_gps_fix_t *f,uint64_t t)
+{
+    assert(r->state == SPICA_RUNTIME_RECORDING && f->valid && t == now_ms);
+    ++fixes;
+    return (spica_owner_result_t){.code=SPICA_OK};
+}
+spica_owner_result_t spica_record_runtime_tick(spica_record_runtime_t *r,uint64_t t)
+{
+    assert(r->state == SPICA_RUNTIME_RECORDING && t == now_ms);
+    ++ticks;
+    return (spica_owner_result_t){.code=SPICA_OK};
+}
+
+static spica_result_t mock_start_all(spica_services_t *s)
+{
+    assert(s == &services);
+    service_starts++;
+    return SPICA_OK;
+}
+static void mock_stop_all(spica_services_t *s)
+{
+    assert(s == &services);
+    service_stops++;
+}
+/* Service lifecycle is mocked; vtable signatures match the service contract.
+ * No on-device GPS/display or real GPX filesystem code runs in this fixture. */
+spica_result_t spica_services_start_all(spica_services_t *s) { return mock_start_all(s); }
+void spica_services_stop_all(spica_services_t *s) { mock_stop_all(s); }
+static spica_result_t clock_read(void *ctx,uint64_t *value)
+{
+    assert(ctx == &flow);
+    *value = now_ms;
+    return SPICA_OK;
+}
+static spica_result_t display_present(void *ctx,const spica_frame_t *frame)
+{
+    assert(ctx == &flow);
+    assert(frame->pixels == pixels && frame->width == 320u && frame->height == 480u);
+    if (!display_works) return SPICA_ERR_IO;
+    ++frames;
+    return SPICA_OK;
+}
+static spica_result_t storage_info(void *ctx,spica_storage_info_t *info)
+{
+    assert(ctx == &flow);
+    *info = (spica_storage_info_t){true,!writable,1024u,768u};
+    return SPICA_OK;
+}
+static spica_result_t input_poll(void *ctx,spica_input_event_t *event)
+{
+    assert(ctx == &flow);
+    ++calls;
+    if (event_index == event_count) return SPICA_ERR_AGAIN;
+    *event = events[event_index++];
+    return SPICA_OK;
+}
+static spica_result_t gps_next(void *ctx,spica_gps_fix_t *fix)
+{
+    assert(ctx == &flow);
+    if (gps_fails) return SPICA_ERR_IO;
+    if (!gps_ready) return SPICA_ERR_END;
+    gps_ready = false;
+    memset(fix,0,sizeof(*fix));
+    fix->valid = true;
+    return SPICA_OK;
+}
+static void enqueue(spica_input_action_t action,bool pressed,bool repeated)
+{
+    assert(event_count < 32u);
+    events[event_count++] = (spica_input_event_t){action,pressed,repeated,now_ms};
+}
+static void initialize(void)
+{
+    spica_record_service_loop_stop(&loop);
+    memset(&loop,0,sizeof(loop));
+    memset(&flow,0,sizeof(flow));
+    memset(&services,0,sizeof(services));
+    frames = navigation = confirmations = stops = fixes = ticks = calls = 0u;
+    event_count = event_index = 0u;
+    service_starts = service_stops = 0u;
+    writable = display_works = true;
+    gps_ready = gps_fails = false;
+    now_ms = 1000u;
+    services.clock.ctx = &flow;
+    services.clock.monotonic_ms = clock_read;
+    services.input.ctx = &flow;
+    services.input.poll = input_poll;
+    services.storage.ctx = &flow;
+    services.storage.get_info = storage_info;
+    services.display.ctx = &flow;
+    services.display.present = display_present;
+    services.gps.ctx = &flow;
+    services.gps.next_fix = gps_next;
+    flow.runtime.state = SPICA_RUNTIME_AWAITING_CHOICE;
+    flow.option_count = 3u;
+}
+static void consume(void)
+{
+    spica_result_t r = spica_record_service_loop_step(&loop);
+    assert(r == SPICA_OK || r == SPICA_ERR_AGAIN);
+}
+static void test_choice_and_ride(void)
+{
+    initialize();
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    assert(frames==1u && service_starts==1u);
+    consume(); /* no input */
+    assert(frames==1u && confirmations==0u);
+    enqueue(SPICA_INPUT_PAGE_NEXT,true,false);
+    enqueue(SPICA_INPUT_PAGE_NEXT,true,true);
+    enqueue(SPICA_INPUT_PAGE_NEXT,false,false);
+    enqueue(SPICA_INPUT_CONFIRM,true,false);
+    enqueue(SPICA_INPUT_CONFIRM,true,false); /* held: ignored */
+    enqueue(SPICA_INPUT_CONFIRM,false,false);
+    enqueue(SPICA_INPUT_CONFIRM,true,false);
+    consume(); assert(navigation==1u && frames==2u);
+    consume(); assert(navigation==1u && frames==2u);
+    consume();
+    consume(); assert(confirmations==1u && flow.confirm_abandon && frames==3u);
+    consume(); assert(confirmations==1u);
+    consume();
+    consume(); assert(confirmations==2u && frames==4u && flow.dispatched);
+    assert(flow.runtime.state==SPICA_RUNTIME_RECORDING);
+    gps_ready=true;
+    consume(); assert(fixes==1u && ticks==2u && frames==4u);
+    enqueue(SPICA_INPUT_START_STOP,true,false);
+    consume(); assert(stops==1u && frames==5u);
+    assert(flow.runtime.state==SPICA_RUNTIME_COMPLETE);
+    enqueue(SPICA_INPUT_START_STOP,false,false);
+    consume(); assert(stops==1u);
+    spica_record_service_loop_stop(&loop);
+    assert(service_stops==1u);
+}
+static void test_readonly_clock_and_canvas(void)
+{
+    initialize();
+    canvas.width=319u;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_ERR_INVALID);
+    assert(service_starts==0u);
+    canvas.width=320u;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    writable=false;
+    enqueue(SPICA_INPUT_CONFIRM,true,false);
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_UNAVAILABLE);
+    assert(confirmations==0u && !flow.dispatched);
+    event_index=event_count=0u;
+    now_ms=999u;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(confirmations==0u && loop.faulted);
+    now_ms=1500u;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(confirmations==0u);
+    spica_record_service_loop_stop(&loop);
+}
+static void test_runtime_io_halts_and_no_retry(void)
+{
+    initialize();
+    flow.runtime.state=SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_OK);
+    gps_fails=true;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_IO);
+    assert(loop.faulted && fixes==0u && ticks==0u && stops==0u);
+    enqueue(SPICA_INPUT_START_STOP,true,false);
+    gps_fails=false;
+    assert(spica_record_service_loop_step(&loop)==SPICA_ERR_INVALID);
+    assert(stops==0u);
+    spica_record_service_loop_stop(&loop);
+}
+static void test_no_mutation_on_display_fault(void)
+{
+    initialize();
+    display_works=false;
+    assert(spica_record_service_loop_start(&loop,&services,&flow,&canvas,&request)==SPICA_ERR_IO);
+    assert(!loop.started && service_stops==1u && confirmations==0u);
+}
+int main(void)
+{
+    test_choice_and_ride();
+    test_readonly_clock_and_canvas();
+    test_no_mutation_on_display_fault();
+    test_runtime_io_halts_and_no_retry();
+    puts("Service-backed SpicaBike host startup loop: PASS");
+    return 0;
+}

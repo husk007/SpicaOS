@@ -696,3 +696,34 @@ because capacity is exhausted. No actual framebuffer/input/GPS/microSD
 or recovery evidence is claimed. Next: execute all-real-source tests and
 join the rendered host chooser to a service-backed simulated application
 loop, keeping hardware work MANUAL.
+
+## WP-1-02 — Bounded service-backed SpicaBike host loop (2026-10-24)
+
+Status: **PARTIAL**. Added `spica_record_service_loop` to bridge the
+existing RGB565 320x480 screen and logical choice flow to the abstract
+clock, storage, input, GPS and display service interfaces. A single step
+polls at most one input and one GPS sample, forwards live fixes/ticks or
+a deliberate START_STOP stop, and presents changed screen state only.
+Fresh key edges must be separated by releases; held/repeated keys cannot
+satisfy a second authorization. Read-only/unavailable storage blocks
+CONFIRM. Clock rollback and service I/O faults latch a non-retrying
+fault; no device paths or automatic recovery are introduced. The owner
+must close/interrupt recording explicitly before tearing down services.
+
+**Actually executed:** GCC and Clang strict C99 build/run PASS; Clang
+AddressSanitizer PASS; Clang UndefinedBehaviorSanitizer PASS; Clang
+static analyzer PASS. The new header/source/test bytes match the Git
+blobs verified for this branch. The deterministic host fixture uses
+mock service callbacks and record/runtime/screen functions: it tests
+one-event redraws, duplicate key suppression, release-separated consent,
+read-only denial, recording GPS/tick/stop, invalid surface, clock rollback,
+initial display failure and GPS I/O fault/no retry. This is contract-level
+test evidence, **not** linked real-service/record/GPX integration.
+
+**Not executed:** full `make -C apps/bike/record test`, existing all-real
+GPX restart/integrity suite and repository `make check` because the
+isolated container cannot resolve github.com to clone the private repo.
+GitHub Actions intentionally not run (quota). No ARM cross-build, phone
+framebuffer/input/GPS adapter, microSD power-loss, GT-I5700 installation
+or recovery evidence is claimed. Next: real checkout integration and
+repair, keeping physical/destructive acceptance MANUAL.
