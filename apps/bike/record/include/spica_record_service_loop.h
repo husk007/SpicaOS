@@ -30,7 +30,10 @@ typedef struct {
  * refuses to tear down services while runtime is RECORDING: the caller must
  * explicitly finish or interrupt the ride first, including after a sticky
  * service fault. Stop never closes, repairs, publishes or discards a journal.
- * A failed startup unwinds only the services it just started. */
+ * A first-frame failure when a ride is already RECORDING returns the
+ * display error but leaves started=true, faulted=true and services running
+ * for an explicit one-shot journal interruption. Other first-frame failures
+ * unwind started services and leave started=false. */
 spica_result_t spica_record_service_loop_start(
     spica_record_service_loop_t *loop, spica_services_t *services,
     spica_record_flow_t *flow, spica_canvas_t *canvas,

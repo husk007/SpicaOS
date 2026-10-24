@@ -805,3 +805,33 @@ installation/recovery. A fresh GitHub checkout still fails because the
 container cannot resolve github.com. GitHub Actions intentionally skipped
 (quota exhausted). Next: run and fix the complete in-repo integration suite
 when a checkout is accessible. No device writes were performed.
+
+## WP-1-02 — Preserve live journal on first-frame startup failure (2026-10-24)
+
+Status: **PARTIAL**. Auditing the service-backed host loop exposed a
+lifecycle hole: if a caller supplied a runtime already RECORDING and the
+initial 320x480 display presentation failed, startup unwound services
+despite the live GPX journal. The first-frame error now leaves the loop
+started but faulted, with services still available for explicit one-shot
+journal interruption before stop. No normal event/GPS polling or implicit
+recovery is allowed after the fault. For AWAITING_CHOICE and other
+non-recording states, failed startup still rolls back services. Tests
+were added for startup faults with display remaining unavailable or
+recovering before explicit interruption; a failed redraw never reverses
+the journal's INTERRUPTED state.
+
+**Actually executed locally:** an isolated C99 lifecycle test of the
+proposed startup control flow with contract-equivalent service/display
+stubs: GCC and Clang strict C99 build/run PASS, separate Clang
+AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS and Clang static
+analysis PASS. The committed complete service-loop regression fixture
+was **not** executed using the complete project headers/sources.
+A direct `git ls-remote` still failed to resolve github.com; full
+`make -C apps/bike/record test`, `integration`, repository `make check`,
+ARM cross-build, GT-I5700 and physical microSD/power-loss tests were
+not executed. GitHub Actions were intentionally skipped due to exhausted
+capacity. No device writes occurred.
+
+Next: obtain a complete accessible checkout, link/run the real-module
+integration and simulated services/loop tests, then fix failures
+before closing WP-1-02. ARM and physical evidence remain MANUAL.

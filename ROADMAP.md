@@ -540,6 +540,23 @@ claimed. Next: obtain a complete accessible checkout, execute/fix
 `make -C apps/bike/record test`, `integration` and root `make check`.
 WP-1-02 remains PARTIAL; physical microSD/power-loss evidence is MANUAL.
 
+Twenty-third coherent WP-1-02 subpackage (2026-10-24): the initial
+service-backed 320x480 presentation can fail even when a previously
+approved recorder is already RECORDING. That failure now preserves the
+started service set, marks the loop faulted and refuses polling/service
+shutdown until the caller explicitly interrupts the live journal. For a
+non-recording startup error, normal service rollback is unchanged. Mock
+service regressions cover both persistent and recovered display faults,
+including a failed redraw after successful journal interruption. An
+isolated contract-equivalent GCC/Clang C99 lifecycle harness passed
+strict builds, separate Clang ASan/UBSan and Clang static analysis;
+the complete in-repository tests and linked GPX integration remain
+UNEXECUTED because the private repo cannot be cloned in the host
+container (github.com DNS unavailable). GitHub Actions intentionally
+skipped (quota); ARM/GT-I5700/microSD physical evidence remains MANUAL.
+WP-1-02 is PARTIAL. Next agent sub-scope: full real-source integration
+and root make check as soon as a complete checkout is accessible.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
