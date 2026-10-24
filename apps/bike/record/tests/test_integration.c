@@ -1,5 +1,5 @@
 #define _POSIX_C_SOURCE 200809L
-#include "spica_record_runtime.h"
+#include "spica_record_flow.h"
 
 #include <assert.h>
 #include <errno.h>
@@ -425,6 +425,94 @@ static void runtime_publication_conflicts(void)
     }
 }
 
+/* Simulated logical button events through the real GPX/storage/ride modules.
+ * No physical key codes or device bindings: caller selects a host directory. */
+static spica_input_event_t choice_key(spica_input_action_t action, bool repeated)
+{
+    spica_input_event_t key = {action, true, repeated, 100u};
+    return key;
+}
+
+static void flow_real_choice_lifecycle(void)
+{
+    fixture_t f;
+    spica_record_flow_t flow;
+    spica_ride_owner_t prior;
+    spica_record_flow_request_t request;
+    spica_ride_config_t ride = spica_ride_default_config();
+    spica_gpx_config_t gpx = spica_gpx_default_config();
+    spica_gps_fix_t point = fix_at(INT64_C(1700000030000), 52.00001);
+    spica_input_event_t confirm = choice_key(SPICA_INPUT_CONFIRM, false);
+    spica_input_event_t repeat = choice_key(SPICA_INPUT_CONFIRM, true);
+    spica_input_event_t next = choice_key(SPICA_INPUT_PAGE_NEXT, false);
+    char summary[4096];
+    request.new_journal_name = "ride.srl";
+    request.gpx_name = "ride.gpx";
+    request.summary_name = "ride.summary";
+    request.ride_config = &ride;
+    request.gpx_config = &gpx;
+    request.checkpoint_interval_ms = 1000u;
+
+    fixture_open(&f);
+    spica_record_flow_init(&flow);
+    assert(spica_record_flow_scan(&flow, f.fd, "ride.srl").code ==
+           SPICA_STORE_MISSING);
+    assert(flow.option_count == 1u &&
+           flow.options[0] == SPICA_FLOW_NEW_RIDE);
+    assert(spica_record_flow_input(&flow, &repeat, &request) ==
+           SPICA_ERR_AGAIN);
+    assert(!exists(f.fd, "ride.srl"));
+    assert(spica_record_flow_input(&flow, &confirm, &request) == SPICA_OK);
+    assert(flow.dispatched && flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(spica_record_runtime_fix(&flow.runtime, &point, 1500u).code ==
+           SPICA_OK);
+    assert(spica_record_runtime_stop(&flow.runtime, 2000u).code ==
+           SPICA_OK);
+    assert(spica_record_flow_input(&flow, &confirm, &request) ==
+           SPICA_ERR_INVALID);
+    file_text(f.fd, "ride.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=finished\n") != NULL);
+    fixture_close(&f);
+
+    fixture_open(&f);
+    start(&prior, f.fd);
+    one_point(&prior);
+    assert(spica_ride_owner_interrupt(&prior).code == SPICA_OK);
+    spica_record_flow_init(&flow);
+    assert(spica_record_flow_scan(&flow, f.fd, "ride.srl").code ==
+           SPICA_STORE_OK);
+    assert(flow.option_count == 3u);
+    assert(flow.options[0] == SPICA_FLOW_CONTINUE);
+    assert(spica_record_flow_input(&flow, &confirm, &request) == SPICA_OK);
+    assert(flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(!spica_ride_owner_has_full_trip_metrics(&flow.runtime.owner));
+    assert(spica_record_runtime_fix(&flow.runtime, &point, 1500u).code ==
+           SPICA_OK);
+    assert(spica_record_runtime_stop(&flow.runtime, 2000u).code == SPICA_OK);
+    file_text(f.fd, "ride.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=continued_after_restart\n") != NULL);
+    assert(strstr(summary, "metrics=unavailable\n") != NULL);
+    fixture_close(&f);
+
+    fixture_open(&f);
+    start(&prior, f.fd);
+    one_point(&prior);
+    assert(spica_ride_owner_interrupt(&prior).code == SPICA_OK);
+    spica_record_flow_init(&flow);
+    assert(spica_record_flow_scan(&flow, f.fd, "ride.srl").code ==
+           SPICA_STORE_OK);
+    request.gpx_name = "salvage.gpx";
+    request.summary_name = "salvage.summary";
+    assert(spica_record_flow_input(&flow, &next, &request) == SPICA_ERR_AGAIN);
+    assert(flow.options[flow.selected] == SPICA_FLOW_RECOVER);
+    assert(spica_record_flow_input(&flow, &confirm, &request) == SPICA_OK);
+    assert(flow.runtime.state == SPICA_RUNTIME_RECOVERED);
+    assert(!exists(f.fd, "ride.gpx"));
+    file_text(f.fd, "salvage.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=recovered\n") != NULL);
+    fixture_close(&f);
+}
+
 int main(void)
 {
     normal_finish();
@@ -434,6 +522,7 @@ int main(void)
     preflight_conflict();
     runtime_real_lifecycle();
     runtime_publication_conflicts();
+    flow_real_choice_lifecycle();
     puts("Spica GPX real-module restart/integrity integration: PASS");
     return 0;
 }

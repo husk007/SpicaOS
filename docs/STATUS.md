@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge is available, but real-source execution, application/UI wiring and physical acceptance remain open. It is still the next agent-actionable package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge and logical-key startup choice consumer are available; full real-source execution, a rendered application/UI loop and physical acceptance remain open. It is still the next agent-actionable package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -632,3 +632,32 @@ started due to exhausted quota. No ARM cross-build, GT-I5700, microSD or
 physical power-loss evidence was collected. WP-1-02 stays PARTIAL;
 the next actionable item is executing and fixing the actual linked
 real-source integration suite, followed by a simulated SpicaBike flow.
+
+## WP-1-02 — Logical-key startup choice consumer (2026-10-24)
+
+Status: **PARTIAL**. Added `spica_record_flow` as a bounded host-testable
+SpicaBike call site. It runs read-only runtime journal inspection and maps
+logical CONFIRM/PAGE_NEXT/PAGE_PREV/BACK input events to explicit new-ride,
+clean-continuation or GPX-recovery choices. Torn or unsafe journals never
+offer continuation. Repeat or release events are ignored. Leaving an
+unfinished journal for a different new ride requires a cancellable second
+CONFIRM; no old bytes are automatically deleted, truncated or replaced.
+A dispatched mutation is one-shot even on failure. A pending consent is
+cancelled by BACK or navigation. Callers supply filenames and configurations;
+no guessed sysfs, input code, microSD path or phone boot hook is introduced.
+
+**Actually executed:** locally authored and committed flow source, header
+and mock-runtime fixture match GitHub blob SHAs; local GCC and Clang strict
+C99 host tests PASS, Clang AddressSanitizer PASS, UBSan PASS and Clang static
+analysis PASS using a contract-equivalent runtime type/declaration shim.
+The mock fixture verifies choice matrix, consent, ignored/repeated input,
+one-shot failure gating and clean/torn/unsafe cases.
+
+**Not executed:** committed full-real-module integration fixture (now includes
+logical-key flows), complete package `make test`, root `make check` and
+cross-build, because the execution container cannot resolve github.com to
+obtain the private repository. GitHub Actions intentionally not used due
+to exhausted quota. This is a host policy test, not proven 320x480 UI or
+physical input/microSD durability. GT-I5700 and flash/install evidence
+remain MANUAL. Next: full-source integration verification and safe simulated
+SpicaBike UI/loop attachment.

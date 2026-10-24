@@ -292,3 +292,14 @@ for the full recording. Tests cover transitions with mocks and add real-source
 startup-to-finish/recovery scenarios to the integration target. There is no
 boot hook, GT-I5700-specific input or storage path, or claim of verified
 physical durability.
+
+## Logical input choice boundary (WP-1-02 partial)
+
+`spica_record_flow` is a small static C99 consumer above the one-shot
+`spica_record_runtime`. It translates only normalized logical input
+events, never physical keycodes, into explicitly approved choices. A
+replayable projection (`options`, `selected`, `confirm_abandon`) can
+feed a future renderer without coupling crash-safe recording to UI or
+GT-I5700 adapters. Unfinished-journal abandonment uses a second consent;
+failed storage operations require a new inspection before a later retry.
+This is not a device boot hook or a completed screen implementation.

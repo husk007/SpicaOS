@@ -313,3 +313,20 @@ exactly one explicitly approved action. Successful continuation hands back a
 ride owner with only post-restart session metrics; recovery publishes a GPX
 plus metrics-unavailable summary without starting a new ride. No automatic
 selection, device input mapping or physical startup binding exists yet.
+
+## Logical-key startup replay (WP-1-02 partial)
+
+The host-side `spica_record_flow` consumer now translates normalized
+logical input events into an explicit startup decision after inspecting
+one caller-selected journal. It offers only policy-safe options: NEW for
+absent/finished, CONTINUE/RECOVER/NEW for clean unfinished, RECOVER/NEW
+for torn unfinished, and none for unsafe/corrupt. An unfinished old ride
+is preserved when starting a different new journal and requires two
+separate confirmations. Key-release/repeat cannot authorize a write;
+BACK or selection changes cancel pending abandon consent. Once dispatched,
+failed storage operations are not retried in that instance.
+
+This is a replayable policy/UI adapter, not yet a rendered 320x480
+prompt, event loop bound to services, verified physical buttons or
+SpicaOS phone startup. Values from a continued ride still describe only
+the new session. All phone input/storage paths remain MANUAL.

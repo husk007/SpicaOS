@@ -408,3 +408,36 @@ checks the one-choice policy but is **not** real-source integration evidence.
 Use `make -C apps/bike/record test` for both this mock fixture and the
 previously added real-source GPX restart fixture when a complete checkout is
 available. Hardware and real microSD power-loss evidence remain MANUAL.
+
+## Logical input startup flow (WP-1-02 partial)
+
+`spica_record_flow_init` and `spica_record_flow_scan` expose an ordered
+set of read-only startup choices based on one selected journal. A host
+simulator or later 320x480 UI can display `options`, `selected` and
+`confirm_abandon` and send normalized `spica_input_event_t` events via
+`spica_record_flow_input`. No physical key codes or filename discovery
+are built into this module.
+
+- ABSENT/FINISHED: new ride only.
+- CLEAN unfinished: continue (session metrics only), recover GPX, or start
+  a different new journal after a separate second CONFIRM.
+- TORN unfinished: recover GPX or begin a separate new journal with two
+  confirmations; never continue it directly.
+- UNSAFE/corrupt: no actionable choices.
+
+CONFIRM key-release/repeat events cannot authorize writes, and BACK or
+option changes cancel a pending abandon confirmation. A delegated write or
+recovery is always one-shot, including errors/durability-unknown outcomes;
+inspect results and re-scan in a new instance instead of blindly retrying.
+Supplied names, configs and caller-owned directory descriptor are passed
+to the existing runtime: no automatic repair, overwrite, target storage
+path, device input binding, actual dashboard or flash operation exists.
+
+`make -C apps/bike/record test` includes the mocked runtime flow policy
+fixture; `make -C apps/bike/record integration` now also links the real
+flow and adds logical-key replay for fresh start, explicit clean restart
+and recovery. The real-module integration case was **not run** in the
+2026-10-24 execution environment because a complete private checkout
+could not be fetched (github.com DNS). Only the byte-identical standalone
+flow with a contract shim was tested under GCC/Clang, Clang ASan/UBSan and
+Clang static analysis. Device tests remain MANUAL.
