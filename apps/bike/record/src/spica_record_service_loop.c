@@ -58,8 +58,14 @@ spica_result_t spica_record_service_loop_start(
     loop->started = true;
     status = show(loop);
     if (status != SPICA_OK) {
-        /* Startup failed before handing off the service loop: unwind
-         * started services even if the supplied runtime was already live. */
+        /* A failed first frame must not orphan a live GPX journal: keep
+         * services available for explicit interruption, and latch off
+         * normal input/GPS polling so no mutation is retried. */
+        if (flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+            loop->faulted = true;
+            return status;
+        }
+        /* No live journal: ordinary startup rollback remains safe. */
         spica_services_stop_all(services);
         loop->started = false;
         return status;
