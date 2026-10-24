@@ -48,6 +48,8 @@ spica_result_t spica_record_service_loop_start(
     spica_result_t status;
     if (loop == NULL || services == NULL || flow == NULL || request == NULL ||
         !valid_canvas(canvas)) return SPICA_ERR_INVALID;
+    /* A second start must not forget the active journal or its services. */
+    if (loop->started) return SPICA_ERR_UNAVAILABLE;
     memset(loop, 0, sizeof(*loop));
     status = spica_services_start_all(services);
     if (status != SPICA_OK) return status;
