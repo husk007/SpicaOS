@@ -535,3 +535,24 @@ Only an isolated contract-equivalent C99 fixture was executed for this
 change (GCC/Clang, ASan/UBSan, static analyzer PASS). Full linked-module
 integration and `make check` remain unverified due to unavailable
 private GitHub checkout; physical GT-I5700/microSD evidence remains MANUAL.
+
+## Host replay: explicitly leaving an unfinished journal (WP-1-02)
+
+The real-source `tests/test_live_integration.c` suite now includes a
+second-ride scenario after explicitly interrupting a first recording. The
+startup chooser must select NEW using separate PAGE_NEXT presses, and must
+see **two fresh CONFIRM press edges with a release between them** before
+creating `fresh.srl`. A held CONFIRM never grants the second consent. The
+test checks that the original `ride.srl` remains unfinished and that the
+distinct `fresh.srl` has a finalized GPX recording. Its temporary host
+directory is cleaned explicitly; no device paths or destructive actions
+are involved.
+
+This scenario is **committed, not executed** on 2026-10-24. GitHub's
+connected repository API provided the exact file bytes and a recursive
+source tree; a static audit confirmed all 33 C source paths referenced in
+the record Makefile exist and checked the new test's symbol/consent
+invariants. A fresh private clone still fails DNS on the isolated host, so
+the real-source linked integration, root `make check`, cross-build and
+physical microSD tests are not reported as PASS. GitHub Actions were
+intentionally skipped (exhausted quota).
