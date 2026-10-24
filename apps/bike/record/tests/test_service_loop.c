@@ -257,6 +257,42 @@ static void test_readonly_clock_and_canvas(void)
     assert(confirmations==0u);
     stop_safely();
 }
+/* A first-frame failure on an already live GPX journal cannot unwind
+ * its services. The caller must still have a way to close the journal. */
+static void test_live_start_display_fault_keeps_services(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    display_works = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_IO);
+    assert(loop.started && loop.faulted && service_starts == 1u &&
+           service_stops == 0u && interruptions == 0u);
+    assert(flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(service_stops == 0u);
+    /* A second failed display must not undo a completed interruption. */
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_IO);
+    assert(flow.runtime.state == SPICA_RUNTIME_INTERRUPTED &&
+           interruptions == 1u && loop.faulted);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 1u);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    display_works = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_IO);
+    assert(loop.started && loop.faulted && service_stops == 0u);
+    display_works = true;
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_OK);
+    assert(flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 1u);
+}
+
 static void test_runtime_io_halts_and_no_retry(void)
 {
     initialize();
@@ -435,6 +471,7 @@ int main(void)
     test_choice_and_ride();
     test_readonly_clock_and_canvas();
     test_no_mutation_on_display_fault();
+    test_live_start_display_fault_keeps_services();
     test_runtime_io_halts_and_no_retry();
     test_queued_input_uses_service_clock();
     test_fix_error_is_not_masked();
