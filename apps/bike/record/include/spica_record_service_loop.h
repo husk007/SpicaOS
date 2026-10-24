@@ -16,6 +16,7 @@ typedef struct {
     spica_canvas_t *canvas;
     const spica_record_flow_request_t *request;
     bool started;
+    bool services_started; /* False if start_all already rolled back. */
     bool faulted; /* Sticky: require a fresh inspected flow after service fault. */
     bool key_held[5];
     bool have_clock;
@@ -35,8 +36,11 @@ typedef struct {
  * service fault. Stop never closes, repairs, publishes or discards a journal.
  * A first-frame failure when a ride is already RECORDING returns the
  * display error but leaves started=true, faulted=true and services running
- * for an explicit one-shot journal interruption. Other first-frame failures
- * unwind started services and leave started=false. */
+ * for an explicit one-shot journal interruption. If service startup itself
+ * fails with an existing live ride, adapters have already rolled back but
+ * started=true and faulted=true retain a one-shot interrupt path; no display
+ * redraw or second service-stop occurs. Other startup failures leave
+ * started=false so a non-recording caller can retry. */
 spica_result_t spica_record_service_loop_start(
     spica_record_service_loop_t *loop, spica_services_t *services,
     spica_record_flow_t *flow, spica_canvas_t *canvas,
@@ -56,13 +60,16 @@ spica_result_t spica_record_service_loop_step(
  * runtime is still RECORDING. Closes the unfinished journal without a GPX
  * footer/publication or destructive device access. Does NOT stop services.
  * A failed close is terminal; do not retry blindly. Display failure after
- * a successful close can return an error even though state is INTERRUPTED. */
+ * a successful close can return an error even though state is INTERRUPTED.
+ * A rolled-back service start permits interruption without an attempted
+ * display redraw. */
 spica_result_t spica_record_service_loop_interrupt(
     spica_record_service_loop_t *loop);
 
 /* Returns UNAVAILABLE without side effects while the journal is live;
- * OK after stopping services, NOT_STARTED if already stopped, INVALID for
- * invalid input. A FAILED runtime requires manual journal inspection. */
+ * OK after stopping running services (or releasing a start-failure latch
+ * whose adapters already rolled back), NOT_STARTED if already stopped,
+ * INVALID for invalid input. A FAILED runtime requires manual inspection. */
 spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop);
 
 #endif

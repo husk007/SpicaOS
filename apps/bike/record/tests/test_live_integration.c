@@ -337,6 +337,43 @@ static void test_continue_real_services_preserves_metric_provenance(void)
     fixture_close();
 }
 
+
+/* The GPX writer may already be open before a host loop is attached.
+ * A GPS service-start failure must not strand that journal when the
+ * common services contract rolls back partially started adapters. */
+static void test_live_service_start_rollback_preserves_journal(void)
+{
+    spica_input_event_t confirm = {
+        SPICA_INPUT_CONFIRM, true, false, 1000u
+    };
+    spica_record_probe_t probe;
+
+    fixture_open();
+    assert(spica_record_flow_input(&test.flow, &confirm,
+                                   &test.request) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    spica_sim_set_available(&test.sim, SPICA_SIM_GPS, false);
+    assert(spica_record_service_loop_start(&test.loop, &test.services,
+        &test.flow, &test.canvas, &test.request) == SPICA_ERR_UNAVAILABLE);
+    assert(test.loop.started && test.loop.faulted &&
+           !test.loop.services_started);
+    assert(!test.sim.started[SPICA_SIM_CLOCK] &&
+           !test.sim.started[SPICA_SIM_STORAGE] &&
+           !test.sim.started[SPICA_SIM_DISPLAY]);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_stop(&test.loop) ==
+           SPICA_ERR_UNAVAILABLE);
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(!probe.finished && !probe.torn_tail && probe.points == 0u);
+    assert(faccessat(test.dirfd, "ride.gpx", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+    fixture_close();
+}
+
 int main(void)
 {
     test_finish_with_real_recording();
@@ -344,6 +381,7 @@ int main(void)
     test_readonly_refuses_start();
     test_abandon_requires_fresh_confirmation();
     test_continue_real_services_preserves_metric_provenance();
+    test_live_service_start_rollback_preserves_journal();
     puts("SpicaBike real-source service-loop integration: PASS");
     return 0;
 }

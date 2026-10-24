@@ -775,6 +775,23 @@ full linked-module integration were **not** run (container cannot resolve
 github.com). Actions remain disabled due to quota. This is not ARM/GT-I5700
 or physical microSD evidence. WP-1-02 remains PARTIAL.
 
+Thirty-sixth coherent WP-1-02 subpackage (2026-10-25): a live GPX
+writer handed to the host service loop was previously stranded if
+spica_services_start_all failed: the loop forgot the flow on rollback and
+its explicit interruption API rejected the owner as not started. The loop
+now retains a fault-latched, non-pollable owner with adapters marked already
+rolled back, allows exactly one explicit journal interrupt without a display
+redraw, and avoids calling service stop twice. Non-recording failed starts
+remain retryable. Mocked-lifecycle and real-source simulated-GPS rollback
+fixtures are added. An isolated strict C99 lifecycle reproducer confirmed
+the original unsafe gap and the corrected behavior under GCC/Clang, Clang
+ASan, UBSan and static analysis (PASS); repository fixtures, linked
+integration, full make check and ARM build have NOT run because the private
+checkout remains unreachable from the host container (github.com DNS).
+Actions intentionally skipped (quota); GT-I5700/microSD evidence MANUAL.
+WP-1-02 remains PARTIAL; next: run the complete real-source host suites
+on an accessible checkout and fix any failures.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
