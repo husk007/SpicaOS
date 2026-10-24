@@ -1,6 +1,7 @@
 #include "spica_record_flow.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -221,12 +222,45 @@ static void errors_and_non_retry(void)
     assert(recover_calls == 1u);
 }
 
+/* Reject stale/out-of-range caller-owned choice state before reading the
+ * choices array, changing consent or dispatching a persistent operation. */
+static void malformed_selection_fails_closed(void)
+{
+    spica_record_flow_t f;
+    spica_record_flow_choice_t choice = SPICA_FLOW_NEW_RIDE;
+    reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
+    open_flow(&f);
+    assert(f.option_count == 1u);
+    f.selected = 1u;
+    assert(spica_record_flow_selected(&f, &choice) == SPICA_ERR_INVALID);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_INVALID);
+    assert(feed(&f, SPICA_INPUT_PAGE_NEXT, true, false) == SPICA_ERR_INVALID);
+    assert(!f.dispatched && !f.confirm_abandon && new_calls == 0u);
+
+    f.selected = 0u;
+    f.option_count = 4u;
+    assert(spica_record_flow_selected(&f, &choice) == SPICA_ERR_INVALID);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_INVALID);
+    assert(!f.dispatched && new_calls == 0u);
+
+    f.option_count = UINT_MAX;
+    assert(feed(&f, SPICA_INPUT_PAGE_NEXT, true, false) == SPICA_ERR_INVALID);
+    assert(!f.dispatched && new_calls == 0u);
+
+    f.option_count = 1u;
+    assert(spica_record_flow_selected(&f, &choice) == SPICA_OK);
+    assert(choice == SPICA_FLOW_NEW_RIDE);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_OK);
+    assert(new_calls == 1u);
+}
+
 int main(void)
 {
     absent_and_finished();
     clean_continuation_and_recovery();
     abandon_requires_separate_consent();
     errors_and_non_retry();
+    malformed_selection_fails_closed();
     puts("SpicaBike host startup-choice flow: PASS");
     return 0;
 }
