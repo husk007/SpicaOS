@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -159,6 +160,39 @@ static void test_validation_and_failed_checkpoint(void)
     assert(rmdir(name) == 0);
 }
 
+/* Regression for the old reserve-close-reopen gap: a fresh recorder must
+ * retain the exclusively created inode under an advisory writer lock.
+ * Independent opens cannot acquire a second writer lock until close. */
+static void test_fresh_journal_stays_locked(void)
+{
+    char name[] = "/tmp/spica-record-lock-XXXXXX";
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_recorder_t recorder;
+    struct stat writer_stat, observer_stat;
+    int dirfd = temp_dir(name);
+    int observer;
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "fresh.srl", &config,
+                              5000u, 1000u).code == SPICA_OK);
+    observer = openat(dirfd, "fresh.srl", O_RDWR | O_NOFOLLOW);
+    assert(observer >= 0);
+    assert(fstat(recorder.journal.fd, &writer_stat) == 0);
+    assert(fstat(observer, &observer_stat) == 0);
+    assert(writer_stat.st_dev == observer_stat.st_dev &&
+           writer_stat.st_ino == observer_stat.st_ino);
+    errno = 0;
+    assert(flock(observer, LOCK_EX | LOCK_NB) == -1);
+    assert(errno == EWOULDBLOCK || errno == EAGAIN);
+    assert(spica_record_finish(&recorder, 2000u).code == SPICA_OK);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    assert(flock(observer, LOCK_EX | LOCK_NB) == 0);
+    assert(flock(observer, LOCK_UN) == 0);
+    assert(close(observer) == 0);
+    assert(unlinkat(dirfd, "fresh.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(name) == 0);
+}
+
 static void emit_fixture(const char *directory)
 {
     int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -192,6 +226,7 @@ int main(int argc, char **argv)
     test_finished_and_filtered();
     test_torn_and_corrupt_recovery();
     test_validation_and_failed_checkpoint();
+    test_fresh_journal_stays_locked();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
 }
