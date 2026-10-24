@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-23
+Last updated: 2026-10-24
 
 ## Project state
 
@@ -610,3 +610,26 @@ resolve github.com for private cloning; added integration cases are
 not claimed as executed. GitHub Actions remain intentionally unused
 because the quota is exhausted. ARM cross-build, GT-I5700/microSD
 power-loss and install/recovery evidence remain MANUAL.
+
+
+## WP-1-02 — live-runtime publication collision regressions (2026-10-24)
+
+The linked real-module GPX integration fixture now covers a complete journal
+after runtime stop when either the target GPX or summary name is already
+occupied. Expected invariants: existing destination bytes unchanged;
+source SRL1 journal still valid and finished; GPX may exist if only summary
+publication is blocked; exclusive pending names cleaned; runtime reports a
+terminal write failure and rejects another stop. A standalone
+`make -C apps/bike/record integration` target has been added alongside
+the existing `make test` / root `make check` integration hook.
+
+Evidence this run: GCC and Clang C99 syntax-only PASS for the newly added
+fixture function (byte-for-byte non-whitespace-equivalent to the committed
+function), using isolated API-compatible declarations. This is NOT a
+successful link or execution with the real in-repo implementations. Git
+checkout and full host tests could not run: `github.com` DNS/connectivity
+is unavailable in the execution container. GitHub Actions were not
+started due to exhausted quota. No ARM cross-build, GT-I5700, microSD or
+physical power-loss evidence was collected. WP-1-02 stays PARTIAL;
+the next actionable item is executing and fixing the actual linked
+real-source integration suite, followed by a simulated SpicaBike flow.
