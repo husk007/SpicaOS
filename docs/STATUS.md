@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge and logical-key startup choice consumer are available; full real-source execution, a rendered application/UI loop and physical acceptance remain open. It is still the next agent-actionable package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge, logical-key chooser and service-backed simulated 320x480 UI loop are available. Full real-source execution and physical acceptance remain open. It is still the next agent-actionable package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -781,3 +781,27 @@ linked real-module `integration`, root `make check`, cross-build and
 physical GT-I5700/microSD tests are **not claimed**. GitHub Actions were
 intentionally not used (quota exhausted). Next: execute and repair the
 all-real-source host integration suite, then verify safe service teardown.
+
+## WP-1-02 — Safe service teardown while GPX journal is live (2026-10-24)
+
+Status: **PARTIAL**. The abstract service-loop stop now refuses to shut down
+services while the ride runtime remains RECORDING, including when GPS, clock,
+input or display errors latched normal dispatch off. It returns UNAVAILABLE
+without stopping services. The owner must deliberately finish or explicitly
+interrupt the journal before service teardown; failed-startup service cleanup
+remains a separate rollback path. This does not repair, publish, truncate or
+automatically close any GPX file. A FAILED owner still requires inspection.
+
+**Actually executed:** standalone isolated C99 test of the new stop function
+body with contract-equivalent service/flow types: strict GCC compile/run PASS,
+strict Clang compile/run PASS, separate Clang ASan and UBSan runs PASS, and
+`clang --analyze` PASS. The in-repository mock-service test has new cases for
+normal and fault-latched refusal plus explicit interrupt-before-shutdown; it
+was **not** executed against the complete repository sources and headers.
+
+**Not executed:** `make -C apps/bike/record test`, real-source GPX integration,
+root `make check`, ARM cross-build, physical GT-I5700/microSD power-loss and
+installation/recovery. A fresh GitHub checkout still fails because the
+container cannot resolve github.com. GitHub Actions intentionally skipped
+(quota exhausted). Next: run and fix the complete in-repo integration suite
+when a checkout is accessible. No device writes were performed.
