@@ -611,7 +611,6 @@ not claimed as executed. GitHub Actions remain intentionally unused
 because the quota is exhausted. ARM cross-build, GT-I5700/microSD
 power-loss and install/recovery evidence remain MANUAL.
 
-
 ## WP-1-02 — live-runtime publication collision regressions (2026-10-24)
 
 The linked real-module GPX integration fixture now covers a complete journal
@@ -624,8 +623,8 @@ terminal write failure and rejects another stop. A standalone
 the existing `make test` / root `make check` integration hook.
 
 Evidence this run: GCC and Clang C99 syntax-only PASS for the newly added
-fixture function (byte-for-byte non-whitespace-equivalent to the committed
-function), using isolated API-compatible declarations. This is NOT a
+fixture function (identical to the committed code after removing whitespace),
+using isolated API-compatible declarations. This is NOT a
 successful link or execution with the real in-repo implementations. Git
 checkout and full host tests could not run: `github.com` DNS/connectivity
 is unavailable in the execution container. GitHub Actions were not
