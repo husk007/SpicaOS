@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail handling, automatic restart integration, safe GPX publication and versioned ride summary remain agent-actionable. It is still the next package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge is available, but real-source execution, application/UI wiring and physical acceptance remain open. It is still the next agent-actionable package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -579,3 +579,34 @@ real-module linked integration fixture, package `make test`, root
 lookup from the test container still fails. GitHub Actions deliberately not
 started (exhausted capacity). Next: real-source verification and a host
 runtime loop/UI consumer; hardware and flash/recovery evidence stay MANUAL.
+
+## WP-1-02 — Host live-ride event bridge and real-source fixture extension (2026-10-24)
+
+Status: **PARTIAL**. The one-shot runtime now forwards host-supplied clock
+ticks, normalized GPS samples, pause, resume, stop and intentional interruption
+to the existing ride owner. It exposes COMPLETE and INTERRUPTED terminal
+states, refuses actions outside a live recording, and moves to FAILED after
+an I/O/storage error. Filtered GPS samples remain non-terminal. No hardware
+device mapping or automatic journal selection is introduced.
+
+The mock-dependent runtime fixture now exercises live event transitions,
+filtering, one-shot stop, interruption and failure gating. The existing
+real-source C99/POSIX integration fixture was extended with runtime-driven
+new ride, approved clean restart and explicit torn-tail GPX recovery
+scenarios. Its Makefile link list now includes the real runtime source.
+
+**Checks actually executed:** exact staged `spica_record_runtime.c`
+Git blob `0e11a528230d35120cc780354fa8ae13509fa7d0` was compiled and
+run with a separate local 12-event mock-contract harness under GCC C99
+and Clang C99: PASS/PASS. Standalone Clang AddressSanitizer and
+UndefinedBehaviorSanitizer runs: PASS/PASS. Clang static analyzer:
+PASS. The local harness is not the committed `test_runtime.c` fixture
+and does not link the real GPX/storage modules.
+
+**Evidence pending:** running the committed updated mock fixture,
+all-real-source integration binary, package `make test` and
+repository `make check` on a complete checkout. This container cannot
+resolve github.com for private cloning; added integration cases are
+not claimed as executed. GitHub Actions remain intentionally unused
+because the quota is exhausted. ARM cross-build, GT-I5700/microSD
+power-loss and install/recovery evidence remain MANUAL.

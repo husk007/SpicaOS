@@ -408,6 +408,21 @@ shim, not all real project modules. The real-source integration suite and
 full checkout `make check` were not run due to unavailable GitHub DNS.
 Actions skipped (quota); no ARM or phone acceptance is claimed.
 
+Fifteenth coherent subpackage (2026-10-24): the one-shot host runtime
+now forwards normalized GPS fixes, ticks and pause/resume/stop/interrupt
+actions to the existing ride owner, reporting COMPLETE/INTERRUPTED after
+successful terminal operations and FAILED after IO/storage faults. Invalid
+or filtered GPS data does not terminate a valid active recording. The
+mock-dependent event fixture covers state transitions and retry refusal.
+The real-source POSIX integration target now includes the runtime and
+exercises fresh startup, explicit clean restart and torn-tail recovery
+through its public entry points. The exact staged runtime C source (Git blob
+`0e11a528`) passed strict GCC and Clang C99 compile/run, separate
+Clang ASan/UBSan runs and Clang static analysis with a locally authored
+12-event mock-contract harness. The committed new mock fixture and
+real-source integration binary were not run: private checkout still
+fails github.com DNS. No CI, ARM or device evidence is claimed. Physical operations remain MANUAL.
+
 Remaining agent TODO in WP-1-02: execute the actual linked integration
 fixture and full checks on a complete checkout, fix any discoveries, and
 connect the hand-off to a concrete simulated SpicaBike runtime loop/UI

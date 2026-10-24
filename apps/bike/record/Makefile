@@ -29,6 +29,7 @@ INTEGRATION_SOURCES := src/spica_record.c src/spica_record_resume.c \
 	src/spica_record_probe.c src/spica_record_publish.c \
 	src/spica_record_recovery.c src/spica_record_startup.c \
 	src/spica_record_summary.c src/spica_record_owner.c \
+	src/spica_record_runtime.c \
 	../gpx/src/spica_gpx.c ../storage/src/spica_storage.c \
 	../ride/src/spica_ride.c tests/test_integration.c
 

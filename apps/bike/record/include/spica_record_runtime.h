@@ -11,7 +11,9 @@ typedef enum {
     SPICA_RUNTIME_AWAITING_CHOICE,
     SPICA_RUNTIME_RECORDING,
     SPICA_RUNTIME_RECOVERED,
-    SPICA_RUNTIME_FAILED
+    SPICA_RUNTIME_FAILED,
+    SPICA_RUNTIME_COMPLETE,
+    SPICA_RUNTIME_INTERRUPTED
 } spica_record_runtime_state_t;
 
 typedef struct {
@@ -47,5 +49,23 @@ spica_owner_result_t spica_record_runtime_continue(
 spica_store_status_t spica_record_runtime_recover(
     spica_record_runtime_t *runtime, const char *gpx, const char *summary,
     bool approved);
+
+/* A host-supplied event loop drives a live owner through this single runtime.
+ * Non-persistence validation/filtering errors leave the session active.
+ * Storage/IO errors fail closed; stop/interrupt expose terminal states.
+ * No hardware polling or automatic retry is introduced. */
+spica_owner_result_t spica_record_runtime_tick(
+    spica_record_runtime_t *runtime, uint64_t now_ms);
+spica_owner_result_t spica_record_runtime_fix(
+    spica_record_runtime_t *runtime, const spica_gps_fix_t *fix,
+    uint64_t now_ms);
+spica_owner_result_t spica_record_runtime_pause(
+    spica_record_runtime_t *runtime, uint64_t now_ms);
+spica_owner_result_t spica_record_runtime_resume(
+    spica_record_runtime_t *runtime, uint64_t now_ms);
+spica_owner_result_t spica_record_runtime_stop(
+    spica_record_runtime_t *runtime, uint64_t now_ms);
+spica_owner_result_t spica_record_runtime_interrupt(
+    spica_record_runtime_t *runtime);
 
 #endif
