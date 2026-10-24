@@ -33,7 +33,13 @@ INTEGRATION_SOURCES := src/spica_record.c src/spica_record_resume.c \
 	../gpx/src/spica_gpx.c ../storage/src/spica_storage.c \
 	../ride/src/spica_ride.c tests/test_integration.c
 
-.PHONY: test clean
+.PHONY: test integration clean
+
+# Targeted real-source replay for faster fault/regression diagnosis on a
+# complete host checkout; no mocked in-project record dependencies.
+integration: clean
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(INTEGRATION_SOURCES) $(LDLIBS) -o $(INTEGRATION_BIN)
+	@trap 'rm -f $(INTEGRATION_BIN)' EXIT; ./$(INTEGRATION_BIN)
 
 test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(SOURCES) $(LDLIBS) -o $(TEST_BIN)
