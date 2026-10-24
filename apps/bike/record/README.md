@@ -6,6 +6,26 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Host runtime events (WP-1-02, fifteenth subpackage)
+
+`spica_record_runtime` now accepts explicit host-supplied clock ticks, GPS
+fixes, pause, resume, stop and interruption for a previously approved
+live ride. The runtime reports COMPLETE after the GPX+summary stop flow,
+INTERRUPTED after an explicitly unfinished close, and FAILED on a
+storage/IO failure. Filtering (`SPICA_ERR_AGAIN`) does not cancel an
+active recording. A terminal runtime refuses another action; callers
+must inspect persisted files rather than retry after uncertain durability.
+
+The record package includes a mock-dependent event transition fixture
+and a real-source integration fixture exercising startup scan, new ride,
+approved clean continuation, and explicit torn-tail publication through
+the same runtime API. No path, physical input mapping, boot process or
+autonomous selection is part of this feature. The staged runtime source passed strict GCC/Clang C99, standalone
+ASan/UBSan and Clang static analysis in a separate local mock-contract
+harness (Git blob SHA matched). The committed event fixture and
+real-source integration suite remain unexecuted until a complete checkout
+can be tested.
+
 ## Current implementation state (ninth subpackage)
 
 The **new-ride** lifecycle is now composed by

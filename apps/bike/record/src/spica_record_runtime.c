@@ -89,3 +89,70 @@ spica_store_status_t spica_record_runtime_recover(
                                                  SPICA_RUNTIME_FAILED;
     return r;
 }
+
+/* A device-neutral UI/replay driver can handle a live ride through this
+ * boundary without bypassing one-shot runtime state or hiding IO failures. */
+static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
+                                       spica_owner_result_t result)
+{
+    if (result.code == SPICA_ERR_IO ||
+        result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN ||
+        runtime->owner.state == SPICA_OWNER_FAILED)
+        runtime->state = SPICA_RUNTIME_FAILED;
+    else if (runtime->owner.state == SPICA_OWNER_COMPLETE)
+        runtime->state = SPICA_RUNTIME_COMPLETE;
+    else if (runtime->owner.state == SPICA_OWNER_INTERRUPTED)
+        runtime->state = SPICA_RUNTIME_INTERRUPTED;
+    return result;
+}
+
+spica_owner_result_t spica_record_runtime_tick(
+    spica_record_runtime_t *runtime, uint64_t now_ms)
+{
+    if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
+        return invalid_owner();
+    return live_result(runtime, spica_ride_owner_tick(&runtime->owner, now_ms));
+}
+
+spica_owner_result_t spica_record_runtime_fix(
+    spica_record_runtime_t *runtime, const spica_gps_fix_t *fix,
+    uint64_t now_ms)
+{
+    if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING || !fix)
+        return invalid_owner();
+    return live_result(runtime, spica_ride_owner_fix(&runtime->owner, fix,
+                                                     now_ms));
+}
+
+spica_owner_result_t spica_record_runtime_pause(
+    spica_record_runtime_t *runtime, uint64_t now_ms)
+{
+    if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
+        return invalid_owner();
+    return live_result(runtime, spica_ride_owner_pause(&runtime->owner, now_ms));
+}
+
+spica_owner_result_t spica_record_runtime_resume(
+    spica_record_runtime_t *runtime, uint64_t now_ms)
+{
+    if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
+        return invalid_owner();
+    return live_result(runtime, spica_ride_owner_resume(&runtime->owner,
+                                                        now_ms));
+}
+
+spica_owner_result_t spica_record_runtime_stop(
+    spica_record_runtime_t *runtime, uint64_t now_ms)
+{
+    if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
+        return invalid_owner();
+    return live_result(runtime, spica_ride_owner_stop(&runtime->owner, now_ms));
+}
+
+spica_owner_result_t spica_record_runtime_interrupt(
+    spica_record_runtime_t *runtime)
+{
+    if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
+        return invalid_owner();
+    return live_result(runtime, spica_ride_owner_interrupt(&runtime->owner));
+}

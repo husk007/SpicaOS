@@ -278,3 +278,17 @@ whole-trip metrics. It never guesses an old monotonic clock or launches a
 ride automatically. After a delegated mutation error, its state becomes
 FAILED so a UI cannot silently retry a potentially half-published file.
 No event loop, hardware adapter or device-specific boot path is present.
+
+## Host-driven ride event bridge (WP-1-02 partial, 2026-10-24)
+
+The one-shot `spica_record_runtime` also accepts normalized host-supplied
+clock ticks, GPS fixes, pause, resume, stop and interruption once the
+operator has selected a ride. It exposes COMPLETE and INTERRUPTED terminal
+states and fails closed after storage errors, so a future UI can distinguish
+a successfully published GPX from a still-unfinished journal. Ordinary
+invalid/filtered telemetry does not become an implicit destructive retry.
+The caller still owns the borrowed directory descriptor and must preserve it
+for the full recording. Tests cover transitions with mocks and add real-source
+startup-to-finish/recovery scenarios to the integration target. There is no
+boot hook, GT-I5700-specific input or storage path, or claim of verified
+physical durability.
