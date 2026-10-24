@@ -8,6 +8,15 @@ static spica_store_status_t invalid_store(void)
     return r;
 }
 
+/* A stale or malformed UI selection must never index past the bounded
+ * choices or authorize a write. The flow is caller-owned and mutable. */
+static bool valid_selection(const spica_record_flow_t *flow)
+{
+    return flow && flow->option_count > 0u &&
+           flow->option_count <= sizeof(flow->options) / sizeof(flow->options[0]) &&
+           flow->selected < flow->option_count;
+}
+
 void spica_record_flow_init(spica_record_flow_t *flow)
 {
     if (!flow) return;
@@ -50,7 +59,7 @@ spica_store_status_t spica_record_flow_scan(spica_record_flow_t *flow,
 spica_result_t spica_record_flow_selected(const spica_record_flow_t *flow,
                                           spica_record_flow_choice_t *choice)
 {
-    if (!flow || !choice || !flow->option_count || flow->dispatched ||
+    if (!choice || !valid_selection(flow) || flow->dispatched ||
         flow->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE)
         return SPICA_ERR_INVALID;
     *choice = flow->options[flow->selected];
@@ -62,7 +71,7 @@ spica_result_t spica_record_flow_input(spica_record_flow_t *flow,
 {
     spica_record_flow_choice_t choice;
     bool incomplete;
-    if (!flow || !event || !flow->option_count || flow->dispatched ||
+    if (!event || !valid_selection(flow) || flow->dispatched ||
         flow->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE)
         return SPICA_ERR_INVALID;
     if (!event->pressed || event->repeated) return SPICA_ERR_AGAIN;

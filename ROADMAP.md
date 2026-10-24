@@ -662,6 +662,24 @@ Actions intentionally skipped (quota). ARM/GT-I5700/microSD remain MANUAL.
 WP-1-02 remains PARTIAL; next: run and fix the full linked host suites.
 
 
+Thirtieth coherent WP-1-02 subpackage (2026-10-24): a caller-owned
+startup flow with an out-of-range `selected` index or impossible
+`option_count` could index beyond its bounded three-choice array before
+authorizing NEW/CONTINUE/RECOVER. Both selection query and input dispatch
+now reject any zero/oversize count or index >= count before touching
+consent or persistence. The regression fixture checks malformed indexes,
+four-choice/UINT_MAX counts, no write dispatch, and recovery after
+restoring valid bounds. The original implementation failed the standalone
+bounds reproducer; the corrected `spica_record_flow.c` blob
+(`be0b2da21986b06c733057059be1523e3d583628`) passed local strict
+GCC/Clang C99 compile-and-run, separate Clang ASan and UBSan runs and
+Clang static analysis with a contract-equivalent dependency header/mock
+runtime. The committed complete-header `test_flow.c` fixture and root
+`make check` were NOT executed because the private full checkout is
+unavailable (github.com DNS). Actions deliberately skipped (quota).
+ARM/GT-I5700/microSD evidence remains MANUAL, WP-1-02 PARTIAL.
+Next: run and repair the complete linked host suite in a full checkout.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

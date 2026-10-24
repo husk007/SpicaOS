@@ -1022,3 +1022,34 @@ power-loss/installation tests. GitHub Actions deliberately not run
 (exhausted quota). Next: obtain an accessible checkout and run/repair
 the complete real-source host integration suite. Physical evidence
 remains MANUAL; no phone commands or destructive writes occurred.
+
+## WP-1-02 — Startup-choice index/bounds fail-closed (2026-10-24)
+
+Status: **PARTIAL**. The caller-owned startup decision flow now rejects
+zero or oversized option counts and out-of-range selected indices before
+dereferencing options, navigating, arming abandonment consent, or
+dispatching an action that can change a GPX journal. A deterministic
+regression was added to `apps/bike/record/tests/test_flow.c`: invalid
+selected index, four-option count, UINT_MAX count, no dispatch, and
+normal dispatch after restoring valid state. No GPX format, data or
+hardware adapter changes were introduced.
+
+**Actually executed:** reproduced a failing assertion against the
+pre-fix full `spica_record_flow.c` implementation reconstructed from
+GitHub source, then strict GCC and Clang C99 compile/run PASS, separate
+Clang AddressSanitizer PASS and UndefinedBehaviorSanitizer PASS, and
+Clang static analyzer PASS with dependency type declarations and
+mock runtime callbacks. The corrected GitHub source blob SHA is
+`be0b2da21986b06c733057059be1523e3d583628`, matching the
+locally tested implementation. This is actual flow-implementation
+host evidence **with dependency shims**, not a real full-header or
+full-record/GPX integration run.
+
+**NOT executed:** the in-repo full-header `test_flow.c` fixture,
+`make -C apps/bike/record test` / `integration`, root `make check`,
+cross-build or actual GT-I5700/microSD tests. The host still cannot
+resolve github.com to fetch a full private checkout. GitHub Actions
+intentionally skipped due to exhausted capacity. Next: run and repair
+the complete real-source host integration suite on an accessible
+checkout; hardware/destructive evidence remains MANUAL.
+
