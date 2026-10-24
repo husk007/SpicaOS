@@ -1,0 +1,206 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_record_service_loop.h"
+#include "spica_sim.h"
+
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+/* End-to-end host replay with real ride/GPX/storage/flow/screen code.
+ * Only the physical service interfaces are simulated. */
+typedef struct {
+    char path[sizeof("/tmp/spica-live-it-XXXXXX")];
+    int dirfd;
+    spica_sim_t sim;
+    spica_services_t services;
+    spica_record_flow_t flow;
+    spica_record_service_loop_t loop;
+    spica_canvas_t canvas;
+    spica_ride_config_t ride;
+    spica_gpx_config_t gpx;
+    spica_record_flow_request_t request;
+} fixture_t;
+
+static fixture_t test;
+static uint16_t pixels[320u * 480u];
+
+static void fixture_open(void)
+{
+    spica_store_status_t result;
+    memset(&test, 0, sizeof(test));
+    memcpy(test.path, "/tmp/spica-live-it-XXXXXX", sizeof(test.path));
+    assert(mkdtemp(test.path) != NULL);
+    test.dirfd = open(test.path, O_RDONLY | O_DIRECTORY);
+    assert(test.dirfd >= 0);
+    test.ride = spica_ride_default_config();
+    test.gpx = spica_gpx_default_config();
+    test.request = (spica_record_flow_request_t){
+        "ride.srl", "ride.gpx", "ride.summary", &test.ride, &test.gpx, 1000u
+    };
+    spica_record_flow_init(&test.flow);
+    result = spica_record_flow_scan(&test.flow, test.dirfd, "ride.srl");
+    assert(result.code == SPICA_STORE_MISSING);
+    assert(test.flow.option_count == 1u);
+    assert(spica_canvas_bind(&test.canvas, pixels, 320u * 480u,
+                             320u, 480u, 320u));
+    spica_sim_init(&test.sim);
+    test.sim.monotonic_ms = 1000u;
+    spica_sim_bind(&test.sim, &test.services);
+}
+
+static void fixture_close(void)
+{
+    static const char *const names[] = {
+        "ride.srl", "ride.gpx", "ride.summary", ".ride.gpx.pending",
+        ".ride.summary.pending"
+    };
+    size_t i;
+    assert(!test.loop.started);
+    for (i = 0u; i < sizeof(names) / sizeof(names[0]); ++i)
+        assert(unlinkat(test.dirfd, names[i], 0) == 0 || errno == ENOENT);
+    assert(close(test.dirfd) == 0);
+    assert(rmdir(test.path) == 0);
+}
+
+static void start_loop(void)
+{
+    assert(spica_record_service_loop_start(&test.loop, &test.services,
+            &test.flow, &test.canvas, &test.request) == SPICA_OK);
+}
+
+static void queue_key(spica_input_action_t action)
+{
+    spica_input_event_t event = { action, true, false, test.sim.monotonic_ms };
+    assert(spica_sim_push_input(&test.sim, &event) == SPICA_OK);
+}
+
+static void begin_ride(void)
+{
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+}
+
+static void position(uint64_t monotonic_ms, int64_t utc_ms, double latitude)
+{
+    spica_gps_fix_t fix = {0};
+    fix.valid = true;
+    fix.fix_quality = 1u;
+    fix.latitude_deg = latitude;
+    fix.longitude_deg = 21.0;
+    fix.speed_mps = 5.0f;
+    fix.utc_ms = utc_ms;
+    test.sim.monotonic_ms = monotonic_ms;
+    assert(spica_sim_push_gps(&test.sim, &fix) == SPICA_OK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+}
+
+static void file_text(const char *name, char *text, size_t cap)
+{
+    int fd = openat(test.dirfd, name, O_RDONLY | O_NOFOLLOW);
+    ssize_t count = 0;
+    size_t used = 0u;
+    assert(fd >= 0 && cap > 1u);
+    while (used < cap - 1u &&
+           (count = read(fd, text + used, cap - used - 1u)) > 0)
+        used += (size_t)count;
+    assert(used < cap - 1u && count == 0);
+    assert(close(fd) == 0);
+    text[used] = '\0';
+}
+
+static void test_finish_with_real_recording(void)
+{
+    char xml[8192], summary[4096];
+    spica_record_probe_t probe;
+    fixture_open();
+    start_loop();
+    assert(test.sim.frames_presented == 1u);
+    begin_ride();
+    position(1500u, INT64_C(1700000000000), 52.0);
+    position(3000u, INT64_C(1700000001500), 52.00001);
+    test.sim.monotonic_ms = 3200u;
+    queue_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_COMPLETE);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code == SPICA_STORE_OK);
+    assert(probe.finished && probe.points == 2u);
+    file_text("ride.gpx", xml, sizeof(xml));
+    assert(strstr(xml, "<trkpt ") != NULL);
+    file_text("ride.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=finished\n") != NULL);
+    assert(strstr(summary, "metrics=available\n") != NULL);
+    fixture_close();
+}
+
+static void test_service_fault_explicit_interrupt_and_recovery(void)
+{
+    char xml[8192], summary[4096];
+    spica_store_status_t scanned;
+    fixture_open();
+    start_loop();
+    begin_ride();
+    position(1500u, INT64_C(1700000000000), 52.0);
+    spica_sim_set_available(&test.sim, SPICA_SIM_GPS, false);
+    test.sim.monotonic_ms = 2000u;
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_UNAVAILABLE);
+    assert(test.loop.faulted);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_ERR_UNAVAILABLE);
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+
+    /* Fresh read-only scan: no automatic recovery, deletion or rewrite. */
+    memset(&test.loop, 0, sizeof(test.loop));
+    spica_record_flow_init(&test.flow);
+    scanned = spica_record_flow_scan(&test.flow, test.dirfd, "ride.srl");
+    assert(scanned.code == SPICA_STORE_OK);
+    assert(test.flow.runtime.startup.kind == SPICA_STARTUP_CLEAN_UNFINISHED);
+    assert(test.flow.option_count == 3u);
+    spica_sim_init(&test.sim);
+    test.sim.monotonic_ms = 5000u;
+    spica_sim_bind(&test.sim, &test.services);
+    start_loop();
+    queue_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    assert(test.flow.options[test.flow.selected] == SPICA_FLOW_RECOVER);
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECOVERED);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    file_text("ride.gpx", xml, sizeof(xml));
+    assert(strstr(xml, "<trkpt ") != NULL);
+    file_text("ride.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=recovered\n") != NULL);
+    assert(strstr(summary, "metrics=unavailable\n") != NULL);
+    fixture_close();
+}
+
+static void test_readonly_refuses_start(void)
+{
+    fixture_open();
+    test.sim.storage.read_only = true;
+    start_loop();
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_UNAVAILABLE);
+    assert(!test.loop.faulted && !test.flow.dispatched);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_AWAITING_CHOICE);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(faccessat(test.dirfd, "ride.srl", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+    fixture_close();
+}
+
+int main(void)
+{
+    test_finish_with_real_recording();
+    test_service_fault_explicit_interrupt_and_recovery();
+    test_readonly_refuses_start();
+    puts("SpicaBike real-source service-loop integration: PASS");
+    return 0;
+}

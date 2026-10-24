@@ -863,3 +863,30 @@ host DNS resolution; GitHub Actions were deliberately skipped (quota).
 There are no automatic device writes or invented hardware bindings.
 Next: obtain a full checkout, execute and repair integrated tests, and
 keep ARM/device/recovery evidence MANUAL.
+
+## WP-1-02 — Real-source service-loop host replay fixture (2026-10-24)
+
+Status: **PARTIAL**. A new `test_live_integration.c` targets the complete
+host-linked recording path, from abstract Gate 0B simulated input/GPS and
+RGB565 display through flow, runtime, ride metrics, SRL1 writer, GPX
+publisher and summary. Fixtures cover normal finish (GPX + complete metrics),
+explicit interrupt after a GPS-service failure and separate owner-selected
+recovery (unknown metrics), and denial of writes on read-only storage.
+`apps/bike/record/Makefile` now builds this executable in both `integration`
+and `test`, without mocking any in-project recording implementation.
+All filesystem mutations in this test use isolated temporary host folders.
+
+**Actually executed:** GCC C99 and Clang C99 `-Wall -Wextra -Werror
+-pedantic -fsyntax-only` on the new fixture with an isolated declaration
+shim reflecting the GitHub service/flow/record API signatures (PASS).
+This is a syntax-level check, **not** a real-header compile/link or runtime
+host integration result. Reviewed Makefile source membership, no target paths
+or physical device operations were added. A direct container `git ls-remote`
+failed with `Could not resolve host: github.com`.
+
+**Not executed:** linked `make -C apps/bike/record integration`, full record
+`test`, root `make check`, host sanitizer runtime checks, ARM cross-build,
+GT-I5700 and microSD/power-loss/installation/recovery. Do not treat the
+new integration scenarios as passed. GitHub Actions intentionally skipped
+(quota exhausted). Next: run/fix the actual all-real-source suite on a
+complete checkout; keep physical/destructive acceptance MANUAL.

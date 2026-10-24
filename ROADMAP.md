@@ -572,6 +572,22 @@ GitHub Actions were intentionally not run (quota); no ARM/physical/microSD
 or device evidence is claimed. WP-1-02 stays PARTIAL. Next agent sub-scope:
 obtain complete checkout and execute/fix real-source integrated checks.
 
+Twenty-fifth coherent WP-1-02 subpackage (2026-10-24): added a real-source
+service-loop integration test that links the ride engine, GPX codec, journal,
+publisher, summary, startup flow, RGB565 renderer, Gate 0B services and
+simulator in one host executable. The scripted scenarios cover ordinary
+GPS-to-GPX completion, a simulated GPS-service failure followed by explicit
+interruption and read-only restart/recovery consent, plus read-only storage
+refusal. Both `make -C apps/bike/record integration` and package `test`
+include the new binary, separate from mock-only tests. Strict GCC/Clang C99
+syntax checks of the new fixture passed with a contract-equivalent type/API
+shim; the linked full-source binary, full package/root `make check`, ARM
+cross-build and physical phone tests remain **UNEXECUTED**, since the
+container cannot resolve private github.com checkout. GitHub Actions skipped
+(quota), hardware and microSD power-loss evidence MANUAL. WP-1-02 remains
+PARTIAL. Next: fetch a complete checkout, run/fix all real-module tests,
+and only then consider completion of repository-side WP-1-02.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
