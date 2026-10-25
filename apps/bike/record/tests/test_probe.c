@@ -8,6 +8,32 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* Linker-wrapped read injects a deterministic mutation *after* the last
+ * initial journal payload read but before the probe returns its result. */
+static int snapshot_dirfd = -1;
+static int snapshot_mutation = 0;
+static unsigned snapshot_reads = 0;
+ssize_t __real_read(int fd, void *buffer, size_t count);
+ssize_t __wrap_read(int fd, void *buffer, size_t count)
+{
+    ssize_t n = __real_read(fd, buffer, count);
+    if (snapshot_mutation && n > 0 && ++snapshot_reads == 2u) {
+        int mode = snapshot_mutation;
+        snapshot_mutation = 0;
+        if (mode == 1) {
+            int out = openat(snapshot_dirfd, "ride.srl", O_WRONLY | O_APPEND);
+            assert(out >= 0);
+            assert(write(out, "X", 1) == 1);
+            assert(close(out) == 0);
+        } else {
+            assert(mode == 2);
+            assert(renameat(snapshot_dirfd, "replacement.srl",
+                            snapshot_dirfd, "ride.srl") == 0);
+        }
+    }
+    return n;
+}
+
 #define HEAD "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
              "<gpx version=\"1.1\" creator=\"SpicaBike\" " \
              "xmlns=\"http://www.topografix.com/GPX/1/1\">\n" \
@@ -150,6 +176,30 @@ int main(void)
     assert(spica_record_probe(dirfd,"pipe.srl",&info).code==SPICA_STORE_CORRUPT);
     alarm(0u);
     assert(unlinkat(dirfd,"pipe.srl",0)==0);
+
+    /* An append after a checksum-valid read must not produce a stale OK. */
+    reset(dirfd);
+    snapshot_dirfd = dirfd;
+    snapshot_reads = 0u;
+    snapshot_mutation = 1;
+    memset(&info, 0x5a, sizeof(info));
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_BUSY);
+    assert(snapshot_mutation==0 && info.verified_bytes==0 && info.points==0);
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_TORN_TAIL);
+
+    /* Even identical replacement bytes cannot authorize the old inode. */
+    reset(dirfd);
+    fd=openat(dirfd,"replacement.srl",O_WRONLY|O_CREAT|O_EXCL,0600);
+    assert(fd>=0);
+    frame(fd,"G1H:",HEAD);
+    assert(close(fd)==0);
+    snapshot_reads = 0u;
+    snapshot_mutation = 2;
+    memset(&info, 0x5a, sizeof(info));
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_BUSY);
+    assert(snapshot_mutation==0 && info.verified_bytes==0 && info.points==0);
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_OK);
+
     assert(unlinkat(dirfd,"ride.srl",0)==0);
     assert(close(dirfd)==0 && rmdir(path)==0);
     puts("Read-only GPX journal probe: PASS");

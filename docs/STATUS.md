@@ -1865,3 +1865,38 @@ locking is still mandatory; metadata checks cannot guarantee safety
 against adversarial check-to-use races. ARM/GT-I5700/microSD power-loss
 and installation evidence remain MANUAL. Next executable scope: linked
 host record/GPX/storage/SpicaBike suites on a complete checkout.
+
+## WP-1-02 — Read-only GPX probe stable source snapshot (2026-10-25)
+
+Status: **PARTIAL.** A read-only `spica_record_probe` scan previously could
+return success after reading a checksum-valid journal even if the opened
+inode was appended or its caller-selected name was atomically replaced
+during the scan. After the last record, the probe now compares its initial
+regular-file identity and content-change metadata (device/inode, mode,
+link count, size, mtime and ctime) against both the held descriptor and the
+named path. A mismatch returns BUSY and clears the accepted probe result;
+no GPX journal is written or repaired. Metadata checks require a trusted
+caller-owned directory/cooperative-writer policy and cannot guarantee
+protection against adversarial final-check races.
+
+The actual `apps/bike/record/tests/test_probe.c` fixture now triggers an
+append and same-content rename after a valid SRL1 payload read via a
+GNU/Linux linker `--wrap=read` hook. The ordinary unchanged journal still
+uses the original probe API and expectations. **Committed real-module
+fixture execution is not claimed.**
+
+**Actually executed locally:** a standalone POSIX contract test containing
+the exact new `same_snapshot` comparison logic, with real file descriptors,
+append and atomic pathname replacement, passed strict GCC C99 and Clang
+C99 compile/run, separate Clang AddressSanitizer and UndefinedBehaviorSanitizer
+runs, and Clang static analysis. This validates the isolated predicate,
+**not** compilation of the complete changed SpicaOS module or its linked
+regression fixture. A full private repository checkout remains inaccessible
+in the test container (github.com DNS failure). `make -C apps/bike/record
+test`, `integration`, root `make check` and ARM cross-build were **not run**.
+GitHub Actions were not run or awaited because capacity is exhausted.
+Physical GT-I5700, microSD power-loss, flash/install/recovery evidence
+remains MANUAL; no device operation occurred.
+
+Next agent-executable scope: obtain complete checkout, run and repair all
+real-source SpicaBike/record/GPX/storage integration and repository checks.
