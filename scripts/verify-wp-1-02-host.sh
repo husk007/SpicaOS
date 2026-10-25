@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Capture reproducible *host-only* evidence for the WP-1-02 recorder.
+# Never fetches sources, invokes Actions, writes to a phone, or flashes anything.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+for required in AGENTS.md ROADMAP.md docs/STATUS.md apps/bike/record/Makefile; do
+  if [[ ! -f "$ROOT/$required" ]]; then
+    printf 'Missing checkout file: %s\n' "$required" >&2
+    exit 2
+  fi
+done
+
+OUTPUT_ROOT="${SPICA_VERIFY_OUTPUT_ROOT:-$ROOT/out/verification}"
+mkdir -p "$OUTPUT_ROOT"
+OUTPUT="$(mktemp -d "$OUTPUT_ROOT/wp-1-02.XXXXXXXX")"
+RESULT="$OUTPUT/result.env"
+
+if ! HEAD_SHA="$(git -C "$ROOT" rev-parse HEAD)"; then
+  printf 'Unable to identify checked-out Git commit; evidence not started.\n' >&2
+  exit 2
+fi
+DIRTY=false
+if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
+  DIRTY=true
+fi
+
+{
+  printf 'WP=WP-1-02\n'
+  printf 'EVIDENCE_LEVEL=host-test\n'
+  printf 'HEAD_SHA=%s\n' "$HEAD_SHA"
+  printf 'TRACKED_WORKTREE_DIRTY=%s\n' "$DIRTY"
+  printf 'GITHUB_ACTIONS=not-run\n'
+  printf 'CROSS_BUILD=not-run\n'
+  printf 'PHYSICAL_GT_I5700=not-run\n'
+  printf 'INSTALL_RECOVERY=not-run\n'
+} > "$RESULT"
+{
+  printf 'Git: %s\n' "$HEAD_SHA"
+  printf 'Tracked worktree dirty: %s\n' "$DIRTY"
+  uname -sr
+  command -v make
+  command -v cc || true
+  command -v python3 || true
+} > "$OUTPUT/environment.txt"
+
+FAILED=0
+run_check() {
+  local label="$1"
+  shift
+  printf 'Running %s...\n' "$label"
+  if "$@" > "$OUTPUT/$label.log" 2>&1; then
+    printf '%s=PASS\n' "$label" >> "$RESULT"
+    printf '  PASS (%s)\n' "$OUTPUT/$label.log"
+  else
+    local code=$?
+    printf '%s=FAIL:%s\n' "$label" "$code" >> "$RESULT"
+    printf '  FAIL (exit %s; %s)\n' "$code" "$OUTPUT/$label.log" >&2
+    FAILED=1
+  fi
+}
+
+run_check RECORD_INTEGRATION make -C "$ROOT/apps/bike/record" integration
+run_check REPOSITORY_CHECK make -C "$ROOT" check
+
+if [[ "$FAILED" -ne 0 ]]; then
+  printf 'OVERALL=FAIL\n' >> "$RESULT"
+  printf 'WP-1-02 host evidence incomplete: %s\n' "$OUTPUT" >&2
+  exit 1
+fi
+printf 'OVERALL=PASS\n' >> "$RESULT"
+printf 'WP-1-02 host checks passed: %s\n' "$OUTPUT"
+if [[ "$DIRTY" == true ]]; then
+  printf 'NOTE: tracked worktree differs from HEAD; not clean-commit evidence.\n' >&2
+fi

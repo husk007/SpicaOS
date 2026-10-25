@@ -1933,3 +1933,25 @@ power-loss and installation/recovery remain MANUAL; no device was changed.
 
 Next agent task: run/fix full-source GPX, recorder, storage and SpicaBike
 linked host suites on an accessible checkout, then reassess WP-1-02.
+
+## WP-1-02 — Host verification evidence capture (2026-10-25)
+
+Status: **PARTIAL**. `scripts/verify-wp-1-02-host.sh` provides a
+reproducible, host-only two-stage verification path: record real-source
+`integration`, then full repository `make check`. It records the exact
+HEAD SHA and tracked-worktree dirty flag, stores separate complete logs and
+writes an explicit PASS/FAIL per stage. It labels Actions, cross-build,
+GT-I5700 and install/recovery as **not run**; it never accesses the phone
+or performs any source downloads. Evidence is saved only under ignored
+`out/verification/wp-1-02.*`. Usage is documented in the recorder README.
+The hermetic reporter self-test is wired into root checks.
+
+**Actually executed:** Bash syntax check on both scripts (PASS);
+hermetic tests with fake Git/make for a complete PASS, failed integration,
+and failed root check (PASS). These are verification-tool tests **only**,
+not the real recorder or linked SpicaBike tests. Complete private checkout
+is still inaccessible due to github.com DNS failure; record `make test`,
+`make integration`, root `make check` and ARM cross-build were **not
+executed here**. GitHub Actions deliberately skipped due quota. Physical
+GT-I5700/microSD/recovery evidence remains MANUAL. Next: run full-source
+host checks using the bundle, inspect failures and make targeted fixes.

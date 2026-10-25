@@ -38,4 +38,6 @@ PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal_pending_swap.py"
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal_source_snapshot.py"
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal_canonical_grammar.py"
 
+bash "$ROOT/tests/verify-wp-1-02-host.sh"
+
 printf 'Repository checks: OK\n'

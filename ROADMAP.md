@@ -1655,3 +1655,25 @@ power-loss durability and installation/recovery remain MANUAL.
 Next agent-actionable scope is to obtain the full checkout, execute the
 real-source linked tests, repair actual failures and then reassess the
 repository-side WP-1-02 DoD before starting WP-1-03.
+
+## WP-1-02 — Reproducible host verification evidence bundle (2026-10-25)
+
+Status: **PARTIAL**. Added a host-only `scripts/verify-wp-1-02-host.sh`
+runner that independently runs `make -C apps/bike/record integration`
+and root `make check`, preserves both complete logs and records the exact
+checked-out HEAD, tracked-worktree cleanliness, per-step exit results, and
+the explicit lack of GitHub Actions, ARM cross-build, physical GT-I5700 and
+installation/recovery evidence. Output is under ignored `out/verification/`;
+it never fetches sources or touches a device. A hermetic shell self-test
+covers success, integration failure and repository-check failure and is
+included in root `make check`.
+
+**Actually executed locally:** `bash -n` on the two new scripts (PASS),
+and `bash tests/verify-wp-1-02-host.sh` against mocked Git/make
+(PASS, three result scenarios). **Not executed:** the full-source
+`make -C apps/bike/record integration`, `make test` or root `make check`,
+because this host still cannot resolve github.com to clone the private
+checkout. GitHub Actions deliberately not run (quota). ARM/phone/microSD
+power-loss remains MANUAL. Next agent task: run the new bundle against
+a complete checkout, inspect logs, fix real-source failures, and reassess
+repository-side WP-1-02 completion. No status is promoted on mocked evidence.
