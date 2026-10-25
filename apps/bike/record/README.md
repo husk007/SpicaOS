@@ -668,3 +668,22 @@ a complete checkout in this run (private GitHub checkout DNS failure);
 they are not physical GT-I5700/framebuffer/microSD evidence. Actions
 remain intentionally unused because the quota is exhausted.
 
+
+
+### Summary sidecar source-stability recheck (WP-1-02)
+
+Before publishing a ride summary, the sidecar writer revalidates **both** its
+open GPX descriptor and the current directory entry against the originally
+opened single-link regular file. Device/inode, link count, size, mtime **and
+ctime** must still match. An in-place GPX rewrite can preserve file length
+and deliberately restore mtime; detecting its changed ctime prevents
+publishing a summary tied to an unverified changed GPX on POSIX filesystems
+that report change-time updates. A mismatch returns BUSY, removes only the
+writer's unpublished pending sidecar, and leaves the GPX untouched. Successful
+unchanged publications continue to use no-clobber link and fsync policy.
+
+A GNU/Linux host-only `test_summary_source_change.c` fixture wraps
+`fstatat` to rewrite the same GPX inode immediately before the final check,
+restoring mtime and size. It verifies refusal/no sidecar/no pending-file leak,
+plus normal publication on an unchanged source. No physical microSD ctime
+behavior or GT-I5700 durability is inferred from this host fixture.
