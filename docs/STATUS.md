@@ -1619,3 +1619,24 @@ power-loss, physical GT-I5700, flash or install/recovery evidence claimed.
 
 Next WP-1-02 step is the full linked host suite once a checkout is
 accessible. Physical and destructive validation remain MANUAL.
+
+## WP-1-02 — Host GPX staging filename integrity (2026-10-25)
+
+**PARTIAL.** The standalone Python journal exporter now validates the
+pending GPX output's filename against the held file descriptor after fsync
+and before no-clobber publication. A swapped symlink/regular file is refused;
+error cleanup only unlinks its own original pending inode. Publication
+explicitly does not follow a substituted symlink, though a hostile
+check-to-use race still requires a trusted output directory.
+
+**Executed locally:** two deterministic name-swap failures reproduced on
+the original main-source implementation; patched standalone exporter plus
+original 12 tests and new 3 tests: Python unittest **15/15 PASS**,
+`python3 -X dev` unittest **15/15 PASS**, `py_compile` PASS.
+The starting exporter and test files matched GitHub blob SHAs before
+modification. These are isolated host Python tests, not a linked C or
+complete-checkout run. `scripts/check.sh` includes the new regression.
+Full `make -C apps/bike/record test`, `integration`, root `make check`,
+ARM cross-build and phone/microSD power-loss evidence remain **NOT RUN**:
+the container still cannot resolve github.com for full checkout.
+GitHub Actions skipped (quota exhausted). No GT-I5700 device operation.

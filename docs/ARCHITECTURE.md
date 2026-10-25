@@ -360,3 +360,15 @@ repeatedly fsyncs. Sync failure remains terminal for the live owner: close
 the unfinished journal without inventing a GPX footer or publication and
 require explicit inspection/recovery. This is a host/POSIX durability policy,
 not proof of GT-I5700 microSD power-loss persistence or a target GPS binding.
+
+## Host GPX exporter staging safety (WP-1-02 partial)
+
+The host-only `scripts/gpx_journal.py` exporter publishes verified GPX via
+an exclusive temporary output, file fsync, same-directory no-clobber hardlink,
+and directory fsync. The temporary filename is checked against its held
+descriptor (regular file, single link, device/inode, size, mtime and ctime)
+after writing and before linking. Link creation does not dereference
+source symlinks; failed output cleanup only removes its own staged inode.
+This guards deterministic pending-name substitutions but **does not make
+an untrusted writable output directory race-free**. It is not a GT-I5700
+target-side adapter or physical microSD persistence evidence.
