@@ -847,3 +847,27 @@ The host utility has deterministic Python tests, including a timeout-bound
 FIFO regression and leap-year/chronology examples. This does **not** replace
 the real-source C record/storage integration tests, GT-I5700 validation,
 or physical microSD durability checks.
+
+
+## Pending ride-summary publication guard (WP-1-02, 2026-10-25)
+
+After writing and syncing the versioned `.summary.pending` file, the
+summary publisher saves its regular-file descriptor's identity, size,
+mtime and ctime. Immediately before its no-clobber `linkat`, it checks
+both the held descriptor and the pending filename for an unchanged
+single-link regular inode and content metadata. An intervening symlink
+replacement or same-inode append refuses publication; on error, cleanup
+unlinks a pending name only if it still identifies our held file. Foreign
+replacement names are left for explicit inspection. Existing GPX/journal
+files are not changed.
+
+The existing GNU/Linux `test_summary_source_change.c` now injects both
+cases via `--wrap=fstatat`. Actual in-repository linked execution is
+pending: a complete private checkout remains unavailable here. A separate
+isolated POSIX inode/metadata contract was executed using GCC/Clang C99,
+Clang ASan/UBSan and static analysis; this is **not** proof that the changed
+project test or `make check` passed. The caller-controlled directory and
+cooperating-writer boundary remains: filesystem timestamps are not a
+cryptographic seal and the last check cannot exclude an adversarial
+check-to-link race. ARM cross-build, microSD power cut and GT-I5700
+verification remain separate MANUAL evidence.
