@@ -752,4 +752,6 @@ probe returns, and expects the first publication to refuse a stale GPX. A
 new explicitly requested publication must then include both points. This
 fixture is registered in `make -C apps/bike/record test`, but requires
 execution on a complete checkout; this environment has not run it.
+An isolated POSIX snapshot metadata contract (not the actual module) passed
+GCC/Clang C99, separate Clang ASan/UBSan and static analysis.
 No GT-I5700 microSD durability or power-loss evidence is inferred.
