@@ -1253,3 +1253,39 @@ and cannot eliminate all possible races against non-cooperating writers.
 Next agent-safe work: obtain complete checkout; run/fix all real-source host
 record integration and root checks. Physical microSD/power-loss/install
 evidence remains MANUAL.
+
+
+## WP-1-02 — Durable owner-approved interruption (2026-10-25)
+
+Status: **PARTIAL**. Explicit ride interruption previously closed an
+unfinished GPX SRL1 journal without checkpointing the most recently
+accepted points. An owner-controlled interruption now checkpoints **only
+if** accepted appended records remain dirty, before closing the journal.
+It uses the recorder's last trusted checkpoint timestamp rather than
+polling a potentially failed service clock. It does not append a GPX
+footer, publish a GPX/summary, automatically repair the journal or retry
+failed writes. A checkpoint failure is terminal, and a best-effort close
+preserves the file for inspection.
+
+Added deterministic owner-stub regressions for pending-versus-clean
+journals, checkpoint error, close error and one-shot interruption.
+Extended the existing linked service-loop replay fixture to assert that
+an injected GPS-service failure followed by explicit interruption clears
+the pending-checkpoint flag and leaves the previous clock anchor intact.
+The fixtures are registered by the existing record package Makefile.
+
+**Executed:** an isolated, dependency-mocked C99 interruption-contract
+reproducer (not the full repository module) failed on the old immediate-close
+behavior and passed with the updated checkpoint-before-close policy using
+GCC, Clang, Clang ASan, Clang UBSan and Clang static analysis.
+**Not executed:** committed project regression fixtures,
+`make -C apps/bike/record test`, `integration`, root `make check`, or ARM
+cross-build. The private checkout is still unavailable to the host due to
+github.com DNS resolution failure. GitHub Actions were deliberately skipped
+(quota). Neither microSD electrical durability nor physical GT-I5700
+hardware/install evidence is claimed.
+
+Next agent-actionable WP-1-02 scope: run the full real-source host suites
+on an accessible checkout and fix any integration failures. Physical
+power-loss/storage/target evidence remains MANUAL; do not treat the
+repository-side interruption guard as hardware validation.
