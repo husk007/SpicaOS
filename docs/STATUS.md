@@ -1459,8 +1459,10 @@ Registered a new deterministic GNU/Linux `--wrap=spica_record_probe` host
 regression; it appends a well-formed record after the final probe, requires
 no output publication, then checks that a fresh authorized attempt includes
 all points. Repository blob/Makefile registration and exact guard ordering
-can be reviewed statically. **The committed regression has not been
-executed.** The full private repository cannot be cloned by this host
+were reviewed statically. An **isolated POSIX snapshot-contract reproducer**
+(not linked to SpicaOS modules) was compiled and executed: GCC C99 PASS,
+Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS and Clang static analyzer
+PASS. **The committed real-source regression has not been executed.** The full private repository cannot be cloned by this host
 (github.com DNS unavailable), so `make -C apps/bike/record test`,
 `integration`, root `make check` and a clean cross-build remain
 UNEXECUTED. GitHub Actions intentionally skipped due to exhausted quota.
