@@ -867,6 +867,25 @@ DNS in the host, and GitHub Actions were skipped due to quota. WP-1-02
 remains PARTIAL until actual linked host tests/fixes; physical GT-I5700 and
 microSD acceptance remain MANUAL.
 
+WP-1-02 focused GPX pending-content snapshot hardening (2026-10-25):
+The C no-clobber publisher already detects a pending path replaced by a
+symlink or different inode, but a non-cooperating process could append bytes
+to the *same* pending inode between the completed fsync and its final link.
+The publisher now remembers the pending inode's post-fsync size, mtime and
+ctime and rejects changed contents immediately before linking a new GPX.
+The existing GNU/Linux second-probe wrapper regression now injects a
+same-inode append and checks BUSY, no GPX and cleanup of only the original
+pending name; a fresh new-destination publication remains supported.
+An isolated POSIX metadata-contract reproducer (not linked SpicaOS code)
+passed strict GCC/Clang C99, Clang ASan, UBSan and static analysis.
+**Not run:** the changed in-repository C fixture, record `make test` and
+`integration`, root `make check`, ARM cross-build or any GT-I5700/
+microSD evidence, because a complete private checkout remains unavailable
+to the container (github.com DNS). GitHub Actions skipped (quota). This
+metadata guard does not eliminate a malicious final check-to-link race in
+an untrusted directory. WP-1-02 stays PARTIAL; next agent action remains
+full real-source host integration and root checks on a complete checkout.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
