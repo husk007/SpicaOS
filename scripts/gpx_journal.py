@@ -9,6 +9,7 @@ until the WP-1-02 target-side writer is connected.
 from __future__ import annotations
 
 import argparse
+from datetime import datetime
 import json
 import math
 import os
@@ -34,8 +35,8 @@ POINT = re.compile(
     rb'(?:</trkseg>\n<trkseg>\n)?<trkpt lat="-?[0-9]+\.[0-9]{7}" '
     rb'lon="-?[0-9]+\.[0-9]{7}">'
     rb'(?:<ele>-?[0-9]+\.[0-9]</ele>)?'
-    rb'<time>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
-    rb'[0-9]{2}\.[0-9]{3}Z</time></trkpt>\n'
+    rb'<time>(?P<utc>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
+    rb'[0-9]{2}\.[0-9]{3}Z)</time></trkpt>\n'
 )
 
 
@@ -58,7 +59,8 @@ def read_journal(path: Path) -> tuple[list[bytes], int]:
     """
     records: list[bytes] = []
     trailing = 0
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                 | getattr(os, "O_NONBLOCK", 0))
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
             raise JournalError("journal must be a regular file")
@@ -90,6 +92,7 @@ def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[byte
         raise JournalError("missing or invalid G1H header")
     chunks = [GPX_HEADER]
     point_count = 0
+    last_utc = None
     final = False
     for record in records[1:]:
         if final:
@@ -97,11 +100,25 @@ def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[byte
         if record == b"G1F:" + GPX_FOOTER:
             chunks.append(GPX_FOOTER)
             final = True
-        elif record.startswith(b"G1P:") and POINT.fullmatch(record[4:]):
-            chunks.append(record[4:])
-            point_count += 1
-        else:
+            continue
+        match = POINT.fullmatch(record[4:]) if record.startswith(b"G1P:") else None
+        if match is None:
             raise JournalError("invalid GPX payload or unsupported journal version")
+        # The C journal probe disallows empty first segments and requires a
+        # valid, strictly increasing UTC timestamp across *all* segments.
+        if point_count == 0 and record[4:].startswith(b"</trkseg>\n<trkseg>\n"):
+            raise JournalError("segment break before first GPX point")
+        try:
+            point_utc = datetime.strptime(match.group("utc").decode("ascii"),
+                                          "%Y-%m-%dT%H:%M:%S.%fZ")
+        except ValueError as exc:
+            raise JournalError("invalid GPX UTC timestamp") from exc
+        if not 2000 <= point_utc.year < 2100 or (last_utc is not None and
+                                                point_utc <= last_utc):
+            raise JournalError("out-of-range or non-increasing GPX UTC")
+        last_utc = point_utc
+        chunks.append(record[4:])
+        point_count += 1
     if final and trailing:
         raise JournalError("trailing bytes after finalized GPX")
     if not final:
