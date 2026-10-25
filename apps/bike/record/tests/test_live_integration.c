@@ -158,12 +158,19 @@ static void test_service_fault_explicit_interrupt_and_recovery(void)
     start_loop();
     begin_ride();
     position(1500u, INT64_C(1700000000000), 52.0);
+    /* This point has not reached the periodic checkpoint when GPS fails.
+     * Owner-approved interruption must sync it before the close, without
+     * requiring the broken GPS/clock/display service to recover. */
+    assert(test.flow.runtime.owner.recorder.pending_checkpoint);
+    assert(test.flow.runtime.owner.recorder.last_checkpoint_ms == 1000u);
     spica_sim_set_available(&test.sim, SPICA_SIM_GPS, false);
     test.sim.monotonic_ms = 2000u;
     assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_UNAVAILABLE);
     assert(test.loop.faulted);
     assert(spica_record_service_loop_stop(&test.loop) == SPICA_ERR_UNAVAILABLE);
     assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
+    assert(!test.flow.runtime.owner.recorder.pending_checkpoint);
+    assert(test.flow.runtime.owner.recorder.last_checkpoint_ms == 1000u);
     assert(test.flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
     assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
 

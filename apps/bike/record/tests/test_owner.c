@@ -237,6 +237,53 @@ int main(void)
            published==0 && checkpoints==3);
     assert(spica_ride_owner_tick(&owner,3400).code==SPICA_ERR_INVALID &&
            checkpoints==3);
+    /* Explicit interruption after a GPS/display/clock fault must flush
+     * accepted but uncheckpointed records before releasing the journal.
+     * It has no fresh clock, writes no GPX footer and never publishes. */
+    reset_fake(); assert(start(&owner).code == SPICA_OK);
+    f = good_fix();
+    assert(spica_ride_owner_fix(&owner, &f, 150u).code == SPICA_OK);
+    assert(owner.recorder.pending_checkpoint &&
+           owner.recorder.last_checkpoint_ms == 100u);
+    assert(spica_ride_owner_interrupt(&owner).code == SPICA_OK);
+    assert(owner.state == SPICA_OWNER_INTERRUPTED && checkpoints == 1 &&
+           closed == 1 && !owner.recorder.pending_checkpoint &&
+           owner.recorder.last_checkpoint_ms == 100u &&
+           finished == 0 && published == 0 && summarized == 0);
+    assert(spica_ride_owner_interrupt(&owner).code == SPICA_ERR_INVALID &&
+           checkpoints == 1 && closed == 1);
+
+    /* A clean journal does not need another fsync on interruption. */
+    reset_fake(); assert(start(&owner).code == SPICA_OK);
+    assert(!owner.recorder.pending_checkpoint);
+    assert(spica_ride_owner_interrupt(&owner).code == SPICA_OK);
+    assert(checkpoints == 0 && closed == 1 && finished == 0);
+
+    /* A failed checkpoint is terminal and still closes exactly once;
+     * subsequent attempts cannot claim a successful interruption. */
+    reset_fake(); assert(start(&owner).code == SPICA_OK);
+    f = good_fix();
+    assert(spica_ride_owner_fix(&owner, &f, 150u).code == SPICA_OK);
+    fail_checkpoint = true;
+    outcome = spica_ride_owner_interrupt(&owner);
+    assert(outcome.code == SPICA_ERR_IO &&
+           outcome.storage.code == SPICA_STORE_NO_SPACE &&
+           owner.state == SPICA_OWNER_FAILED &&
+           checkpoints == 1 && closed == 1 &&
+           finished == 0 && published == 0 && summarized == 0);
+    assert(spica_ride_owner_interrupt(&owner).code == SPICA_ERR_INVALID &&
+           checkpoints == 1 && closed == 1);
+
+    /* A post-sync close error is also terminal, not an authorization
+     * to retry cleanup, add a footer, or publish a recovered GPX. */
+    reset_fake(); assert(start(&owner).code == SPICA_OK);
+    f = good_fix();
+    assert(spica_ride_owner_fix(&owner, &f, 150u).code == SPICA_OK);
+    fail_close = true;
+    assert(spica_ride_owner_interrupt(&owner).code == SPICA_ERR_IO);
+    assert(owner.state == SPICA_OWNER_FAILED && checkpoints == 1 &&
+           closed == 1 && finished == 0 && published == 0);
+
     puts("GPX ride owner stub-host fixture: PASS");
     return 0;
 }

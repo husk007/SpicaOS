@@ -6,6 +6,31 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Explicit interruption of an unfinished journal (WP-1-02)
+
+The owner-controlled `spica_ride_owner_interrupt` is a graceful
+interruption, including after an abstract GPS, clock or display-service
+failure. If there are successfully appended but not yet checkpointed GPX
+records, it calls the existing file-and-directory checkpoint **before**
+closing the journal. This uses the recorder's last accepted checkpoint
+clock anchor, so it never depends on a fresh timestamp from a failed
+service. With no pending records, it closes without an extra fsync.
+
+Interruption still writes **no footer**, creates no GPX or summary and
+never auto-recovers a prior ride. Checkpoint or close failure marks the
+one-shot owner FAILED; the journal is closed best-effort and the caller
+must inspect/recover the original file explicitly, not retry the same
+interruption. Successful fsync is host/filesystem API evidence only, not
+proof of GT-I5700 microSD survival through a power cut. Sudden power
+loss cannot perform this controlled checkpoint.
+
+The existing owner mock fixture covers dirty, clean and failed
+checkpoint/close paths; the real-source service-loop fixture checks
+the checkpoint after an injected GPS-service fault. These new committed
+regressions require `make -C apps/bike/record test` and `integration`
+on a complete checkout. They have not yet run in the private-checkout-
+unavailable execution environment.
+
 ## Real-source service-loop host integration replay (WP-1-02)
 
 `make -C apps/bike/record integration` compiles and runs both the original

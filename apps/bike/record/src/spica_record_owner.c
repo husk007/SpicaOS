@@ -276,6 +276,15 @@ spica_owner_result_t spica_ride_owner_interrupt(spica_ride_owner_t *owner)
     spica_record_result_t r;
     if (!owner || owner->state != SPICA_OWNER_ACTIVE)
         return plain(SPICA_ERR_INVALID);
+    /* An explicit interruption is a controlled close, not a power cut.
+     * Persist accepted points before releasing the only journal handle,
+     * even if the display/GPS/clock service has already failed. Reuse the
+     * last trusted checkpoint clock: this call does not need a new tick. */
+    if (owner->recorder.pending_checkpoint) {
+        r = spica_record_checkpoint(&owner->recorder,
+                                     owner->recorder.last_checkpoint_ms);
+        if (r.code != SPICA_OK) return failed(owner, from_record(r));
+    }
     r = spica_record_close(&owner->recorder);
     if (r.code != SPICA_OK) return failed(owner, from_record(r));
     owner->state = SPICA_OWNER_INTERRUPTED;
