@@ -268,6 +268,23 @@ spica_store_status_t spica_record_probe(int dirfd, const char *name,
     if (count == 0u || (found.finished && r.code == SPICA_STORE_TORN_TAIL))
         r = status(SPICA_STORE_CORRUPT,0);
     if (r.code == SPICA_STORE_OK || r.code == SPICA_STORE_TORN_TAIL) {
+        struct stat descriptor_after, name_after;
+        /* Even a fully checksum-valid scan is unsafe if its descriptor or
+         * caller-selected name changed while the records were read. */
+        if (fstat(fd, &descriptor_after) < 0) {
+            r = spica_store_from_errno(errno);
+            goto done;
+        }
+        if (fstatat(dirfd, name, &name_after, AT_SYMLINK_NOFOLLOW) < 0) {
+            r = errno == ENOENT ? status(SPICA_STORE_BUSY, EBUSY)
+                                : spica_store_from_errno(errno);
+            goto done;
+        }
+        if (!same_snapshot(&st, &descriptor_after) ||
+            !same_snapshot(&st, &name_after)) {
+            r = status(SPICA_STORE_BUSY, EBUSY);
+            goto done;
+        }
         found.torn_tail = r.code == SPICA_STORE_TORN_TAIL;
         *out = found;
     }
