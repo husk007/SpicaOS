@@ -854,6 +854,19 @@ remain UNEXECUTED because a private checkout cannot be obtained in this
 runtime (github.com DNS failure). GitHub Actions skipped due to quota;
 ARM, physical GT-I5700 and microSD evidence remain MANUAL. WP stays PARTIAL.
 
+Additional WP-1-02 subpackage (2026-10-25): fail-closed pending GPX
+output identity checks after the publisher's last source probe and before
+linkat, with guarded cleanup that preserves a replaced pending name.
+Expanded the existing deterministic GNU/Linux race fixture to replace the
+pending name with a symlink and assert no wrong GPX, BUSY and no removal of
+the replacement, followed by successful normal publication. An isolated
+POSIX fd/path identity harness actually passed GCC C99, Clang C99, ASan,
+UBSan and Clang static analysis; the changed real-source fixture and linked
+suite were not executed. The complete private checkout still fails GitHub
+DNS in the host, and GitHub Actions were skipped due to quota. WP-1-02
+remains PARTIAL until actual linked host tests/fixes; physical GT-I5700 and
+microSD acceptance remain MANUAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

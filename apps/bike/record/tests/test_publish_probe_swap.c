@@ -24,6 +24,7 @@
 
 static unsigned probe_calls;
 static bool inject_after_second_probe;
+static bool inject_pending_swap;
 
 static uint32_t checksum(const unsigned char *bytes, size_t n)
 {
@@ -71,6 +72,13 @@ spica_store_status_t __wrap_spica_record_probe(int dirfd, const char *name,
         append_record(dirfd, "G1P:", P2);
         inject_after_second_probe = false;
     }
+    if (inject_pending_swap && probe_calls == 2u) {
+        /* This executes after fsync of the temp output but before linkat. */
+        assert(r.code == SPICA_STORE_OK);
+        assert(unlinkat(dirfd, ".tamper.gpx.pending", 0) == 0);
+        assert(symlinkat("ride.srl", dirfd, ".tamper.gpx.pending") == 0);
+        inject_pending_swap = false;
+    }
     return r;
 }
 
@@ -90,6 +98,7 @@ int main(void)
     spica_store_status_t r;
     int dirfd, fd;
     ssize_t n;
+    struct stat pending_stat;
 
     assert(mkdtemp(path) != NULL);
     dirfd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
@@ -126,6 +135,23 @@ int main(void)
     xml[(size_t)n] = '\0';
     assert(strstr(xml, P1) != NULL && strstr(xml, P2) != NULL);
     assert(close(fd) == 0);
+
+    /* Output must never inherit a swapped symlink, and failed cleanup
+     * must leave that foreign name in place for explicit inspection. */
+    probe_calls = 0u;
+    inject_pending_swap = true;
+    r = spica_record_publish(dirfd, "ride.srl", "tamper.gpx", true, &published);
+    assert(probe_calls == 2u && !inject_pending_swap);
+    assert(r.code == SPICA_STORE_BUSY);
+    absent(dirfd, "tamper.gpx");
+    assert(fstatat(dirfd, ".tamper.gpx.pending", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISLNK(pending_stat.st_mode));
+    assert(unlinkat(dirfd, ".tamper.gpx.pending", 0) == 0);
+    r = spica_record_publish(dirfd, "ride.srl", "after-tamper.gpx",
+                             true, &published);
+    assert(r.code == SPICA_STORE_OK && published.source.points == 2u);
+    assert(unlinkat(dirfd, "after-tamper.gpx", 0) == 0);
 
     assert(unlinkat(dirfd, "fresh.gpx", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
