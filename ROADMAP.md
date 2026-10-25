@@ -1523,3 +1523,38 @@ cannot eliminate a hostile final check/use race in an untrusted directory.
 Next agent-safe WP-1-02 work: obtain the full checkout, execute/fix
 all-real-source record integration and full repository checks. Do not
 advance to WP-1-03 while the earlier actionable work remains.
+
+## WP-1-02 — Host GPX recheck after the final source guard (2026-10-25)
+
+Status: **PARTIAL**. The read-only host SRL1 exporter already checked its
+fsynced pending GPX's name, inode, size, mtime and ctime, but did so
+**before** calling the source-journal revalidation hook. A late staging
+symlink substitution or same-inode append during that hook could therefore
+reach the no-clobber hardlink despite the earlier check. The exporter now
+reuses the same pending-file snapshot validator immediately after the
+source recheck and before linking. It refuses the changed output and only
+removes staging names still belonging to its own inode; it does not modify
+or automatically recover the SRL1 source.
+
+**Executed host evidence:** original GitHub main source/test matched Git
+blob hashes; two new deterministic late-mutation cases failed on the
+original implementation and passed after the change. The patched exact
+Python exporter and extended regression test matched their feature-branch
+Git blobs. The six direct pending-publication unit tests passed with
+normal Python and `python3 -X dev`; `py_compile` passed. An unchanged
+source guard also has a successful-publication regression. These checks
+were on the exact host Python module and test file reconstructed in an
+isolated directory, **not** a complete repository checkout or linked C
+SpicaBike test.
+
+**Not executed:** full `make -C apps/bike/record test` /
+`integration` and repository `make check` (the container still cannot
+resolve github.com to clone the private repository), ARM cross-build,
+physical GT-I5700, microSD power-loss or install/recovery. GitHub Actions
+deliberately not used (quota exhausted). This guard narrows a deterministic
+late-change window but does not guarantee safety against an adversarial
+check-to-use race in an untrusted output directory.
+
+Next agent-safe task: run/fix the full real-module recorder/GPX/storage/
+SpicaBike suites on an accessible complete checkout. Physical evidence
+remains MANUAL; do not advance to WP-1-03 before WP-1-02 is resolved.

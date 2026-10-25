@@ -1771,3 +1771,37 @@ directory and cannot seal against a malicious final check/use race.
 
 Next: run and repair the complete real-module SpicaBike recording,
 storage, GPX and simulator suites on an accessible checkout.
+
+## WP-1-02 — Late host GPX staging mutation after source check (2026-10-25)
+
+**PARTIAL.** The Python SRL1 journal exporter checked its fsynced pending
+output **before**, but not **after**, its final journal-source callback.
+A pending-name symlink swap or append to the original pending inode during
+that callback could therefore be linked into the published GPX. The host
+exporter now repeats the unchanged regular-single-link inode, size, mtime
+and ctime check after the callback and before the no-overwrite hardlink.
+Failure never edits or repairs the source; staging cleanup retains the
+prior ownership check and preserves a foreign replacement. This narrows
+the replayable window, not a hostile filesystem check-to-use race.
+
+**Executed:** exact GitHub-main-matched Python module and existing test
+were reconstructed locally (original blobs
+`c1776441dfd04a02a05b87577364f6ca41a45a52` and
+`6d079429f94a1dfd86bf4f69888ce144dc9626c7`).
+Two newly added regression cases failed on the original module (a late
+symlink swap and same-inode append), then **6/6 PASS** after the fix,
+including successful unchanged-source publication and prior swap cases.
+`python3 -X dev` also **6/6 PASS** and `py_compile` **PASS**.
+The patched module and test were confirmed byte-identical with feature-
+branch Git blobs `295e0d669a261945148cd0e28b6bb6fa985bce31`
+and `1365b3517099f7924a428b21d3067b3a906c0a70`.
+This is verified Python host-only scope, **not** linked C integration.
+
+**Not run:** full repo `make test`, `make integration`, `make check`
+and ARM cross-build: clone remains blocked by
+`Could not resolve host: github.com` from the test container.
+GitHub Actions intentionally skipped because of exhausted quota.
+Real GT-I5700, physical microSD power-loss and flash/recovery evidence
+remain MANUAL. No device operation was performed.
+Next: execute and fix the complete real-module record/storage/GPX/
+SpicaBike integration suite once a checkout is reachable.

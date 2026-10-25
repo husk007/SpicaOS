@@ -65,6 +65,51 @@ class PendingOutputIdentityTests(unittest.TestCase):
     def test_regular_file_swap_refused_without_deleting_foreign_name(self):
         self._swap_on_staged_fsync(symlink=False)
 
+    def test_name_swap_after_source_guard_refused(self):
+        """The source recheck itself must not reopen a staging-swap window."""
+        victim = self.parent / "unrelated"
+        victim.write_bytes(b"preserve foreign bytes")
+        saved = self.parent / "original-staged"
+        swapped = []
+
+        def after_first_pending_check():
+            pending = list(self.parent.glob(".spica-gpx-*"))
+            self.assertEqual(len(pending), 1)
+            name = pending[0]
+            name.rename(saved)
+            os.symlink(victim, name)
+            swapped.append(name)
+
+        with self.assertRaises(JournalError):
+            publish_new(self.output, self.data, before_link=after_first_pending_check)
+        self.assertEqual(len(swapped), 1)
+        self.assertFalse(os.path.lexists(self.output))
+        self.assertTrue(swapped[0].is_symlink())  # Do not delete foreign entry.
+        self.assertEqual(victim.read_bytes(), b"preserve foreign bytes")
+        self.assertEqual(saved.read_bytes(), self.data)
+
+    def test_same_inode_edit_after_source_guard_refused(self):
+        """An append after the initial staging check must not publish."""
+        edited = []
+
+        def after_first_pending_check():
+            pending = list(self.parent.glob(".spica-gpx-*"))
+            self.assertEqual(len(pending), 1)
+            with pending[0].open("ab") as stream:
+                stream.write(b"UNSYNCED FOREIGN APPEND")
+            edited.append(True)
+
+        with self.assertRaises(JournalError):
+            publish_new(self.output, self.data, before_link=after_first_pending_check)
+        self.assertEqual(edited, [True])
+        self.assertFalse(os.path.lexists(self.output))
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
+    def test_unchanged_source_guard_allows_publication(self):
+        publish_new(self.output, self.data, before_link=lambda: None)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
 
 if __name__ == "__main__":
     unittest.main()
