@@ -230,6 +230,17 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
         !same_probe(&first, &again)) {
         r = status(SPICA_STORE_BUSY, 0); goto done;
     }
+    /* A non-cooperating writer can alter the journal while the second
+     * read-only semantic probe is running. Recheck both the opened inode and
+     * the named source before linking the GPX snapshot into place. */
+    if (fstat(source, &current) < 0 ||
+        fstatat(dirfd, journal_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_source(&initial, &current) ||
+        !same_source(&initial, &path_stat)) {
+        r = status(SPICA_STORE_BUSY, 0); goto done;
+    }
     if (linkat(dirfd, pending, dirfd, gpx_name, 0) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }
