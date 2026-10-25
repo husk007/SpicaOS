@@ -165,8 +165,13 @@ static void abandon_requires_separate_consent(void)
     open_flow(&f);
     assert(feed(&f, SPICA_INPUT_PAGE_PREV, true, false) == SPICA_ERR_AGAIN);
     assert_choice(&f, SPICA_FLOW_NEW_RIDE);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, false, false) == SPICA_ERR_AGAIN);
     assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
-    assert(f.confirm_abandon && !f.dispatched && new_calls == 0u);
+    assert(f.confirm_abandon && !f.confirm_released &&
+           !f.dispatched && new_calls == 0u);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
+    assert(feed(&f, SPICA_INPUT_PAGE_NEXT, false, false) == SPICA_ERR_AGAIN);
+    assert(new_calls == 0u && !f.confirm_released);
     assert(feed(&f, SPICA_INPUT_CONFIRM, true, true) == SPICA_ERR_AGAIN);
     assert(feed(&f, SPICA_INPUT_BACK, true, false) == SPICA_ERR_AGAIN);
     assert(!f.confirm_abandon);
@@ -177,6 +182,12 @@ static void abandon_requires_separate_consent(void)
     assert(feed(&f, SPICA_INPUT_PAGE_PREV, true, false) == SPICA_ERR_AGAIN);
     assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
     assert(new_calls == 0u);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, false, true) == SPICA_ERR_AGAIN);
+    assert(!f.confirm_released && new_calls == 0u);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, false, false) == SPICA_ERR_AGAIN);
+    assert(f.confirm_released);
     assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_OK);
     assert(new_calls == 1u && last_leave_approval);
 
@@ -187,6 +198,9 @@ static void abandon_requires_separate_consent(void)
     assert(feed(&f, SPICA_INPUT_PAGE_NEXT, true, false) == SPICA_ERR_AGAIN);
     assert_choice(&f, SPICA_FLOW_NEW_RIDE);
     assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
+    assert(new_calls == 0u);
+    assert(feed(&f, SPICA_INPUT_CONFIRM, false, false) == SPICA_ERR_AGAIN);
     assert(feed(&f, SPICA_INPUT_CONFIRM, true, false) == SPICA_OK);
     assert(new_calls == 1u && last_leave_approval);
 }

@@ -176,7 +176,9 @@ static void validate_states(void)
     assert(!flow.confirm_abandon && warning != snapshot_hash());
     assert(step(&flow, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
     assert(step(&flow, SPICA_INPUT_CONFIRM, true, true) == SPICA_ERR_AGAIN);
+    assert(step(&flow, SPICA_INPUT_CONFIRM, true, false) == SPICA_ERR_AGAIN);
     assert(new_calls == 0u);
+    assert(step(&flow, SPICA_INPUT_CONFIRM, false, false) == SPICA_ERR_AGAIN);
     assert(step(&flow, SPICA_INPUT_CONFIRM, true, false) == SPICA_OK);
     assert(new_calls == 1u && approved_leave);
     assert(snapshot_hash() == fresh);

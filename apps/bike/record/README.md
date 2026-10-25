@@ -801,3 +801,19 @@ execution on a complete checkout; this environment has not run it.
 An isolated POSIX snapshot metadata contract (not the actual module) passed
 GCC/Clang C99, separate Clang ASan/UBSan and static analysis.
 No GT-I5700 microSD durability or power-loss evidence is inferred.
+
+## Unfinished-ride NEW consent: CONFIRM release required (WP-1-02)
+
+When NEW would leave a clean or torn unfinished GPX journal behind, the
+startup flow first displays a warning. A second `pressed=true` event
+alone cannot approve that choice: the flow must observe an explicit
+non-repeated `CONFIRM` key-up after the warning, followed by a fresh
+non-repeated key-down. BACK or selection change clears the warning and
+its release state. The service-loop adapter forwards this key-up event
+to the same flow; callers invoking the flow or screen directly must do
+likewise. CONTINUE/RECOVER and NEW without an unfinished journal retain
+single-confirm semantics. The old journal is never deleted automatically.
+
+A local test exercised the byte-identical modified `spica_record_flow.c` with contract-compatible startup/runtime mocks: GCC C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS, Clang static analysis PASS. The pre-fix source (Git blob be0b2da21986b06c733057059be1523e3d583628) reproduced an assertion failure on duplicate pressed events. These are isolated tests, NOT full in-repository builds.
+
+The committed flow/screen/service-loop regression suites, real GPX/storage linkage, `make -C apps/bike/record test`, `make -C apps/bike/record integration`, root `make check`, and ARM cross-build were NOT run: full private checkout still fails DNS (`Could not resolve host: github.com`). GitHub Actions intentionally skipped (quota). GT-I5700/microSD/power-loss/recovery evidence is MANUAL.

@@ -1547,3 +1547,22 @@ cryptographic guarantee against uncooperative writers, coarse timestamps
 or an adversarial final check/use race. Physical GT-I5700/microSD
 durability/installation remains MANUAL. Next: run/fix the actual linked
 record, simulator and root host checks on an accessible checkout.
+
+## WP-1-02 — Guard second consent against duplicate key-down (2026-10-25)
+
+**PARTIAL.** The record startup policy had a gap between its displayed
+`CONFIRM AGAIN` warning and actual consent: two direct pressed events
+could authorize NEW while a previously unfinished GPX journal exists,
+without an intervening CONFIRM release. The policy now requires the
+actual (non-repeated) key-up to be observed by `spica_record_flow_input`
+after the first warning; a later new key-down may then dispatch once.
+BACK and page navigation invalidate pending approval. The host
+service-loop now forwards CONFIRM releases when warning is active.
+Unfinished source journals remain untouched and the runtime is one-shot.
+
+A local test exercised the byte-identical modified `spica_record_flow.c` with contract-compatible startup/runtime mocks: GCC C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS, Clang static analysis PASS. The pre-fix source (Git blob be0b2da21986b06c733057059be1523e3d583628) reproduced an assertion failure on duplicate pressed events. These are isolated tests, NOT full in-repository builds.
+
+The committed flow/screen/service-loop regression suites, real GPX/storage linkage, `make -C apps/bike/record test`, `make -C apps/bike/record integration`, root `make check`, and ARM cross-build were NOT run: full private checkout still fails DNS (`Could not resolve host: github.com`). GitHub Actions intentionally skipped (quota). GT-I5700/microSD/power-loss/recovery evidence is MANUAL.
+Remaining WP-1-02 agent scope is running/fixing the complete linked
+host test/integration suite. Physical power-loss and GT-I5700 evidence
+remain MANUAL. Do not claim CI/flash/physical verification.

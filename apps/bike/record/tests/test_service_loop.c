@@ -5,7 +5,7 @@
 #include <string.h>
 
 static uint16_t pixels[320u * 480u];
-static unsigned frames, navigation, confirmations, stops, fixes, ticks, calls, service_starts, service_stops;
+static unsigned frames, navigation, confirmations, confirm_releases, stops, fixes, ticks, calls, service_starts, service_stops;
 static bool writable, display_works, gps_ready;
 static bool gps_fails, runtime_fail_on_fix, interrupt_fails, unavailable_on_dispatch;
 static bool startup_fails;
@@ -42,6 +42,11 @@ spica_result_t spica_record_flow_input(spica_record_flow_t *f,
     assert(r == &request);
     /* A delayed input may be queued, but the recorder starts at clock time. */
     assert(e->monotonic_ms == now_ms);
+    if (!e->pressed) {
+        if (e->action == SPICA_INPUT_CONFIRM) ++confirm_releases;
+        return SPICA_ERR_AGAIN;
+    }
+    if (e->repeated) return SPICA_ERR_AGAIN;
     if (f->dispatched || f->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE)
         return SPICA_ERR_INVALID;
     if (e->action == SPICA_INPUT_PAGE_NEXT) {
@@ -180,7 +185,7 @@ static void initialize(void)
     memset(&loop,0,sizeof(loop));
     memset(&flow,0,sizeof(flow));
     memset(&services,0,sizeof(services));
-    frames = navigation = confirmations = stops = fixes = ticks = calls = 0u;
+    frames = navigation = confirmations = confirm_releases = stops = fixes = ticks = calls = 0u;
     event_count = event_index = 0u;
     service_starts = service_stops = 0u;
     writable = display_works = true;
@@ -227,7 +232,7 @@ static void test_choice_and_ride(void)
     consume();
     consume(); assert(confirmations==1u && flow.confirm_abandon && frames==3u);
     consume(); assert(confirmations==1u);
-    consume();
+    consume(); assert(confirm_releases==1u);
     consume(); assert(confirmations==2u && frames==4u && flow.dispatched);
     assert(flow.runtime.state==SPICA_RUNTIME_RECORDING);
     gps_ready=true;
