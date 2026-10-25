@@ -1178,10 +1178,13 @@ the rejected sample's no-write behavior and does not treat a monotonic clock
 rollback as a fresh GPS dropout. A short missing-fix interval can no longer
 silently connect two accepted points with one continuous track segment.
 Added owner-stub checks and real-source integration replay cases for invalid,
-stale and invalid-UTC samples; they are present on the branch but **have not
-been compiled or executed** because the isolated runner container cannot
-reach the private checkout (github.com DNS unavailable). GitHub Actions
-were deliberately not run (quota). No ARM/device/microSD/flash evidence.
+stale and invalid-UTC samples; those committed fixtures **have not been
+compiled or executed** because the runner container cannot resolve github.com
+to retrieve a complete private checkout. An isolated C99 owner-fix contract
+harness (mocked ride/record dependencies, not real-module linkage) was
+executed: GCC PASS, Clang PASS, Clang ASan PASS, Clang UBSan PASS and Clang
+static analysis PASS. GitHub Actions were deliberately not run (quota).
+No ARM/device/microSD/flash evidence.
 Next: run `make -C apps/bike/record test`, `integration` and root
 `make check` on a complete checkout, then fix any failures; physical
 validation stays MANUAL.
