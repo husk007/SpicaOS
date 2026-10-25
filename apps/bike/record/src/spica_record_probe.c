@@ -137,6 +137,23 @@ static bool utc(const char **p, const char *end, int64_t *result)
     return true;
 }
 
+/* The read-only probe must describe one stable file, not a mixture of
+ * records observed during concurrent replacement or append. Metadata is
+ * conservative change evidence, not a hostile-directory race-free seal. */
+static bool same_snapshot(const struct stat *initial, const struct stat *later)
+{
+    return S_ISREG(initial->st_mode) && S_ISREG(later->st_mode) &&
+           initial->st_mode == later->st_mode &&
+           initial->st_nlink == later->st_nlink &&
+           initial->st_dev == later->st_dev &&
+           initial->st_ino == later->st_ino &&
+           initial->st_size == later->st_size &&
+           initial->st_mtim.tv_sec == later->st_mtim.tv_sec &&
+           initial->st_mtim.tv_nsec == later->st_mtim.tv_nsec &&
+           initial->st_ctim.tv_sec == later->st_ctim.tv_sec &&
+           initial->st_ctim.tv_nsec == later->st_ctim.tv_nsec;
+}
+
 static bool point(const unsigned char *raw, size_t size, spica_record_probe_t *s)
 {
     const char *p = (const char *)raw, *end = p + size;
