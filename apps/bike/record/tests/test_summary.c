@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,6 +22,15 @@ static void expect(int dirfd, const char *gpx, const char *name,
     }
 }
 
+static uint32_t fnv1a(const unsigned char *bytes, size_t length)
+{
+    uint32_t value = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0; i < length; ++i)
+        value = (value ^ bytes[i]) * UINT32_C(16777619);
+    return value;
+}
+
 static void verify(int dirfd, const char *name, const char *needle)
 {
     char text[1024];
@@ -32,7 +42,17 @@ static void verify(int dirfd, const char *name, const char *needle)
     text[n] = 0;
     assert(strstr(text, "SPICA_RIDE_SUMMARY_V1\n") == text);
     assert(strstr(text, needle) != NULL);
-    assert(strstr(text, "fnv1a=") != NULL);
+    {
+        const char *checksum = strstr(text, "fnv1a=");
+        unsigned expected;
+        int matched = 0;
+        assert(checksum != NULL);
+        assert(sscanf(checksum, "fnv1a=%8x%n", &expected, &matched) == 1);
+        assert(matched > 0 && checksum[matched] == '\n' &&
+               checksum[matched + 1] == '\0');
+        assert(fnv1a((const unsigned char *)text,
+                     (size_t)(checksum - text)) == (uint32_t)expected);
+    }
     assert(close(fd) == 0);
 }
 
@@ -61,6 +81,42 @@ int main(void)
     expect(dirfd, "ride.gpx", "ride.summary", &pub, &metrics, SPICA_STORE_OK);
     verify(dirfd, "ride.summary", "distance_m=1234.500\n");
     verify(dirfd, "ride.summary", "status=finished\n");
+    /* Force carry into the integer part without involving process locale. */
+    metrics.distance_m = 1234.9996;
+    expect(dirfd, "ride.gpx", "rounding.summary", &pub, &metrics, SPICA_STORE_OK);
+    verify(dirfd, "rounding.summary", "distance_m=1235.000\n");
+    metrics.distance_m = 1234.5;
+    /* Try a genuine comma-decimal locale when the host provides one.  C/Posix
+     * remains mandatory; the optional locale branch must never affect V1. */
+    {
+        static const char *const candidates[] = {
+            "pl_PL.UTF-8", "pl_PL.utf8", "de_DE.UTF-8", "de_DE.utf8",
+            "fr_FR.UTF-8", "fr_FR.utf8", "pl_PL", "de_DE", "fr_FR"
+        };
+        char previous[128];
+        const char *current = setlocale(LC_NUMERIC, NULL);
+        size_t i;
+        int have_comma = 0;
+        assert(current != NULL && strlen(current) < sizeof(previous));
+        strcpy(previous, current);
+        for (i = 0; i < sizeof(candidates)/sizeof(candidates[0]); ++i) {
+            if (setlocale(LC_NUMERIC, candidates[i]) != NULL &&
+                strcmp(localeconv()->decimal_point, ".") != 0) {
+                have_comma = 1;
+                break;
+            }
+        }
+        if (have_comma) {
+            expect(dirfd, "ride.gpx", "locale.summary", &pub, &metrics,
+                   SPICA_STORE_OK);
+            verify(dirfd, "locale.summary", "distance_m=1234.500\n");
+            verify(dirfd, "locale.summary", "average_speed_mps=2.500\n");
+            verify(dirfd, "locale.summary", "max_speed_mps=7.500\n");
+        } else {
+            puts("summary comma-decimal locale: SKIP (not installed)");
+        }
+        assert(setlocale(LC_NUMERIC, previous) != NULL);
+    }
     expect(dirfd, "ride.gpx", "ride.summary", &pub, &metrics, SPICA_STORE_BUSY);
     assert(symlinkat("ride.summary", dirfd, "link.summary") == 0);
     expect(dirfd, "ride.gpx", "link.summary", &pub, &metrics, SPICA_STORE_BUSY);
@@ -82,6 +138,8 @@ int main(void)
     expect(dirfd, "ride.gpx", "incorrect.summary", &pub, &metrics, SPICA_STORE_INVALID);
     pub.source.finished = true;
     metrics.distance_m = NAN;
+    expect(dirfd, "ride.gpx", "invalid.summary", &pub, &metrics, SPICA_STORE_INVALID);
+    metrics.distance_m = 1000000000000.1;
     expect(dirfd, "ride.gpx", "invalid.summary", &pub, &metrics, SPICA_STORE_INVALID);
     metrics.distance_m = 1234.5;
     metrics.moving_ms = 90001;

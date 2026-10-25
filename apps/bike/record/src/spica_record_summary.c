@@ -57,6 +57,26 @@ static spica_store_status_t write_all(int fd, const char *text, size_t len)
     return result(SPICA_STORE_OK, 0);
 }
 
+/* V1 summary floats are canonical ASCII, never LC_NUMERIC-dependent.
+ * Round to thousandths before formatting with integer conversions.  The
+ * generous bound keeps the conversion exact and rejects implausibly large
+ * values without risking an undefined floating-to-integer cast. */
+static bool metric_milli(double value, uint64_t *whole, unsigned *fraction)
+{
+    double integral;
+    double milli;
+    if (!isfinite(value) || value < 0.0 || value > 1000000000000.0)
+        return false;
+    milli = modf(value, &integral) * 1000.0;
+    *whole = (uint64_t)integral;
+    *fraction = (unsigned)floor(milli + 0.5);
+    if (*fraction == 1000u) {
+        ++*whole;
+        *fraction = 0u;
+    }
+    return true;
+}
+
 static bool valid_metrics(const spica_ride_metrics_t *m)
 {
     if (!m || m->state != SPICA_RIDE_STOPPED ||
@@ -115,6 +135,8 @@ static spica_store_status_t save_summary(
     char payload[SUMMARY_CAP];
     size_t length;
     int n, fd = -1, source = -1;
+    uint64_t distance_whole, average_whole, maximum_whole;
+    unsigned distance_fraction, average_fraction, maximum_fraction;
     bool created = false, linked = false;
     spica_store_status_t r = result(SPICA_STORE_INVALID, 0);
     if (dirfd < 0 || fstat(dirfd, &dir) < 0 || !S_ISDIR(dir.st_mode) ||
@@ -156,20 +178,28 @@ static spica_store_status_t save_summary(
             (unsigned)publication->source.segments,
             (long long)publication->source.last_utc_ms);
     } else {
+        if (!metric_milli(finished_metrics->distance_m, &distance_whole,
+                          &distance_fraction) ||
+            !metric_milli(finished_metrics->average_speed_mps,
+                          &average_whole, &average_fraction) ||
+            !metric_milli(finished_metrics->max_speed_mps,
+                          &maximum_whole, &maximum_fraction)) {
+            r = result(SPICA_STORE_INVALID, 0); goto done;
+        }
         n = snprintf(payload, sizeof(payload),
             "SPICA_RIDE_SUMMARY_V1\n"
             "gpx=%s\nstatus=finished\npoints=%u\nsegments=%u\n"
             "last_gps_utc_ms=%lld\nmetrics=available\n"
-            "distance_m=%.3f\nelapsed_ms=%llu\nmoving_ms=%llu\n"
-            "average_speed_mps=%.3f\nmax_speed_mps=%.3f\n",
+            "distance_m=%llu.%03u\nelapsed_ms=%llu\nmoving_ms=%llu\n"
+            "average_speed_mps=%llu.%03u\nmax_speed_mps=%llu.%03u\n",
             gpx_name, (unsigned)publication->source.points,
             (unsigned)publication->source.segments,
             (long long)publication->source.last_utc_ms,
-            finished_metrics->distance_m,
+            (unsigned long long)distance_whole, distance_fraction,
             (unsigned long long)finished_metrics->elapsed_ms,
             (unsigned long long)finished_metrics->moving_ms,
-            (double)finished_metrics->average_speed_mps,
-            (double)finished_metrics->max_speed_mps);
+            (unsigned long long)average_whole, average_fraction,
+            (unsigned long long)maximum_whole, maximum_fraction);
     }
     if (n < 0 || (size_t)n >= sizeof(payload) - 20u) {
         r = result(SPICA_STORE_INVALID, 0); goto done;
