@@ -347,3 +347,16 @@ A recorder close error is terminal. A display error can be returned after the
 journal has already closed, distinguished by INTERRUPTED runtime state.
 Service teardown remains caller-owned. This is host-service policy, not
 physical GT-I5700 fault/durability evidence.
+
+## Idle-GPS journal checkpoint semantics (WP-1-02)
+
+The SRL1 GPX recorder now tracks whether a successful append is still pending
+a file-and-directory checkpoint. The running SpicaBike service loop invokes the
+ride owner on every validated monotonic clock tick, even without a new GPS fix.
+If the journal is dirty and the checkpoint interval has elapsed, that tick
+calls the same explicit journal checkpoint operation used by point writes.
+A successful checkpoint clears the dirty flag; a quiet, clean journal never
+repeatedly fsyncs. Sync failure remains terminal for the live owner: close
+the unfinished journal without inventing a GPX footer or publication and
+require explicit inspection/recovery. This is a host/POSIX durability policy,
+not proof of GT-I5700 microSD power-loss persistence or a target GPS binding.

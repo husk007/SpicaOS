@@ -1385,3 +1385,32 @@ skipped (exhausted quota). GT-I5700, microSD/power-loss and install/recovery
 evidence remain MANUAL; no phone operation or flashing occurred. Next agent
 work: execute and repair full real-source host suites once checkout is
 accessible.
+
+## WP-1-02 — Durable GPX checkpoints during GPS silence (2026-10-25)
+
+**PARTIAL.** Existing periodic checkpointing was driven by accepted GPX point
+writes. If GPS stopped yielding positions just after an append, the journal
+could remain dirty across repeated validated service clock ticks without
+another checkpoint. The live ride owner now checkpoints a dirty journal on
+the configured monotonic interval even if the GPS service returns AGAIN/END.
+The new recorder dirty flag is set by a successful SRL1 append and cleared
+only after successful fsync; resume starts clean after its own checkpoint.
+Clean idle ticks do not repeatedly sync. A failed timed checkpoint moves
+the owner to FAILED and closes the journal for explicit inspection, without
+final GPX or summary publication. This is not a target-device background
+service or claim of successful microSD power-loss durability.
+
+Regression coverage committed: owner clock/dirty/failure fixture, real
+storage-recorder dirty-flag assertions and an end-to-end simulated-service
+clock-without-GPS fixture using real ride/GPX/SRL1 modules.
+**Executed on isolated host:** baseline tick policy failed the new
+checkpoint assertion (expected), and corrected tick code passed GCC C99,
+Clang C99, Clang ASan, Clang UBSan and Clang static analysis using mocked
+ride/record dependencies. These are NOT passes for the committed fixtures.
+**Not executed:** linked record `make test`/`make integration`, root
+`make check`, ARM cross-build, physical GT-I5700/microSD power-loss or
+install/recovery verification. Container cannot obtain complete private
+GitHub checkout, so those tests remain outstanding. GitHub Actions skipped
+(quota exhausted); the runner is not stopped for this limitation.
+Next agent-actionable work remains WP-1-02 complete host integration and
+fixes; physical testing stays MANUAL.

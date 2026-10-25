@@ -442,8 +442,40 @@ static void test_live_service_start_rollback_preserves_journal(void)
     fixture_close();
 }
 
+/* Periodic durability cannot rely on new GPS fixes. The real adapter
+ * checkpoints a pending point when only the service clock advances, skips
+ * repeated fsync with no new point, and retains the original SRL1 file
+ * for explicit recovery if the ride is interrupted. */
+static void test_idle_gps_clock_checkpoints_real_journal(void)
+{
+    spica_recorder_t *recorder;
+    spica_record_probe_t probe;
+    fixture_open();
+    start_loop();
+    begin_ride();
+    recorder = &test.flow.runtime.owner.recorder;
+    assert(!recorder->pending_checkpoint);
+    position(1500u, INT64_C(1700000000000), 52.0);
+    assert(recorder->pending_checkpoint && recorder->last_checkpoint_ms == 1000u);
+    test.sim.monotonic_ms = 2000u;
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(!recorder->pending_checkpoint && recorder->last_checkpoint_ms == 2000u);
+    test.sim.monotonic_ms = 3000u;
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(!recorder->pending_checkpoint && recorder->last_checkpoint_ms == 2000u);
+    assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(!probe.finished && probe.points == 1u);
+    assert(faccessat(test.dirfd, "ride.gpx", F_OK, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+    fixture_close();
+}
+
 int main(void)
 {
+    test_idle_gps_clock_checkpoints_real_journal();
     test_finish_with_real_recording();
     test_service_fault_explicit_interrupt_and_recovery();
     test_readonly_refuses_start();

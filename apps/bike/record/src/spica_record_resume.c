@@ -120,6 +120,7 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
     recorder->codec = codec;
     recorder->last_checkpoint_ms = now_ms;
     recorder->checkpoint_interval_ms = checkpoint_interval_ms;
+    recorder->pending_checkpoint = false; /* Resume checkpoint completed. */
     recorder->open = true;
     recorder->finished = false;
     recorder->failed = false;

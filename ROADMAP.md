@@ -1188,3 +1188,26 @@ No ARM/device/microSD/flash evidence.
 Next: run `make -C apps/bike/record test`, `integration` and root
 `make check` on a complete checkout, then fix any failures; physical
 validation stays MANUAL.
+
+## WP-1-02 — Clock-driven dirty GPX checkpoint (2026-10-25)
+
+**PARTIAL.** The recorder previously checkpointed periodically only when an
+accepted point arrived; a GPS outage or prolonged quiet period could leave
+already appended GPX records without an fsync beyond the configured interval.
+An in-memory pending-checkpoint bit now tracks successful uncheckpointed SRL1
+appends, clears only after a successful checkpoint, and stays clear on a
+completed clean journal resume checkpoint. The active ride owner uses its
+validated monotonic service tick to checkpoint dirty journals even when GPS
+produces no new fixes; idle clean ticks avoid redundant storage writes.
+A checkpoint error fails the owner closed and preserves the unfinished
+journal, without automatic publication/recovery. Stub-owner, real-writer
+and simulated-service/real-journal regression fixtures are committed.
+Isolated tick-policy contract reproducer: old policy FAIL as expected,
+new policy PASS with strict GCC/Clang C99, Clang ASan, UBSan and analyzer.
+**The committed repository fixtures, actual complete linked record tests,
+full make check and ARM cross-build were not executed** (private GitHub
+checkout unavailable to the execution container: DNS/outbound restriction).
+GitHub Actions intentionally skipped (capacity). Physical GT-I5700,
+microSD durability, power-loss and recovery evidence remains MANUAL.
+Next: obtain an accessible complete checkout and run/fix all real-source
+record integration and root host checks.
