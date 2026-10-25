@@ -25,6 +25,7 @@
 static unsigned probe_calls;
 static bool inject_after_second_probe;
 static bool inject_pending_swap;
+static bool inject_pending_inplace_edit;
 
 static uint32_t checksum(const unsigned char *bytes, size_t n)
 {
@@ -71,6 +72,18 @@ spica_store_status_t __wrap_spica_record_probe(int dirfd, const char *name,
         assert(r.code == SPICA_STORE_OK);
         append_record(dirfd, "G1P:", P2);
         inject_after_second_probe = false;
+    }
+    if (inject_pending_inplace_edit && probe_calls == 2u) {
+        int fd;
+        /* Keep inode and name, change only its bytes after fsync.
+         * A dev/inode/link-count-only guard would wrongly publish it. */
+        assert(r.code == SPICA_STORE_OK);
+        fd = openat(dirfd, ".inplace.gpx.pending",
+                    O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC);
+        assert(fd >= 0);
+        assert(write(fd, "MUTATED", 7u) == 7);
+        assert(close(fd) == 0);
+        inject_pending_inplace_edit = false;
     }
     if (inject_pending_swap && probe_calls == 2u) {
         /* This executes after fsync of the temp output but before linkat. */
@@ -148,6 +161,19 @@ int main(void)
                    AT_SYMLINK_NOFOLLOW) == 0);
     assert(S_ISLNK(pending_stat.st_mode));
     assert(unlinkat(dirfd, ".tamper.gpx.pending", 0) == 0);
+
+    /* A writer modifying the ORIGINAL pending inode after fsync must also
+     * be rejected. Unlike a symlink replacement this keeps dev/ino/nlink
+     * unchanged, so we must compare a saved content snapshot as well. */
+    probe_calls = 0u;
+    inject_pending_inplace_edit = true;
+    r = spica_record_publish(dirfd, "ride.srl", "inplace.gpx", true, &published);
+    assert(probe_calls == 2u && !inject_pending_inplace_edit);
+    assert(r.code == SPICA_STORE_BUSY);
+    assert(published.source.points == 0u);
+    absent(dirfd, "inplace.gpx");
+    absent(dirfd, ".inplace.gpx.pending");
+
     r = spica_record_publish(dirfd, "ride.srl", "after-tamper.gpx",
                              true, &published);
     assert(r.code == SPICA_STORE_OK && published.source.points == 2u);
