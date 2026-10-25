@@ -187,11 +187,11 @@ static spica_store_status_t save_summary(
             r = result(SPICA_STORE_INVALID, 0); goto done;
         }
         n = snprintf(payload, sizeof(payload),
-            "SPICA_RIDE_SUMMARY_V1\\n"
-            "gpx=%s\\nstatus=finished\\npoints=%u\\nsegments=%u\\n"
-            "last_gps_utc_ms=%lld\\nmetrics=available\\n"
-            "distance_m=%llu.%03u\\nelapsed_ms=%llu\\nmoving_ms=%llu\\n"
-            "average_speed_mps=%llu.%03u\\nmax_speed_mps=%llu.%03u\\n",
+            "SPICA_RIDE_SUMMARY_V1\n"
+            "gpx=%s\nstatus=finished\npoints=%u\nsegments=%u\n"
+            "last_gps_utc_ms=%lld\nmetrics=available\n"
+            "distance_m=%llu.%03u\nelapsed_ms=%llu\nmoving_ms=%llu\n"
+            "average_speed_mps=%llu.%03u\nmax_speed_mps=%llu.%03u\n",
             gpx_name, (unsigned)publication->source.points,
             (unsigned)publication->source.segments,
             (long long)publication->source.last_utc_ms,
