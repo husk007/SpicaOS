@@ -74,20 +74,31 @@ spica_result_t spica_record_flow_input(spica_record_flow_t *flow,
     if (!event || !valid_selection(flow) || flow->dispatched ||
         flow->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE)
         return SPICA_ERR_INVALID;
-    if (!event->pressed || event->repeated) return SPICA_ERR_AGAIN;
+    if (!event->pressed) {
+        /* A physical release *after* the first warning is necessary before
+         * a fresh press may authorize leaving an unfinished GPX journal. */
+        if (event->action == SPICA_INPUT_CONFIRM && !event->repeated &&
+            flow->confirm_abandon)
+            flow->confirm_released = true;
+        return SPICA_ERR_AGAIN;
+    }
+    if (event->repeated) return SPICA_ERR_AGAIN;
 
     switch (event->action) {
     case SPICA_INPUT_PAGE_NEXT:
         flow->selected = (flow->selected + 1u) % flow->option_count;
         flow->confirm_abandon = false;
+        flow->confirm_released = false;
         return SPICA_ERR_AGAIN;
     case SPICA_INPUT_PAGE_PREV:
         flow->selected = (flow->selected + flow->option_count - 1u) %
                          flow->option_count;
         flow->confirm_abandon = false;
+        flow->confirm_released = false;
         return SPICA_ERR_AGAIN;
     case SPICA_INPUT_BACK:
         flow->confirm_abandon = false;
+        flow->confirm_released = false;
         return SPICA_ERR_AGAIN;
     case SPICA_INPUT_CONFIRM:
         break;
@@ -99,9 +110,15 @@ spica_result_t spica_record_flow_input(spica_record_flow_t *flow,
     choice = flow->options[flow->selected];
     incomplete = flow->runtime.startup.kind == SPICA_STARTUP_CLEAN_UNFINISHED ||
                  flow->runtime.startup.kind == SPICA_STARTUP_TORN_UNFINISHED;
-    if (choice == SPICA_FLOW_NEW_RIDE && incomplete && !flow->confirm_abandon) {
-        flow->confirm_abandon = true;
-        return SPICA_ERR_AGAIN;
+    if (choice == SPICA_FLOW_NEW_RIDE && incomplete) {
+        if (!flow->confirm_abandon) {
+            flow->confirm_abandon = true;
+            flow->confirm_released = false;
+            return SPICA_ERR_AGAIN;
+        }
+        /* Two calls with pressed=true, even if neither is marked repeated,
+         * are NOT evidence of two physical presses. */
+        if (!flow->confirm_released) return SPICA_ERR_AGAIN;
     }
     if (choice != SPICA_FLOW_RECOVER &&
         (!request->ride_config || !request->gpx_config ||

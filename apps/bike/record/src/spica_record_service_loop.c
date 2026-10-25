@@ -105,6 +105,16 @@ static spica_result_t accept_input(spica_record_service_loop_t *loop,
     action = (unsigned)event->action;
     if (!event->pressed) {
         loop->key_held[action] = false;
+        /* The core flow must witness a CONFIRM release after displaying
+         * the unfinished-ride warning, not just two pressed events. */
+        if (state == SPICA_RUNTIME_AWAITING_CHOICE &&
+            event->action == SPICA_INPUT_CONFIRM &&
+            loop->flow->confirm_abandon) {
+            clocked_event = *event;
+            clocked_event.monotonic_ms = now_ms;
+            return spica_record_flow_input(loop->flow, &clocked_event,
+                                           loop->request);
+        }
         return SPICA_ERR_AGAIN;
     }
     if (event->repeated || loop->key_held[action]) return SPICA_ERR_AGAIN;

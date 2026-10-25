@@ -1327,3 +1327,22 @@ cryptographic guarantee against uncooperative writers, coarse timestamps
 or an adversarial final check/use race. Physical GT-I5700/microSD
 durability/installation remains MANUAL. Next: run/fix the actual linked
 record, simulator and root host checks on an accessible checkout.
+
+## WP-1-02 — Explicit CONFIRM key-up before abandoning unfinished GPX (2026-10-25)
+
+**PARTIAL.** The standalone startup flow previously treated two consecutive
+`CONFIRM pressed=true, repeated=false` calls as independent consent, so a
+repeated/duplicated key-down could start a separate NEW ride without a
+physical key-up after the warning. The flow now records a non-repeated
+CONFIRM release **after** the first warning and requires a new press before
+it dispatches the owner-authorized NEW operation. BACK/page selection
+clears pending approval; service-loop releases reach the same core flow.
+No automatic journal repair, removal, recovery, hardware binding or flash.
+Flow, 320x480 screen and service-loop mock regressions were updated.
+
+A local test exercised the byte-identical modified `spica_record_flow.c` with contract-compatible startup/runtime mocks: GCC C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS, Clang static analysis PASS. The pre-fix source (Git blob be0b2da21986b06c733057059be1523e3d583628) reproduced an assertion failure on duplicate pressed events. These are isolated tests, NOT full in-repository builds.
+
+The committed flow/screen/service-loop regression suites, real GPX/storage linkage, `make -C apps/bike/record test`, `make -C apps/bike/record integration`, root `make check`, and ARM cross-build were NOT run: full private checkout still fails DNS (`Could not resolve host: github.com`). GitHub Actions intentionally skipped (quota). GT-I5700/microSD/power-loss/recovery evidence is MANUAL.
+Next agent-actionable scope: run and fix the full real-source linked
+record/simulator suites on an accessible checkout; do not advance past
+WP-1-02 while its host verification remains outstanding.

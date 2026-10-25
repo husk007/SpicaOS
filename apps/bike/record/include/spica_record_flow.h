@@ -26,6 +26,7 @@ typedef struct {
     unsigned option_count;
     unsigned selected;
     bool confirm_abandon;
+    bool confirm_released; /* Explicit CONFIRM key-up since the warning. */
     bool dispatched;
     spica_owner_result_t owner_result;
     spica_store_status_t storage_result;
@@ -45,7 +46,11 @@ spica_result_t spica_record_flow_selected(const spica_record_flow_t *flow,
 /* Only fresh, non-repeated CONFIRM presses can mutate persistent state.
  * Leaving an unfinished journal requires a separate second confirmation.
  * PAGE_NEXT/PREV navigate; BACK cancels a pending abandon confirmation.
- * Rejected, navigation and ignored events return AGAIN. Dispatch is one-shot;
+ * On NEW with an unfinished journal, the warning requires a later explicit
+ * CONFIRM release and fresh non-repeated press; two press calls alone cannot
+ * approve leaving the old journal. The service adapter must forward key-up
+ * events to this flow. Rejected, navigation and ignored events return AGAIN.
+ * Dispatch is one-shot;
  * storage errors remain visible in owner_result/storage_result and are never
  * automatically retried. The request is borrowed for the duration of call. */
 spica_result_t spica_record_flow_input(spica_record_flow_t *flow,
