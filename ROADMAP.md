@@ -839,7 +839,7 @@ GitHub Actions were deliberately skipped (capacity). WP-1-02 remains
 PARTIAL pending real-source full record/storage integration and root checks.
 ARM, GT-I5700, physical microSD and installation/recovery stay MANUAL.
 
-Thirty-first coherent WP-1-02 subpackage (2026-10-25): GPS staleness
+Additional WP-1-02 subpackage (2026-10-25): GPS staleness
 now breaks the next GPX track segment even if the service returns no bad
 sample and the silence is shorter than the GPX codec's max-gap threshold.
 The guard covers both an idle clock tick and the first accepted fix after
