@@ -1805,3 +1805,32 @@ Real GT-I5700, physical microSD power-loss and flash/recovery evidence
 remain MANUAL. No device operation was performed.
 Next: execute and fix the complete real-module record/storage/GPX/
 SpicaBike integration suite once a checkout is reachable.
+
+## WP-1-02 — Stable decimal serialization of persisted metrics (2026-10-25)
+
+Status: **PARTIAL**. The versioned final-ride summary now formats
+distance and speed with a locale-independent ASCII decimal point using
+bounded unsigned whole/fraction values (three digits, carry on rounding),
+rather than locale-dependent `%.3f` conversions. Implausibly large
+values above 1e12 are refused before a staging file is created.
+No change to recovered/continued-unavailable values or to the checksum
+and no-clobber publication design. The committed summary regression now
+checks the FNV-1a line against the preceding bytes, decimal carry and
+range refusal. It additionally checks a comma-decimal locale if installed,
+and otherwise reports that optional case as SKIP.
+
+Evidence **actually executed locally**: the 427-byte `metric_milli`
+helper was verified text-identical to the feature-branch source using
+FNV-1a `5ce468ac` and compiled/ran in an isolated C99 contract with
+GCC strict warnings (PASS), Clang AddressSanitizer + UndefinedBehaviorSanitizer
+(PASS), plus Clang static analysis (PASS). This is **only isolated helper
+evidence**: the changed real SpicaOS C module, `test_summary.c`,
+`make -C apps/bike/record test` / `integration` and the repository
+`make check` have not run together. The host container cannot reach
+`github.com` to clone the private repository. GitHub Actions were
+deliberately skipped because their capacity is exhausted.
+
+Still unverified: ARM cross-build and physical GT-I5700 operation, real
+microSD interruption/durability, installation/flash/recovery.
+Next agent scope remains complete-checkout linked tests and fixes, not
+a claim of hardware readiness or progression to WP-1-03.
