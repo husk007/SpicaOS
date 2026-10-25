@@ -13,6 +13,10 @@
 static int monitored_dirfd = -1;
 static bool mutate_before_validation;
 static bool mutated;
+static bool swap_pending;
+static bool edit_pending;
+static bool pending_swapped;
+static bool pending_edited;
 
 /* Linker wrapper: mutate the *same* published GPX inode immediately before
  * the summary's final pathname check, restoring the original mtime and size.
@@ -42,6 +46,27 @@ int __wrap_fstatat(int dirfd, const char *path, struct stat *st, int flags)
         assert(after.st_ctim.tv_sec != before.st_ctim.tv_sec ||
                after.st_ctim.tv_nsec != before.st_ctim.tv_nsec);
         mutated = true;
+    }
+    /* Injection point: after sidecar data/fsync, while source GPX is
+     * rechecked, but before pending->final linkat. */
+    if ((swap_pending || edit_pending) && dirfd == monitored_dirfd &&
+        strcmp(path, "stable.gpx") == 0) {
+        if (swap_pending) {
+            swap_pending = false;
+            assert(unlinkat(dirfd, ".swap.summary.pending", 0) == 0);
+            assert(symlinkat("stable.gpx", dirfd,
+                             ".swap.summary.pending") == 0);
+            pending_swapped = true;
+        } else {
+            int pending_fd;
+            edit_pending = false;
+            pending_fd = openat(dirfd, ".inplace.summary.pending",
+                                O_WRONLY | O_APPEND | O_NOFOLLOW);
+            assert(pending_fd >= 0);
+            assert(write(pending_fd, "TAMPER", 6u) == 6);
+            assert(close(pending_fd) == 0);
+            pending_edited = true;
+        }
     }
     return __real_fstatat(dirfd, path, st, flags);
 }
@@ -79,6 +104,33 @@ int main(void)
     /* The same API still publishes a summary for a stable independent GPX. */
     fd = openat(dirfd, "stable.gpx", O_WRONLY | O_CREAT | O_EXCL, 0600);
     assert(fd >= 0 && write(fd, "<gpx/>\n", 7) == 7 && close(fd) == 0);
+    /* A non-cooperating actor can swap the pending name to a symlink.
+     * Refuse publication and preserve the foreign name on failure. */
+    swap_pending = true;
+    result = spica_record_summary_save(dirfd, "stable.gpx",
+                                       "swap.summary", &pub, &metrics);
+    assert(pending_swapped && !swap_pending);
+    assert(result.code == SPICA_STORE_BUSY);
+    assert(faccessat(dirfd, "swap.summary", F_OK, AT_SYMLINK_NOFOLLOW) == -1 &&
+           errno == ENOENT);
+    {
+        struct stat named;
+        assert(fstatat(dirfd, ".swap.summary.pending", &named,
+                       AT_SYMLINK_NOFOLLOW) == 0 && S_ISLNK(named.st_mode));
+    }
+    assert(unlinkat(dirfd, ".swap.summary.pending", 0) == 0);
+    /* The name can stay the same while its contents change after fsync.
+     * Reject the modified inode and clean up only our own pending file. */
+    edit_pending = true;
+    result = spica_record_summary_save(dirfd, "stable.gpx",
+                                       "inplace.summary", &pub, &metrics);
+    assert(pending_edited && !edit_pending);
+    assert(result.code == SPICA_STORE_BUSY);
+    assert(faccessat(dirfd, "inplace.summary", F_OK, AT_SYMLINK_NOFOLLOW) == -1 &&
+           errno == ENOENT);
+    assert(faccessat(dirfd, ".inplace.summary.pending", F_OK,
+                     AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+    /* A fresh stable attempt still works with no name collisions. */
     assert(spica_record_summary_save(dirfd, "stable.gpx", "stable.summary",
                                      &pub, &metrics).code == SPICA_STORE_OK);
     assert(unlinkat(dirfd, "stable.summary", 0) == 0);
@@ -86,6 +138,6 @@ int main(void)
     assert(unlinkat(dirfd, "trace.gpx", 0) == 0);
     assert(close(dirfd) == 0);
     assert(rmdir(directory) == 0);
-    puts("summary GPX ctime/source-stability regression: PASS");
+    puts("summary source and pending snapshot regressions: PASS");
     return 0;
 }
