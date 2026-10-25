@@ -11,25 +11,42 @@ for required in AGENTS.md ROADMAP.md docs/STATUS.md apps/bike/record/Makefile; d
   fi
 done
 
+# Verify the source snapshot *before* allocating an evidence directory.
+# A failed `git status` must never masquerade as a clean worktree.
+if ! HEAD_SHA="$(git -C "$ROOT" rev-parse --verify HEAD)" || [[ -z "$HEAD_SHA" ]]; then
+  printf 'Unable to identify checked-out Git commit; evidence not started.\n' >&2
+  exit 2
+fi
+if ! WORKTREE_STATUS="$(git -C "$ROOT" status --porcelain=v1 --untracked-files=normal)"; then
+  printf 'Unable to read Git worktree status; evidence not started.\n' >&2
+  exit 2
+fi
+DIRTY=false
+UNTRACKED=false
+WORKTREE_DIRTY=false
+if [[ -n "$WORKTREE_STATUS" ]]; then
+  WORKTREE_DIRTY=true
+  while IFS= read -r entry; do
+    [[ -z "$entry" ]] && continue
+    case "$entry" in
+      '?? '*) UNTRACKED=true ;;
+      *) DIRTY=true ;;
+    esac
+  done <<< "$WORKTREE_STATUS"
+fi
+
 OUTPUT_ROOT="${SPICA_VERIFY_OUTPUT_ROOT:-$ROOT/out/verification}"
 mkdir -p "$OUTPUT_ROOT"
 OUTPUT="$(mktemp -d "$OUTPUT_ROOT/wp-1-02.XXXXXXXX")"
 RESULT="$OUTPUT/result.env"
-
-if ! HEAD_SHA="$(git -C "$ROOT" rev-parse HEAD)"; then
-  printf 'Unable to identify checked-out Git commit; evidence not started.\n' >&2
-  exit 2
-fi
-DIRTY=false
-if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
-  DIRTY=true
-fi
 
 {
   printf 'WP=WP-1-02\n'
   printf 'EVIDENCE_LEVEL=host-test\n'
   printf 'HEAD_SHA=%s\n' "$HEAD_SHA"
   printf 'TRACKED_WORKTREE_DIRTY=%s\n' "$DIRTY"
+  printf 'UNTRACKED_WORKTREE_PRESENT=%s\n' "$UNTRACKED"
+  printf 'WORKTREE_DIRTY=%s\n' "$WORKTREE_DIRTY"
   printf 'GITHUB_ACTIONS=not-run\n'
   printf 'CROSS_BUILD=not-run\n'
   printf 'PHYSICAL_GT_I5700=not-run\n'
@@ -38,6 +55,7 @@ fi
 {
   printf 'Git: %s\n' "$HEAD_SHA"
   printf 'Tracked worktree dirty: %s\n' "$DIRTY"
+  printf 'Untracked files present: %s\n' "$UNTRACKED"
   uname -sr
   command -v make
   command -v cc || true
@@ -70,6 +88,6 @@ if [[ "$FAILED" -ne 0 ]]; then
 fi
 printf 'OVERALL=PASS\n' >> "$RESULT"
 printf 'WP-1-02 host checks passed: %s\n' "$OUTPUT"
-if [[ "$DIRTY" == true ]]; then
-  printf 'NOTE: tracked worktree differs from HEAD; not clean-commit evidence.\n' >&2
+if [[ "$WORKTREE_DIRTY" == true ]]; then
+  printf 'NOTE: tracked or untracked worktree changes present; not clean-commit evidence.\n' >&2
 fi

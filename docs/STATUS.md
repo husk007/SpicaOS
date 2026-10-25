@@ -1955,3 +1955,27 @@ is still inaccessible due to github.com DNS failure; record `make test`,
 executed here**. GitHub Actions deliberately skipped due quota. Physical
 GT-I5700/microSD/recovery evidence remains MANUAL. Next: run full-source
 host checks using the bundle, inspect failures and make targeted fixes.
+
+## WP-1-02 — Host verification fails closed on Git status (2026-10-26)
+
+**PARTIAL.** The `scripts/verify-wp-1-02-host.sh` reporter previously
+could silently interpret a failing `git status` command substitution as a
+clean working tree; it also ignored untracked files that can affect tests.
+Now a status-query failure aborts before an evidence directory is created.
+The report separately labels tracked modifications, untracked paths and
+combined worktree dirtiness, without misrepresenting an uncommitted run as
+clean-commit verification. The compiler/test commands remain unchanged.
+
+**Actually run:** `bash -n` on both changed scripts (PASS), hermetic
+Git/make reporter self-test covering five outcome scenarios (PASS), plus
+three real-Git provenance scenarios using a stub `make` (PASS). Initial
+script/test source copies were Git-blob-identical to current main before
+patching. **Not run:** real-source `make -C apps/bike/record test`,
+`integration` or root `make check` on a complete checkout (private
+GitHub host inaccessible to the container). The reporter tests are not
+SpicaBike integration evidence. Actions intentionally unused (quota).
+ARM cross-build, physical GT-I5700/microSD power-cut behavior and
+installation/recovery are unverified and remain MANUAL.
+
+Next agent-actionable scope: execute and fix complete linked host tests,
+then reassess WP-1-02 status before advancing to WP-1-03.
