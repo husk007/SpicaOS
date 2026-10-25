@@ -513,8 +513,42 @@ static void flow_real_choice_lifecycle(void)
     fixture_close(&f);
 }
 
+/* A brief invalid/stale GPS sample must not join two valid points with
+ * an unearned continuous track line. Uses the real ride, codec, SRL1,
+ * publisher and probe implementations rather than mocked APIs. */
+static void rejected_gps_breaks_track(void)
+{
+    unsigned mode;
+    for (mode = 0u; mode < 2u; ++mode) {
+        fixture_t f;
+        spica_ride_owner_t owner;
+        spica_gps_fix_t bad, good;
+        spica_record_probe_t probe;
+        char xml[4096];
+        fixture_open(&f);
+        start(&owner, f.fd);
+        one_point(&owner);
+        bad = fix_at(INT64_C(1700000001000), 52.00001);
+        if (mode == 0u) bad.valid = false;
+        else bad.stale = true;
+        assert(spica_ride_owner_fix(&owner, &bad, 2500u).code ==
+               SPICA_ERR_INVALID);
+        good = fix_at(INT64_C(1700000002000), 52.00002);
+        assert(spica_ride_owner_fix(&owner, &good, 3500u).code == SPICA_OK);
+        assert(spica_ride_owner_stop(&owner, 3800u).code == SPICA_OK);
+        assert(spica_record_probe(f.fd, "ride.srl", &probe).code ==
+               SPICA_STORE_OK);
+        assert(probe.finished && probe.points == 2u && probe.segments == 2u);
+        file_text(f.fd, "ride.gpx", xml, sizeof(xml));
+        assert(occurrences(xml, "<trkpt ") == 2u);
+        assert(occurrences(xml, "<trkseg>") == 2u);
+        fixture_close(&f);
+    }
+}
+
 int main(void)
 {
+    rejected_gps_breaks_track();
     normal_finish();
     clean_restart();
     torn_recovery();
