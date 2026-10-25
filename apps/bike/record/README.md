@@ -728,6 +728,10 @@ loss. Auto-pause and explicit pause retain their existing split behavior.
 The owner stub fixture checks the decision branches; the real-module
 `test_integration.c` replay adds invalid, stale and invalid-UTC mid-ride
 samples and checks that the finalized GPX contains two separate segments but
-only two accepted points. These new committed tests are **not yet executed**
-on a full checkout because this runner host cannot resolve github.com; they
-do not demonstrate target GPS behavior, microSD durability or real riding.
+only two accepted points. A separate isolated C99 harness with the updated owner-fix function body and
+mocked record/ride dependencies passed GCC, Clang, ASan, UBSan and Clang
+static analysis. This checks the gap-decision paths only, **not** real-module
+linkage or the committed fixtures. Those committed tests are **not yet
+executed** on a full checkout because this runner host cannot resolve
+github.com; none of this demonstrates target GPS behavior, microSD durability
+or real riding.
