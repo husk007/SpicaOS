@@ -176,6 +176,30 @@ int main(void)
     assert(spica_record_probe(dirfd,"pipe.srl",&info).code==SPICA_STORE_CORRUPT);
     alarm(0u);
     assert(unlinkat(dirfd,"pipe.srl",0)==0);
+
+    /* An append after a checksum-valid read must not produce a stale OK. */
+    reset(dirfd);
+    snapshot_dirfd = dirfd;
+    snapshot_reads = 0u;
+    snapshot_mutation = 1;
+    memset(&info, 0x5a, sizeof(info));
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_BUSY);
+    assert(snapshot_mutation==0 && info.verified_bytes==0 && info.points==0);
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_TORN_TAIL);
+
+    /* Even identical replacement bytes cannot authorize the old inode. */
+    reset(dirfd);
+    fd=openat(dirfd,"replacement.srl",O_WRONLY|O_CREAT|O_EXCL,0600);
+    assert(fd>=0);
+    frame(fd,"G1H:",HEAD);
+    assert(close(fd)==0);
+    snapshot_reads = 0u;
+    snapshot_mutation = 2;
+    memset(&info, 0x5a, sizeof(info));
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_BUSY);
+    assert(snapshot_mutation==0 && info.verified_bytes==0 && info.points==0);
+    assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_OK);
+
     assert(unlinkat(dirfd,"ride.srl",0)==0);
     assert(close(dirfd)==0 && rmdir(path)==0);
     puts("Read-only GPX journal probe: PASS");
