@@ -152,7 +152,16 @@ spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,
         return plain(SPICA_ERR_INVALID);
     before = owner->ride.metrics.state;
     code = spica_ride_on_fix(&owner->ride, fix, now_ms);
-    if (code != SPICA_OK) return plain(code);
+    if (code != SPICA_OK) {
+        /* A rejected GPS sample invalidates the ride position anchor.
+         * Do not draw a continuous GPX segment across that lost fix,
+         * even if the next accepted sample arrives before max_gap_ms.
+         * A clock rollback leaves gps_fresh unchanged and is not a
+         * reason to mutate the recorder's in-memory segment boundary. */
+        if (code == SPICA_ERR_INVALID && !owner->ride.metrics.gps_fresh)
+            spica_gpx_break_segment(&owner->recorder.codec);
+        return plain(code);
+    }
     after = owner->ride.metrics.state;
     r = spica_record_fix(&owner->recorder, fix,
                          after == SPICA_RIDE_RECORDING, now_ms);
