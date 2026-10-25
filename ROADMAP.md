@@ -1168,3 +1168,20 @@ cryptographic content seal or defense against non-cooperating writers. Next
 agent-safe scope remains obtaining a complete checkout and running/fixing
 the real linked host record/GPX/SpicaBike integration; physical acceptance
 remains MANUAL.
+
+## WP-1-02 — Rejected GPS samples do not bridge a GPX track (2026-10-25)
+
+Status: **PARTIAL**. The live recorder owner now requests a new GPX track
+segment when the ride engine invalidates a bad/stale fix or when the GPX
+encoder rejects an otherwise ride-accepted invalid UTC sample. It preserves
+the rejected sample's no-write behavior and does not treat a monotonic clock
+rollback as a fresh GPS dropout. A short missing-fix interval can no longer
+silently connect two accepted points with one continuous track segment.
+Added owner-stub checks and real-source integration replay cases for invalid,
+stale and invalid-UTC samples; they are present on the branch but **have not
+been compiled or executed** because the isolated runner container cannot
+reach the private checkout (github.com DNS unavailable). GitHub Actions
+were deliberately not run (quota). No ARM/device/microSD/flash evidence.
+Next: run `make -C apps/bike/record test`, `integration` and root
+`make check` on a complete checkout, then fix any failures; physical
+validation stays MANUAL.
