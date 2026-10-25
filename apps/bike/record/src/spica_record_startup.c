@@ -119,6 +119,7 @@ static bool same_restart_view(const spica_record_recovery_view_t *a,
            a->file_bytes == b->file_bytes &&
            a->device_id == b->device_id && a->inode_id == b->inode_id &&
            a->mtime_sec == b->mtime_sec && a->mtime_nsec == b->mtime_nsec &&
+           a->ctime_sec == b->ctime_sec && a->ctime_nsec == b->ctime_nsec &&
            x->verified_bytes == y->verified_bytes &&
            x->points == y->points && x->segments == y->segments &&
            x->last_utc_ms == y->last_utc_ms &&
