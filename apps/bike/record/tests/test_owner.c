@@ -3,14 +3,14 @@
 #include <stdio.h>
 #include <string.h>
 
-static int began, resumed, appended, paused_samples, checkpoints, finished, closed, published, summarized, summary_unknown;
+static int began, resumed, appended, paused_samples, checkpoints, finished, closed, published, summarized, summary_unknown, gaps;
 static bool fail_begin, fail_resume, fail_append, fail_checkpoint, fail_finish, fail_close;
 static bool fail_publish, fail_summary, filter_sample, invalid_utc, auto_pause;
 static int summary_state;
 
 static void reset_fake(void)
 {
-    began = resumed = appended = paused_samples = checkpoints = finished = closed = published = summarized = summary_unknown = 0;
+    began = resumed = appended = paused_samples = checkpoints = finished = closed = published = summarized = summary_unknown = gaps = 0;
     fail_begin = fail_resume = fail_append = fail_checkpoint = fail_finish = fail_close = false;
     fail_publish = fail_summary = filter_sample = invalid_utc = auto_pause = false;
     summary_state = -1;
@@ -46,11 +46,15 @@ spica_result_t spica_ride_stop(spica_ride_t *r,uint64_t t)
 { if((r->metrics.state!=SPICA_RIDE_RECORDING && r->metrics.state!=SPICA_RIDE_PAUSED) || spica_ride_tick(r,t)!=SPICA_OK) return SPICA_ERR_INVALID;
   r->metrics.state=SPICA_RIDE_STOPPED; return SPICA_OK; }
 spica_result_t spica_ride_on_fix(spica_ride_t *r,const spica_gps_fix_t *f,uint64_t t)
-{ if(spica_ride_tick(r,t)!=SPICA_OK || !f->valid || f->stale) return SPICA_ERR_INVALID;
+{ if(spica_ride_tick(r,t)!=SPICA_OK) return SPICA_ERR_INVALID;
+  if(!f->valid || f->stale) {r->metrics.gps_fresh=false;return SPICA_ERR_INVALID;}
+  r->metrics.gps_fresh=true;
   if(auto_pause) {r->metrics.state=SPICA_RIDE_PAUSED; r->metrics.auto_paused=true;}
   else if(r->metrics.auto_paused) {r->metrics.state=SPICA_RIDE_RECORDING;r->metrics.auto_paused=false;}
   return SPICA_OK; }
 const spica_ride_metrics_t *spica_ride_metrics(const spica_ride_t *r){return &r->metrics;}
+void spica_gpx_break_segment(spica_gpx_writer_t *w)
+{ if(w && w->have_point) {w->segment_break=true;gaps++;} }
 void spica_record_init(spica_recorder_t *r){memset(r,0,sizeof(*r));r->journal.fd=-1;}
 spica_record_result_t spica_record_begin(spica_recorder_t *r,int d,const char *name,const spica_gpx_config_t *c,uint32_t step,uint64_t t)
 { (void)d;(void)c;(void)step;(void)t;assert(strcmp(name,"ride.srl")==0);began++;
@@ -64,6 +68,7 @@ spica_record_result_t spica_record_fix(spica_recorder_t *r,const spica_gps_fix_t
 { (void)r;(void)t;if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
   assert(f!=NULL);appended++;if(fail_append)return rec(SPICA_ERR_IO);
   if(invalid_utc)return rec(SPICA_ERR_INVALID);
+  if(!filter_sample){r->codec.have_point=true;r->codec.segment_break=false;}
   return rec(filter_sample?SPICA_ERR_AGAIN:SPICA_OK); }
 spica_record_result_t spica_record_checkpoint(spica_recorder_t *r,uint64_t t)
 { (void)r;(void)t;checkpoints++;return rec(fail_checkpoint?SPICA_ERR_IO:SPICA_OK); }
@@ -138,6 +143,24 @@ int main(void)
     assert(outcome.code==SPICA_ERR_INVALID && owner.state==SPICA_OWNER_NEW && began==0);
     outcome=spica_ride_owner_begin(&owner,3,"ride.srl","ride.gpx","ride.summary",&rc,&gc,0,100);
     assert(outcome.code==SPICA_ERR_INVALID && owner.state==SPICA_OWNER_NEW && began==0);
+    /* Invalid/stale GPS after an accepted point breaks the next GPX segment,
+     * without checkpointing or appending a rejected sample. Clock rollback
+     * must not be mistaken for a lost GPS fix. */
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();assert(spica_ride_owner_fix(&owner,&f,200).code==SPICA_OK);
+    f.valid=false;
+    assert(spica_ride_owner_fix(&owner,&f,250).code==SPICA_ERR_INVALID);
+    assert(gaps==1 && owner.recorder.codec.segment_break && appended==1);
+    f.valid=true;f.stale=true;
+    assert(spica_ride_owner_fix(&owner,&f,300).code==SPICA_ERR_INVALID);
+    assert(gaps==2 && appended==1 && checkpoints==0);
+    f.stale=false;
+    assert(spica_ride_owner_fix(&owner,&f,350).code==SPICA_OK);
+    assert(!owner.recorder.codec.segment_break);
+    assert(spica_ride_owner_fix(&owner,&f,340).code==SPICA_ERR_INVALID);
+    assert(gaps==2);
+    assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
+
     reset_fake();spica_ride_owner_init(&owner);
     assert(!spica_ride_owner_has_full_trip_metrics(&owner));
     outcome=spica_ride_owner_continue(&owner,3,"ride.srl","ride.gpx","ride.summary",false,&rc,&gc,1000,100);
