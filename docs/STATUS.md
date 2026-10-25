@@ -1834,3 +1834,34 @@ Still unverified: ARM cross-build and physical GT-I5700 operation, real
 microSD interruption/durability, installation/flash/recovery.
 Next agent scope remains complete-checkout linked tests and fixes, not
 a claim of hardware readiness or progression to WP-1-03.
+
+
+## WP-1-02 — Explicit tail-repair snapshot revalidation (2026-10-25)
+
+Status: **PARTIAL**. The opt-in GPX torn-tail repair operation previously
+compared only regular-file inode, size and link count, while its second
+semantic probe compared only the verified byte offset and torn-tail flags.
+A valid same-sized rewrite or same-inode edit with restored mtime could
+therefore pass the last check before the owner-authorized `ftruncate`.
+The repair now requires the two full GPX semantic snapshots to agree
+(point/segment counts, final UTC/position, completion and tail flags) and
+requires matching inode, size, mtime and ctime both at locked reopen and
+immediately before truncation. The original source data is unchanged on BUSY.
+
+**Actually executed:** GitHub main source was copied byte-for-byte to an
+isolated host checkout, verified against the original blob SHA
+`aaa81ae1ff92a8c692b2d7d605a2ea912b8dd878`. The old code failed
+the deterministic simulated semantic-snapshot regression. The modified
+real `spica_record_repair.c` and a test fixture with compatible contract
+header shims passed GCC C99, Clang C99, Clang ASan, Clang UBSan and Clang
+static analysis (all PASS). The two simulated mutation cases returned
+BUSY without truncation; the unchanged fixture allowed repair. This is
+isolated actual-module host evidence with a mocked semantic probe, **not**
+an execution of the linked repository GPX scanner, existing repair tests,
+full `make test`, `make integration` or root `make check`: full private
+checkout is unavailable to the container (github.com DNS resolution).
+GitHub Actions were deliberately skipped (quota). Cooperative writer
+locking is still mandatory; metadata checks cannot guarantee safety
+against adversarial check-to-use races. ARM/GT-I5700/microSD power-loss
+and installation evidence remain MANUAL. Next executable scope: linked
+host record/GPX/storage/SpicaBike suites on a complete checkout.

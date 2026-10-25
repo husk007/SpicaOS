@@ -9,6 +9,8 @@
  * optimistic guards; no implicit repair, autodiscovery or device access.
  * The prior recorder must be closed/dead. Concurrent writers MUST honor the
  * advisory lock; noncooperating writers cannot be made safe by this API.
+ * A second GPX probe must preserve the entire verified semantic snapshot;
+ * inode, size, mtime and ctime are rechecked before truncation.
  * On success, re-probe and explicitly call spica_record_resume if desired.
  * If durability is unknown or any error occurs, re-inspect before retrying.
  */
