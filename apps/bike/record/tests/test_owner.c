@@ -127,6 +127,12 @@ int main(void)
     reset_fake();assert(start(&owner).code==SPICA_OK);invalid_utc=true;
     outcome=spica_ride_owner_fix(&owner,&f,200);assert(outcome.code==SPICA_ERR_INVALID && owner.state==SPICA_OWNER_ACTIVE);
     assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();assert(spica_ride_owner_fix(&owner,&f,150).code==SPICA_OK);
+    invalid_utc=true;
+    assert(spica_ride_owner_fix(&owner,&f,200).code==SPICA_ERR_INVALID);
+    assert(gaps==1 && owner.recorder.codec.segment_break);
+    assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
     reset_fake();assert(start(&owner).code==SPICA_OK);fail_finish=true;
     outcome=spica_ride_owner_stop(&owner,200);assert(outcome.code==SPICA_ERR_IO && owner.state==SPICA_OWNER_FAILED && closed==1 && published==0);
     reset_fake();assert(start(&owner).code==SPICA_OK);fail_close=true;
