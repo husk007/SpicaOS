@@ -711,3 +711,23 @@ container. An isolated host test using the exact patched production recovery
 source and stubbed dependencies passed strict GCC/Clang, ASan, UBSan and Clang
 static analysis; full `make check`, ARM build and physical microSD behavior
 remain unverified.
+
+## Invalid GPS fixes and GPX segment continuity (WP-1-02)
+
+The live ride owner does not append a point when the ride engine rejects a
+malformed or stale GPS fix. If the rejected sample invalidates GPS freshness,
+it marks the in-memory GPX writer to start a new `<trkseg>` at the next
+accepted point, even if the interruption was shorter than the normal
+`max_gap_ms` split interval. The same rule applies when the ride engine
+accepted a sample but the GPX codec rejected its UTC timestamp. Previously,
+a later accepted point could silently connect across either omitted sample.
+The segment marker changes no persistent bytes until a later valid point is
+successfully journaled; a clock rollback is not treated as an ordinary GPS
+loss. Auto-pause and explicit pause retain their existing split behavior.
+
+The owner stub fixture checks the decision branches; the real-module
+`test_integration.c` replay adds invalid, stale and invalid-UTC mid-ride
+samples and checks that the finalized GPX contains two separate segments but
+only two accepted points. These new committed tests are **not yet executed**
+on a full checkout because this runner host cannot resolve github.com; they
+do not demonstrate target GPS behavior, microSD durability or real riding.
