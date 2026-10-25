@@ -915,3 +915,22 @@ contract-matching mock dependencies passed GCC, Clang, ASan, UBSan and
 Clang static analysis. The full project-linked fixture, repository-wide
 checks, ARM build and physical GT-I5700/microSD power-loss tests were not
 run in this environment. No device operation is performed.
+
+## Capturing host integration evidence (WP-1-02)
+
+From a **complete local Git checkout** on Linux, run
+`bash scripts/verify-wp-1-02-host.sh` from the repository root
+(the script also works from any current directory). It runs the linked
+record integration target and the root `make check`, capturing full logs
+under `out/verification/wp-1-02.XXXXXXXX/`. Review `result.env`,
+`environment.txt`, `RECORD_INTEGRATION.log` and `REPOSITORY_CHECK.log`.
+Any failed stage produces a nonzero exit status; both stages are attempted
+so the logs show independent failures. The report identifies the exact
+checked-out commit and whether tracked files differ from it. Uncommitted
+changes are not clean-commit evidence. The script never fetches sources,
+flashes or accesses GT-I5700, or starts GitHub Actions, and it does not
+claim ARM, microSD power-loss, phone or recovery verification.
+
+This is a **test runner**, not evidence by its mere presence in the repo.
+Only an actually executed run on the complete project can close the
+remaining repository-side WP-1-02 testing gap.
