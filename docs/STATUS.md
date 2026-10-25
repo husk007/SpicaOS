@@ -1443,3 +1443,28 @@ The container still fails resolving github.com for a complete private
 checkout. GitHub Actions deliberately not started (exhausted quota).
 The next agent-actionable scope is real-source integration execution/fixes
 once checkout access is available; hardware/installation remains MANUAL.
+
+## WP-1-02 — Post-probe GPX publication snapshot guard (2026-10-25)
+
+**PARTIAL.** Added an extra source-identity/mtime/ctime/length check on both
+the held GPX journal fd and its filename immediately after the publisher's
+second semantic probe, before linking the pending no-clobber output. A
+non-cooperating writer's completed GPX point appended after that probe now
+makes publication reject the stale snapshot with BUSY. Original journal
+bytes remain untouched; a failed pre-link operation removes only its own
+new temporary file. The check narrows a race but cannot make advisory file
+locks mandatory or eliminate changes that occur after the final stat.
+
+Registered a new deterministic GNU/Linux `--wrap=spica_record_probe` host
+regression; it appends a well-formed record after the final probe, requires
+no output publication, then checks that a fresh authorized attempt includes
+all points. Repository blob/Makefile registration and exact guard ordering
+can be reviewed statically. **The committed regression has not been
+executed.** The full private repository cannot be cloned by this host
+(github.com DNS unavailable), so `make -C apps/bike/record test`,
+`integration`, root `make check` and a clean cross-build remain
+UNEXECUTED. GitHub Actions intentionally skipped due to exhausted quota.
+There is no physical GT-I5700, microSD power-loss, flash, install or
+recovery evidence from this change. Next agent action is the complete
+real-source host test/integration run and any corrections; phone work
+remains MANUAL.
