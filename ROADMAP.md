@@ -1242,7 +1242,9 @@ A deterministic GNU/Linux real-source wrapper fixture appends a new valid GPX
 point immediately after the second probe and asserts refusal and absence of
 stale output/pending name; a separate fresh attempt should include both
 points. The regression and its package Makefile registration were reviewed
-statically. **Not executed:** the committed C regression, complete record
+statically. An isolated POSIX metadata-contract reproducer (not linked to the
+SpicaOS modules) passed strict GCC/Clang C99 compile/run, separate Clang
+ASan/UBSan, and Clang static analysis. **Not executed:** the committed C regression, complete record
 `make test`/`make integration`, repository `make check`, cross-build or
 GT-I5700 tests, because this execution host cannot retrieve the private
 checkout through github.com DNS. GitHub Actions deliberately skipped
