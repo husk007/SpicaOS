@@ -5,6 +5,7 @@
 
 static spica_store_code_t next_code=SPICA_STORE_MISSING;
 static bool mock_finished=false, mock_torn=false, change_source=false, changed_snapshot=false;
+static bool changed_ctime=false;
 static int inspections=0, publications=0, new_rides=0, continuations=0;
 static int last_dirfd=-1;
 
@@ -20,6 +21,7 @@ spica_store_status_t spica_record_recovery_inspect(int d,const char *n,spica_rec
     v->source.verified_bytes=(next_code==SPICA_STORE_OK || next_code==SPICA_STORE_TORN_TAIL)?45:0;
     v->file_bytes=mock_torn?48:45;
     v->device_id=42;v->inode_id=7;
+    v->ctime_sec=9;v->ctime_nsec=changed_ctime?22:21;
     v->source.points=changed_snapshot?2u:1u;
     return s;
 }
@@ -60,6 +62,7 @@ spica_owner_result_t spica_ride_owner_continue(spica_ride_owner_t *o,int dirfd,
 static void reset(void)
 {
     next_code=SPICA_STORE_MISSING;mock_finished=mock_torn=change_source=changed_snapshot=false;
+    changed_ctime=false;
     inspections=publications=new_rides=continuations=0;last_dirfd=-1;
 }
 int main(void)
@@ -93,6 +96,10 @@ int main(void)
     o=spica_record_startup_continue(&snap,&owner,"next.gpx","next.summary",true,&rc,&gc,5000,100);
     assert(o.code==SPICA_ERR_IO && o.storage.code==SPICA_STORE_BUSY && continuations==0);
     changed_snapshot=false;
+    changed_ctime=true;
+    o=spica_record_startup_continue(&snap,&owner,"next.gpx","next.summary",true,&rc,&gc,5000,100);
+    assert(o.code==SPICA_ERR_IO && o.storage.code==SPICA_STORE_BUSY && continuations==0);
+    changed_ctime=false;
     o=spica_record_startup_continue(&snap,&owner,"next.gpx","next.summary",true,&rc,&gc,5000,100);
     assert(o.code==SPICA_OK && continuations==1 && inspections==4);
     assert(spica_record_startup_new_ride(&snap,&owner,"next.srl","next.gpx","next.summary",false,&rc,&gc,5000,100).code==SPICA_ERR_INVALID);
