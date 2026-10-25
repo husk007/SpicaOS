@@ -1373,10 +1373,14 @@ read the AGENTS/ROADMAP/STATUS and applicable architecture/hardware/bike docs,
 checked that there were no open PRs, and added two C test-fixture branches:
 owner-stub behavior and real-source GPX/SRL1 integration with bad, stale and
 invalid-UTC samples. Source changes and test registration were reviewed
-statically. The checkout host's `git ls-remote` and HTTPS connectivity failed
-(DNS resolution / restricted outbound network), so **no C tests, sanitizers,
-full linked integration, `make check` or ARM cross-build were executed**.
-The committed tests are pending, not PASS. GitHub Actions were intentionally
+statically. A standalone C99 harness using the changed owner-fix function
+body, with mocked ride/recorder calls, actually ran: GCC PASS, Clang PASS,
+Clang AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS and
+`clang --analyze` PASS. This is an isolated decision-contract test, **not**
+linked execution of repository modules. The checkout host's `git ls-remote`
+and HTTPS attempts failed (github.com DNS/outbound access), so the committed
+owner/integration fixtures, full linked suite, root `make check` and ARM
+cross-build **were not executed**. The committed tests are pending, not PASS. GitHub Actions were intentionally
 skipped (exhausted quota). GT-I5700, microSD/power-loss and install/recovery
 evidence remain MANUAL; no phone operation or flashing occurred. Next agent
 work: execute and repair full real-source host suites once checkout is
