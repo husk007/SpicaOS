@@ -1493,3 +1493,33 @@ restriction; GitHub Actions deliberately not run (exhausted quota). This is
 host-only export validation and **not** proof that C and Python were linked
 or run together. Next agent work remains obtaining an accessible complete
 checkout and running/fixing the all-real-module record and repository suites.
+
+
+## WP-1-02 — Pending ride-summary identity and content guard (2026-10-25)
+
+Status: **PARTIAL**. The versioned ride-summary sidecar had an unchecked
+window between pending-file `fsync` and no-clobber publication. A process
+could substitute `.summary.pending` with a symlink or edit the original
+inode after `fsync`; unconditional failure cleanup could remove a foreign
+replacement. The C99/POSIX publisher now snapshots its own pending fd,
+rechecks descriptor/path type, link count, device/inode, size, mtime and
+ctime just before `linkat`, and only removes a pending name confirmed
+to still belong to its descriptor. The existing real-source GNU/Linux
+`--wrap=fstatat` fixture injects both fault cases, asserts refusal and
+safe cleanup, then a successful fresh publication.
+
+**Executed:** an isolated POSIX descriptor/path metadata contract under
+GCC and Clang strict C99, AddressSanitizer, UndefinedBehaviorSanitizer and
+Clang static analyzer — PASS. These checks did not link the changed
+SpicaOS C implementation. **Not executed:** the committed regression
+against full real headers/storage, `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check`, or ARM
+cross-build; complete private checkout remains inaccessible via the
+container's GitHub DNS/network route. GitHub Actions deliberately not
+run or awaited (exhausted quota). Physical GT-I5700, microSD power-loss,
+install/recovery and flashing evidence remain MANUAL. Metadata checks
+cannot eliminate a hostile final check/use race in an untrusted directory.
+
+Next agent-safe WP-1-02 work: obtain the full checkout, execute/fix
+all-real-source record integration and full repository checks. Do not
+advance to WP-1-03 while the earlier actionable work remains.
