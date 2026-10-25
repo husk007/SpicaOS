@@ -167,8 +167,13 @@ spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,
                          after == SPICA_RIDE_RECORDING, now_ms);
     if (r.code == SPICA_ERR_IO)
         return failed(owner, from_record(r));
-    if (r.code != SPICA_OK && r.code != SPICA_ERR_AGAIN)
-        return from_record(r); /* Bad GPS UTC/codec sample; keep journal. */
+    if (r.code != SPICA_OK && r.code != SPICA_ERR_AGAIN) {
+        /* Ride metrics can accept a fix whose GPS UTC the GPX codec rejects.
+         * Do not connect a later valid point through that omitted sample. */
+        if (r.code == SPICA_ERR_INVALID)
+            spica_gpx_break_segment(&owner->recorder.codec);
+        return from_record(r); /* Keep journal open, but split next segment. */
+    }
     if (before == SPICA_RIDE_RECORDING && after == SPICA_RIDE_PAUSED) {
         spica_record_result_t synced =
             spica_record_checkpoint(&owner->recorder, now_ms);
