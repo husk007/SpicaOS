@@ -886,6 +886,24 @@ metadata guard does not eliminate a malicious final check-to-link race in
 an untrusted directory. WP-1-02 stays PARTIAL; next agent action remains
 full real-source host integration and root checks on a complete checkout.
 
+Additional GPX probe consistency subpackage (2026-10-25): the public read-only
+`spica_record_probe` now rechecks its opened descriptor and caller-selected
+pathname against the initial regular-file snapshot after scanning SRL1 records,
+before returning an OK or TORN_TAIL result. Inode, mode, link count, size,
+mtime and ctime must be unchanged. A concurrent append or atomic name swap
+returns BUSY with no accepted probe metadata. This is conservative host
+change detection, not an adversarial check-to-use guarantee or a replacement
+for cooperative writer ownership. The real in-repo probe fixture now injects
+both mutations deterministically using a GNU/Linux `--wrap=read` hook.
+An isolated POSIX snapshot-helper contract test passed strict GCC and Clang
+C99, Clang ASan, Clang UBSan and Clang static analysis. **The linked modified
+GPX probe/record fixtures, full `make test`, `make integration`, root
+`make check`, ARM cross-build and GT-I5700/microSD physical tests were NOT
+executed**: the isolated container still cannot resolve github.com to obtain
+the complete private checkout. GitHub Actions were intentionally skipped due
+to exhausted quota. WP-1-02 remains PARTIAL; next: obtain an accessible full
+checkout and run/fix all real-source linked host suites before closing it.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
