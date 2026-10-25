@@ -75,7 +75,7 @@ integration: clean
 
 test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(SOURCES) $(LDLIBS) -o $(TEST_BIN)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(PROBE_SOURCES) $(LDLIBS) -o $(PROBE_BIN)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(PROBE_SOURCES) -Wl,--wrap=read $(LDLIBS) -o $(PROBE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SOURCES) $(LDLIBS) -o $(RESUME_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SNAPSHOT_RACE_SOURCES) -Wl,--wrap=spica_record_probe $(LDLIBS) -o $(RESUME_SNAPSHOT_RACE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(REPAIR_SOURCES) $(LDLIBS) -o $(REPAIR_BIN)
