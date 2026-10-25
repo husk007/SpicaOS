@@ -6,6 +6,27 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Clean restart snapshot guard (WP-1-02)
+
+A clean unfinished journal is eligible for continuation only when the
+caller-selected single-link regular inode remains unchanged across initial
+inspection, the nonblocking writer-lock acquisition, the second GPX-semantic
+probe and the opening checkpoint. Both the held descriptor and its
+caller-relative filename are checked for device/inode, length, mtime and
+ctime. Any mismatch returns BUSY (reported by the recorder as IO), closes
+the attempted writer and requires a new explicit inspection/authorization.
+The original GPX journal is never truncated or auto-repaired.
+
+`tests/test_resume_snapshot_race.c` is a GNU/Linux-only `--wrap` regression
+that changes an earlier checksum-correct GPX point after the second probe
+without altering record count or the final fix. A stale continuation must
+be rejected while the source stays available for a fresh owner-approved
+attempt. This narrows non-cooperating-writer races; POSIX metadata is not
+a cryptographic content seal or physical phone/microSD durability evidence.
+The committed real-source fixture still requires execution with a full
+checkout (`make -C apps/bike/record test`); only an isolated host contract
+with the real modified resume implementation has been run so far.
+
 ## Explicit interruption of an unfinished journal (WP-1-02)
 
 The owner-controlled `spica_ride_owner_interrupt` is a graceful

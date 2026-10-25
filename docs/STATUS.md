@@ -1509,3 +1509,41 @@ No physical GT-I5700, microSD electrical-power-loss or flash/recovery
 evidence is claimed. Next executable work remains obtaining an accessible
 complete checkout to run and fix the linked host suites. Hardware proof
 remains MANUAL, and WP-1-02 stays PARTIAL.
+
+
+## WP-1-02 — Revalidate GPX continuation after the locked semantic probe (2026-10-25)
+
+**PARTIAL.** Clean SRL1/G1H/G1P journal continuation previously compared
+the two semantic probe results (record count, segment count, final UTC and
+coordinates) and inode/length. A non-cooperating process could replace an
+*earlier* checksummed GPX point with a same-length valid point immediately
+after the second probe returned, leaving those summary values unchanged.
+The recorder could then reopen a now-different track using stale validation.
+
+The resume adapter now compares device/inode, single link, size, **mtime**
+and **ctime** (seconds + nanoseconds) across the named journal and the held
+descriptor before and after the second probe, and again after its initial
+checkpoint. A mismatch returns BUSY/IO, releases the writer and leaves the
+journal for explicit reinspection. No automatic truncation, repair, GPX
+publication, hardware I/O or destructive action was introduced.
+
+Added a GNU/Linux `--wrap=spica_record_probe` regression replacing an
+earlier point after the second probe and recomputing the SRL1 checksum.
+It checks BUSY/no writer, that the revised original is still semantically
+valid, and that a later explicit fresh resume is permitted.
+
+**Executed on host:** baseline **FAIL** (the stale source was accepted),
+patched real `spica_record_resume.c` + isolated contract-compatible
+GPX/journal dependencies **PASS** with strict GCC 14 C99, Clang 17 C99,
+Clang AddressSanitizer, UndefinedBehaviorSanitizer, and static analysis.
+The new regression source was also compiled/run with that isolated contract
+and simulated journal, not all real modules. **Not executed:** the committed
+full-module GNU/Linux regression, `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check`, and ARM
+cross-build; private-repo checkout is unavailable due to github.com DNS
+in the host test environment. GitHub Actions intentionally skipped
+(exhausted quota). This conservative POSIX metadata check is not a
+cryptographic guarantee against uncooperative writers, coarse timestamps
+or an adversarial final check/use race. Physical GT-I5700/microSD
+durability/installation remains MANUAL. Next: run/fix the actual linked
+record, simulator and root host checks on an accessible checkout.

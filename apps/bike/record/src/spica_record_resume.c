@@ -41,6 +41,24 @@ static bool same_probe(const spica_record_probe_t *a,
            a->finished == b->finished && !a->torn_tail && !b->torn_tail;
 }
 
+/* A second semantic probe alone does not pin earlier GPX points: an
+ * uncooperative writer can replace a checksummed, same-sized point while
+ * preserving the point count and final coordinates. Require the same
+ * single-link inode AND mtime/ctime before opening the writer, after the
+ * locked probe, and after the checkpoint. This is fail-closed detection,
+ * not a substitute for the cooperating-writer lock. */
+static bool same_resume_file(const struct stat *a, const struct stat *b)
+{
+    return S_ISREG(a->st_mode) && S_ISREG(b->st_mode) &&
+           a->st_nlink == 1 && b->st_nlink == 1 &&
+           a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
+           a->st_size == b->st_size &&
+           a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+           a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+           a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
+}
+
 spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
                                           int dirfd, const char *journal_name,
                                           const spica_gpx_config_t *gpx_config,
@@ -87,12 +105,8 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
         s = spica_store_from_errno(errno);
         goto fail;
     }
-    if (!S_ISREG(opened.st_mode) || !S_ISREG(named.st_mode) ||
-        opened.st_nlink != 1 || named.st_nlink != 1 ||
-        existing.st_dev != opened.st_dev ||
-        existing.st_ino != opened.st_ino ||
-        named.st_dev != opened.st_dev || named.st_ino != opened.st_ino ||
-        opened.st_size != existing.st_size || named.st_size != existing.st_size) {
+    if (!same_resume_file(&existing, &opened) ||
+        !same_resume_file(&existing, &named)) {
         s = busy();
         goto fail;
     }
@@ -103,8 +117,34 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
         if (s.code == SPICA_STORE_OK) s = busy();
         goto fail;
     }
+    /* The read-only scanner opens the journal by name. A non-cooperating
+     * writer may change an earlier point after that scan has already read
+     * it, without changing the totals returned in the probe snapshot. */
+    if (fstat(log.fd, &opened) < 0 ||
+        fstatat(dirfd, journal_name, &named, AT_SYMLINK_NOFOLLOW) < 0) {
+        s = spica_store_from_errno(errno);
+        goto fail;
+    }
+    if (!same_resume_file(&existing, &opened) ||
+        !same_resume_file(&existing, &named)) {
+        s = busy();
+        goto fail;
+    }
     s = spica_store_log_checkpoint(&log);
     if (s.code != SPICA_STORE_OK) goto fail;
+    /* Detect any change during the initial durability checkpoint as well.
+     * A changed journal must be explicitly re-inspected, never continued
+     * using the earlier validation. */
+    if (fstat(log.fd, &opened) < 0 ||
+        fstatat(dirfd, journal_name, &named, AT_SYMLINK_NOFOLLOW) < 0) {
+        s = spica_store_from_errno(errno);
+        goto fail;
+    }
+    if (!same_resume_file(&existing, &opened) ||
+        !same_resume_file(&existing, &named)) {
+        s = busy();
+        goto fail;
+    }
 
     codec.points = before.points;
     codec.segments = before.segments;
