@@ -68,10 +68,13 @@ spica_record_result_t spica_record_fix(spica_recorder_t *r,const spica_gps_fix_t
 { (void)r;(void)t;if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
   assert(f!=NULL);appended++;if(fail_append)return rec(SPICA_ERR_IO);
   if(invalid_utc)return rec(SPICA_ERR_INVALID);
-  if(!filter_sample){r->codec.have_point=true;r->codec.segment_break=false;}
+  if(!filter_sample){r->codec.have_point=true;r->codec.segment_break=false;r->pending_checkpoint=true;}
   return rec(filter_sample?SPICA_ERR_AGAIN:SPICA_OK); }
 spica_record_result_t spica_record_checkpoint(spica_recorder_t *r,uint64_t t)
-{ (void)r;(void)t;checkpoints++;return rec(fail_checkpoint?SPICA_ERR_IO:SPICA_OK); }
+{ checkpoints++;
+  if(fail_checkpoint)return rec(SPICA_ERR_IO);
+  r->pending_checkpoint=false; r->last_checkpoint_ms=t;
+  return rec(SPICA_OK); }
 spica_record_result_t spica_record_finish(spica_recorder_t *r,uint64_t t)
 { (void)r;(void)t;finished++;return rec(fail_finish?SPICA_ERR_IO:SPICA_OK); }
 spica_record_result_t spica_record_close(spica_recorder_t *r)
@@ -186,6 +189,28 @@ int main(void)
     outcome=spica_ride_owner_continue(&owner,3,"../unsafe","ride.gpx","ride.summary",true,&rc,&gc,1000,100);
     assert(outcome.code==SPICA_ERR_INVALID && resumed==0);
     assert(spica_ride_owner_metrics(NULL)==NULL);
+
+    /* An idle GPS source must still checkpoint the dirty journal on clock
+     * ticks. A clean journal must not spin on fsync, and a sync error
+     * closes/faults the owner without publication or an implicit retry. */
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();
+    assert(spica_ride_owner_fix(&owner,&f,150).code==SPICA_OK);
+    assert(owner.recorder.pending_checkpoint);
+    assert(spica_ride_owner_tick(&owner,1099).code==SPICA_OK && checkpoints==0);
+    assert(spica_ride_owner_tick(&owner,1100).code==SPICA_OK && checkpoints==1);
+    assert(!owner.recorder.pending_checkpoint && owner.recorder.last_checkpoint_ms==1100);
+    assert(spica_ride_owner_tick(&owner,2200).code==SPICA_OK && checkpoints==1);
+    assert(spica_ride_owner_fix(&owner,&f,2250).code==SPICA_OK);
+    assert(spica_ride_owner_tick(&owner,2249).code==SPICA_ERR_INVALID && checkpoints==1);
+    assert(spica_ride_owner_tick(&owner,2300).code==SPICA_OK && checkpoints==2);
+    assert(spica_ride_owner_fix(&owner,&f,2350).code==SPICA_OK);
+    fail_checkpoint=true;
+    assert(spica_ride_owner_tick(&owner,3300).code==SPICA_ERR_IO);
+    assert(owner.state==SPICA_OWNER_FAILED && closed==1 &&
+           published==0 && checkpoints==3);
+    assert(spica_ride_owner_tick(&owner,3400).code==SPICA_ERR_INVALID &&
+           checkpoints==3);
     puts("GPX ride owner stub-host fixture: PASS");
     return 0;
 }

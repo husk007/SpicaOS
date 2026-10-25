@@ -16,6 +16,7 @@ typedef struct {
     spica_gpx_writer_t codec;
     uint64_t last_checkpoint_ms;
     uint32_t checkpoint_interval_ms;
+    bool pending_checkpoint; /* Journal append not yet fsynced. */
     bool open;
     bool finished;
     bool failed;

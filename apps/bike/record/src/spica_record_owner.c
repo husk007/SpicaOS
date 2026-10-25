@@ -136,9 +136,25 @@ spica_owner_result_t spica_ride_owner_continue(
 spica_owner_result_t spica_ride_owner_tick(spica_ride_owner_t *owner,
                                             uint64_t now_ms)
 {
+    spica_result_t code;
+    spica_record_result_t checkpoint;
     if (!owner || owner->state != SPICA_OWNER_ACTIVE)
         return plain(SPICA_ERR_INVALID);
-    return plain(spica_ride_tick(&owner->ride, now_ms));
+    code = spica_ride_tick(&owner->ride, now_ms);
+    if (code != SPICA_OK) return plain(code);
+    /* A quiet GPS interval must not leave appended GPX points unsynced.
+     * Avoid repeated fsync when the journal has not changed since last sync. */
+    if (!owner->recorder.pending_checkpoint)
+        return plain(SPICA_OK);
+    if (now_ms < owner->recorder.last_checkpoint_ms)
+        return plain(SPICA_ERR_INVALID);
+    if (now_ms - owner->recorder.last_checkpoint_ms <
+        owner->recorder.checkpoint_interval_ms)
+        return plain(SPICA_OK);
+    checkpoint = spica_record_checkpoint(&owner->recorder, now_ms);
+    if (checkpoint.code != SPICA_OK)
+        return failed(owner, from_record(checkpoint));
+    return plain(SPICA_OK);
 }
 
 spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,

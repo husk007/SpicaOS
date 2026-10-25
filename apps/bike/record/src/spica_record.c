@@ -51,6 +51,9 @@ static spica_record_result_t append_xml(spica_recorder_t *recorder,
         recorder->failed = true;
         return storage_error(r);
     }
+    /* An accepted journal record needs a later file+directory checkpoint,
+     * even when GPS stops delivering fixes before the next sampling tick. */
+    recorder->pending_checkpoint = true;
     return ok(SPICA_OK);
 }
 
@@ -112,6 +115,7 @@ spica_record_result_t spica_record_checkpoint(spica_recorder_t *recorder,
         return storage_error(s);
     }
     recorder->last_checkpoint_ms = now_ms;
+    recorder->pending_checkpoint = false;
     return ok(SPICA_OK);
 }
 
