@@ -1441,3 +1441,36 @@ power-cut tests (private full checkout still unavailable due
 (exhausted quota). Next agent-safe work remains obtaining a complete
 checkout to run/fix real linked GPX, recorder, storage and SpicaBike
 checks; physical acceptance stays MANUAL.
+
+## WP-1-02 — Host GPX canonical-point grammar parity (2026-10-25)
+
+**PARTIAL.** The Python host SRL1-to-GPX exporter accepted G1P coordinates
+with redundant leading zeros or more than three integer digits, and elevation
+values longer than six integer digits. The real C `spica_record_probe.c`
+semantic validator rejects these noncanonical forms. Align the host point
+grammar with the C probe: coordinate integer part `0` or a nonzero leading
+digit plus at most two digits; signed coordinates retain exactly seven
+fractional digits; signed elevation retains one to six integer digits and
+exactly one fractional digit. Normal coordinate range and date checks still
+apply. There is no journal mutation, implicit repair, phone I/O or flash.
+
+**Executed:** actual Python exporter module reconstructed from current
+GitHub `main` (verified original blob
+`07f28cf9eb82e6610a32c1a27448b06ea0ef05c4`) and patched source
+`c1776441dfd04a02a05b87577364f6ca41a45a52` ran the new
+deterministic SRL1/GPX CLI fixture: 3/3 unittest methods PASS under normal
+Python and `python3 -X dev`, comprising ten negative and three accepted
+boundary samples; `py_compile` PASS. Injecting the original G1P regex
+reproduced ten expected test failures, confirming the regression. Source
+journal remained byte-identical and no pending GPX files were left behind.
+The new regression file matches its published Git blob. The central
+`scripts/check.sh` calls this test.
+
+**Not executed:** actual full private checkout, existing entire Python test
+suite, package C `make test` / `integration`, repository `make check`,
+ARM cross-build or physical GT-I5700/microSD power-loss/recovery evidence.
+The execution container cannot clone private github.com due DNS/network
+restriction; GitHub Actions deliberately not run (exhausted quota). This is
+host-only export validation and **not** proof that C and Python were linked
+or run together. Next agent work remains obtaining an accessible complete
+checkout and running/fixing the all-real-module record and repository suites.
