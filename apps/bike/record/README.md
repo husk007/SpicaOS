@@ -735,3 +735,21 @@ linkage or the committed fixtures. Those committed tests are **not yet
 executed** on a full checkout because this runner host cannot resolve
 github.com; none of this demonstrates target GPS behavior, microSD durability
 or real riding.
+
+### Post-probe GPX source revalidation (WP-1-02)
+
+Before no-clobber GPX publication, the publisher now checks the opened SRL1
+journal descriptor and its caller-relative name **again after** the final
+semantic GPX probe. If a non-cooperating writer changes the source during the
+probe, publication returns BUSY and removes only its own unlinked pending GPX.
+The initial writer lock and two GPX probes still apply. This reduces a stale
+snapshot race; advisory locking and stat metadata do not protect against every
+possible non-cooperating writer or the final check/link scheduling window.
+
+The GNU/Linux host regression `tests/test_publish_probe_swap.c` wraps the
+second semantic probe, appends a complete valid point immediately after the
+probe returns, and expects the first publication to refuse a stale GPX. A
+new explicitly requested publication must then include both points. This
+fixture is registered in `make -C apps/bike/record test`, but requires
+execution on a complete checkout; this environment has not run it.
+No GT-I5700 microSD durability or power-loss evidence is inferred.
