@@ -442,6 +442,48 @@ static void test_live_service_start_rollback_preserves_journal(void)
     fixture_close();
 }
 
+/* A valid GPS fix can follow a silence longer than the ride-engine
+ * stale threshold but shorter than the GPX codec's max gap. Neither a
+ * clock tick nor the arriving fix may bridge that missing GPS interval. */
+static void test_stale_gps_silence_splits_real_gpx(void)
+{
+    unsigned with_idle_tick;
+    for (with_idle_tick = 0u; with_idle_tick < 2u; ++with_idle_tick) {
+        spica_record_probe_t probe;
+        char xml[8192];
+        fixture_open();
+        start_loop();
+        begin_ride();
+        position(1500u, INT64_C(1700000000000), 52.0);
+        assert(test.flow.runtime.owner.ride.metrics.gps_fresh);
+        assert(!test.flow.runtime.owner.recorder.codec.segment_break);
+        if (with_idle_tick) {
+            test.sim.monotonic_ms = 4500u; /* Exactly stale_after_ms. */
+            assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+            assert(test.flow.runtime.owner.ride.metrics.gps_fresh);
+            assert(!test.flow.runtime.owner.recorder.codec.segment_break);
+            test.sim.monotonic_ms = 4501u;
+            assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+            assert(!test.flow.runtime.owner.ride.metrics.gps_fresh);
+            assert(test.flow.runtime.owner.recorder.codec.segment_break);
+        }
+        /* 4s <= default GPX max_gap_ms (10s), yet the ride fix expired
+         * after 3s: this must generate a new <trkseg>. */
+        position(5500u, INT64_C(1700000004000), 52.00001);
+        assert(!test.flow.runtime.owner.recorder.codec.segment_break);
+        test.sim.monotonic_ms = 6000u;
+        queue_key(SPICA_INPUT_START_STOP);
+        assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+        assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+        assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+               SPICA_STORE_OK);
+        assert(probe.finished && probe.points == 2u && probe.segments == 2u);
+        file_text("ride.gpx", xml, sizeof(xml));
+        assert(strstr(xml, "</trkseg>\\n<trkseg>\\n") != NULL);
+        fixture_close();
+    }
+}
+
 /* Periodic durability cannot rely on new GPS fixes. The real adapter
  * checkpoints a pending point when only the service clock advances, skips
  * repeated fsync with no new point, and retains the original SRL1 file
@@ -475,6 +517,7 @@ static void test_idle_gps_clock_checkpoints_real_journal(void)
 
 int main(void)
 {
+    test_stale_gps_silence_splits_real_gpx();
     test_idle_gps_clock_checkpoints_real_journal();
     test_finish_with_real_recording();
     test_service_fault_explicit_interrupt_and_recovery();

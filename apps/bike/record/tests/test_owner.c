@@ -35,7 +35,11 @@ spica_result_t spica_ride_start(spica_ride_t *r,uint64_t t)
 { if (r->metrics.state!=SPICA_RIDE_READY || t<r->last_clock_ms) return SPICA_ERR_INVALID;
   r->metrics.state=SPICA_RIDE_RECORDING; return SPICA_OK; }
 spica_result_t spica_ride_tick(spica_ride_t *r,uint64_t t)
-{ if(t<r->last_clock_ms) return SPICA_ERR_INVALID; r->last_clock_ms=t; return SPICA_OK; }
+{ if(t<r->last_clock_ms) return SPICA_ERR_INVALID;
+  r->last_clock_ms=t;
+  if(r->metrics.gps_fresh && r->have_last_fix &&
+     t-r->last_fix_ms>r->config.stale_after_ms) r->metrics.gps_fresh=false;
+  return SPICA_OK; }
 spica_result_t spica_ride_pause(spica_ride_t *r,uint64_t t)
 { if(r->metrics.state!=SPICA_RIDE_RECORDING || spica_ride_tick(r,t)!=SPICA_OK) return SPICA_ERR_INVALID;
   r->metrics.state=SPICA_RIDE_PAUSED; return SPICA_OK; }
@@ -49,6 +53,7 @@ spica_result_t spica_ride_on_fix(spica_ride_t *r,const spica_gps_fix_t *f,uint64
 { if(spica_ride_tick(r,t)!=SPICA_OK) return SPICA_ERR_INVALID;
   if(!f->valid || f->stale) {r->metrics.gps_fresh=false;return SPICA_ERR_INVALID;}
   r->metrics.gps_fresh=true;
+  r->have_last_fix=true; r->last_fix_ms=t;
   if(auto_pause) {r->metrics.state=SPICA_RIDE_PAUSED; r->metrics.auto_paused=true;}
   else if(r->metrics.auto_paused) {r->metrics.state=SPICA_RIDE_RECORDING;r->metrics.auto_paused=false;}
   return SPICA_OK; }
@@ -59,11 +64,13 @@ void spica_record_init(spica_recorder_t *r){memset(r,0,sizeof(*r));r->journal.fd
 spica_record_result_t spica_record_begin(spica_recorder_t *r,int d,const char *name,const spica_gpx_config_t *c,uint32_t step,uint64_t t)
 { (void)d;(void)c;(void)step;(void)t;assert(strcmp(name,"ride.srl")==0);began++;
   if(fail_begin) return rec(SPICA_ERR_IO);
-  r->open=true;return rec(SPICA_OK); }
+  r->open=true;r->last_checkpoint_ms=t;r->checkpoint_interval_ms=step;
+  return rec(SPICA_OK); }
 spica_record_result_t spica_record_resume(spica_recorder_t *r,int d,const char *name,const spica_gpx_config_t *c,uint32_t step,uint64_t t)
 { (void)d;(void)c;(void)step;(void)t; assert(strcmp(name,"ride.srl")==0);resumed++;
   if(fail_resume)return rec(SPICA_ERR_IO);
-  r->open=true; return rec(SPICA_OK); }
+  r->open=true;r->last_checkpoint_ms=t;r->checkpoint_interval_ms=step;
+  return rec(SPICA_OK); }
 spica_record_result_t spica_record_fix(spica_recorder_t *r,const spica_gps_fix_t *f,bool recording,uint64_t t)
 { (void)r;(void)t;if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
   assert(f!=NULL);appended++;if(fail_append)return rec(SPICA_ERR_IO);
@@ -93,7 +100,7 @@ spica_store_status_t spica_record_summary_save_continued(int d,const char *gpx,c
   assert(p->source.finished && !p->recovered); summarized++;summary_unknown++;
   return store(fail_summary); }
 
-static spica_ride_config_t ride_cfg(void){ spica_ride_config_t c={0}; c.max_step_speed_mps=40;return c; }
+static spica_ride_config_t ride_cfg(void){ spica_ride_config_t c={0}; c.max_step_speed_mps=40;c.stale_after_ms=3000u;return c; }
 static spica_gpx_config_t gpx_cfg(void){spica_gpx_config_t c={0};c.max_step_speed_mps=40;return c;}
 static spica_gps_fix_t good_fix(void){spica_gps_fix_t f={0};f.valid=true;f.utc_ms=1792000000000LL;return f;}
 static spica_owner_result_t start(spica_ride_owner_t *o)
@@ -189,6 +196,25 @@ int main(void)
     outcome=spica_ride_owner_continue(&owner,3,"../unsafe","ride.gpx","ride.summary",true,&rc,&gc,1000,100);
     assert(outcome.code==SPICA_ERR_INVALID && resumed==0);
     assert(spica_ride_owner_metrics(NULL)==NULL);
+
+    /* Clock-only GPS expiry and first-fix expiry must each split once.
+     * At the exact freshness boundary no segment break is permitted. */
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();assert(spica_ride_owner_fix(&owner,&f,1500).code==SPICA_OK);
+    assert(spica_ride_owner_tick(&owner,4500).code==SPICA_OK && gaps==0);
+    assert(spica_ride_owner_tick(&owner,4501).code==SPICA_OK);
+    assert(gaps==1 && owner.recorder.codec.segment_break);
+    assert(spica_ride_owner_tick(&owner,4502).code==SPICA_OK && gaps==1);
+    assert(spica_ride_owner_fix(&owner,&f,5500).code==SPICA_OK);
+    assert(gaps==1 && !owner.recorder.codec.segment_break);
+    assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();assert(spica_ride_owner_fix(&owner,&f,1500).code==SPICA_OK);
+    assert(spica_ride_owner_fix(&owner,&f,5500).code==SPICA_OK);
+    assert(gaps==1 && !owner.recorder.codec.segment_break);
+    assert(spica_ride_owner_fix(&owner,&f,5499).code==SPICA_ERR_INVALID);
+    assert(gaps==1);
+    assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
 
     /* An idle GPS source must still checkpoint the dirty journal on clock
      * ticks. A clean journal must not spin on fsync, and a sync error

@@ -138,10 +138,16 @@ spica_owner_result_t spica_ride_owner_tick(spica_ride_owner_t *owner,
 {
     spica_result_t code;
     spica_record_result_t checkpoint;
+    bool was_fresh;
     if (!owner || owner->state != SPICA_OWNER_ACTIVE)
         return plain(SPICA_ERR_INVALID);
+    was_fresh = owner->ride.metrics.gps_fresh;
     code = spica_ride_tick(&owner->ride, now_ms);
     if (code != SPICA_OK) return plain(code);
+    /* GPS freshness can expire on clock ticks even with no invalid NMEA
+     * sample. Never join a later accepted point across that signal gap. */
+    if (was_fresh && !owner->ride.metrics.gps_fresh)
+        spica_gpx_break_segment(&owner->recorder.codec);
     /* A quiet GPS interval must not leave appended GPX points unsynced.
      * Avoid repeated fsync when the journal has not changed since last sync. */
     if (!owner->recorder.pending_checkpoint)
@@ -164,9 +170,15 @@ spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,
     spica_ride_state_t before, after;
     spica_record_result_t r;
     spica_result_t code;
+    bool expired_before_fix;
     if (!owner || owner->state != SPICA_OWNER_ACTIVE || !fix)
         return plain(SPICA_ERR_INVALID);
     before = owner->ride.metrics.state;
+    /* The next valid fix may itself be the first clock observation after
+     * GPS staleness; ride_on_fix restores freshness before returning. */
+    expired_before_fix = owner->ride.metrics.gps_fresh &&
+        owner->ride.have_last_fix && now_ms > owner->ride.last_fix_ms &&
+        now_ms - owner->ride.last_fix_ms > owner->ride.config.stale_after_ms;
     code = spica_ride_on_fix(&owner->ride, fix, now_ms);
     if (code != SPICA_OK) {
         /* A rejected GPS sample invalidates the ride position anchor.
@@ -179,6 +191,8 @@ spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,
         return plain(code);
     }
     after = owner->ride.metrics.state;
+    if (expired_before_fix)
+        spica_gpx_break_segment(&owner->recorder.codec);
     r = spica_record_fix(&owner->recorder, fix,
                          after == SPICA_RIDE_RECORDING, now_ms);
     if (r.code == SPICA_ERR_IO)

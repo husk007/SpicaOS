@@ -839,6 +839,21 @@ GitHub Actions were deliberately skipped (capacity). WP-1-02 remains
 PARTIAL pending real-source full record/storage integration and root checks.
 ARM, GT-I5700, physical microSD and installation/recovery stay MANUAL.
 
+Thirty-first coherent WP-1-02 subpackage (2026-10-25): GPS staleness
+now breaks the next GPX track segment even if the service returns no bad
+sample and the silence is shorter than the GPX codec's max-gap threshold.
+The guard covers both an idle clock tick and the first accepted fix after
+an interval with no intervening poll. Exact stale-boundary and monotonic
+rollback do not introduce a break. Added owner-stub and full real-module
+simulation fixtures; corrected the owner-stub's checkpoint interval/clock
+initialization so its pending-durability assertions match the production
+recorder. A standalone C99 logic-contract harness (not linked to repo
+modules) passed GCC, Clang, Clang ASan, Clang UBSan and Clang analyzer.
+The committed fixtures, package make test/integration and root make check
+remain UNEXECUTED because a private checkout cannot be obtained in this
+runtime (github.com DNS failure). GitHub Actions skipped due to quota;
+ARM, physical GT-I5700 and microSD evidence remain MANUAL. WP stays PARTIAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

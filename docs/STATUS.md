@@ -1414,3 +1414,32 @@ GitHub checkout, so those tests remain outstanding. GitHub Actions skipped
 (quota exhausted); the runner is not stopped for this limitation.
 Next agent-actionable work remains WP-1-02 complete host integration and
 fixes; physical testing stays MANUAL.
+
+## WP-1-02 — GPS silence expiry splits GPX segments (2026-10-25)
+
+**PARTIAL.** When the ride engine marks a GPS position stale after a
+clock-only timeout, the existing GPX recorder must not connect a later
+valid point to the last pre-outage point merely because the GPX codec's
+`max_gap_ms` is longer. The owner now marks a segment break on the
+fresh-to-stale transition in `spica_ride_owner_tick` and, if the first
+new fix itself detects the timeout, before passing that fix to the codec.
+Neither situation invents track points or modifies old journal records.
+A rejected backward clock is not considered GPS expiry.
+
+Regression fixtures added to the existing owner mock and real service-loop
+integration suite cover exact timeout boundary, clock-only expiry, direct
+arrival after silence and two-point/two-segment published GPX. The owner
+mock now captures checkpoint interval/initial timestamp, matching real
+recorder initialization; its previous zero-value checkpoint setup could
+misrepresent timed-sync behavior.
+
+**Actually executed:** GCC strict C99, Clang strict C99, standalone Clang
+ASan, standalone Clang UBSan and Clang static analyzer PASS for an isolated
+policy-contract harness exercising both split paths and clock rollback.
+**Not executed:** the newly committed full-source tests, `make -C
+apps/bike/record test`, `make -C apps/bike/record integration`, repository
+`make check`, ARM cross-build or physical GT-I5700/microSD durability.
+The container still fails resolving github.com for a complete private
+checkout. GitHub Actions deliberately not started (exhausted quota).
+The next agent-actionable scope is real-source integration execution/fixes
+once checkout access is available; hardware/installation remains MANUAL.
