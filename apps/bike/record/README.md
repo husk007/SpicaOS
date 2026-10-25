@@ -871,3 +871,23 @@ cooperating-writer boundary remains: filesystem timestamps are not a
 cryptographic seal and the last check cannot exclude an adversarial
 check-to-link race. ARM cross-build, microSD power cut and GT-I5700
 verification remain separate MANUAL evidence.
+
+## Locale-independent V1 summary numbers (WP-1-02, 2026-10-25)
+
+The final `SPICA_RIDE_SUMMARY_V1` sidecar serializes distance and speed
+values as unsigned integer and three-digit fractional fields separated
+by a literal ASCII dot. The output cannot silently change to a comma
+when a host has a non-C `LC_NUMERIC`. Finite nonnegative values above
+1,000,000,000,000 are conservatively refused before creating the pending
+summary (conversion is bounded for deterministic 64-bit arithmetic).
+Round-to-nearest thousandth carries correctly into the integer part.
+The versioned checksum still covers exactly the serialized ASCII bytes.
+
+`tests/test_summary.c` now checks carry, range refusal, the full
+FNV-1a checksum, and comma-decimal locales when they are installed;
+on C-only hosts that optional locale case reports SKIP. A strict C99
+isolated formatting-helper contract passed GCC, Clang ASan/UBSan and
+Clang static analysis on 2026-10-25; the helper text was checked
+byte-for-byte against the GitHub branch by FNV-1a. The actual
+repository-linked summary tests remain **unexecuted** until a complete
+checkout can run. No ARM, microSD or phone evidence is implied.
