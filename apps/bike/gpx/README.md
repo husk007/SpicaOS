@@ -70,3 +70,19 @@ implemented in `apps/bike/record`. Restart/replay after interruption, safe
 completed/recovered GPX publication from the device, and a durable versioned
 ride summary are **still missing**. No phone/microSD
 power-failure guarantee or ARM cross-build evidence is claimed.
+
+## Host exporter source-snapshot consistency
+
+The read-only SRL1 exporter now checks that a source journal's inode,
+size, mode/link count, mtime and ctime stay unchanged during parsing.
+It also rechecks the source pathname after the GPX staging file is
+fsynced and before its no-clobber publication. If the source was replaced,
+removed, appended to or edited, export fails without publishing a stale GPX;
+the journal is never repaired or overwritten. This is a conservative
+POSIX metadata check, **not** a cryptographic seal or a lock against
+uncooperative concurrent writers. Export into a trusted output directory
+and keep other writers stopped for reproducible recovery.
+
+Run the associated deterministic host regressions with
+`python3 tests/test_gpx_journal_source_snapshot.py`; `make check` runs
+them when a full source checkout is available.
