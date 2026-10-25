@@ -1385,3 +1385,30 @@ microSD power-cut or installation/recovery evidence is claimed.
 Next agent-safe WP-1-02 work: obtain a complete checkout and execute/fix
 `make -C apps/bike/record test`, `integration` and root `make check`;
 separate physical/storage evidence remains MANUAL.
+
+## WP-1-02 — Host GPX pending-output identity and safe cleanup (2026-10-25)
+
+Status: **PARTIAL**. The host-only SRL1 exporter now checks that the
+fsynced GPX staging name still refers to the opened regular single-link
+inode, with unchanged size, mtime and ctime, before a no-clobber hardlink.
+The hardlink operation does not follow source symlinks; error cleanup only
+removes a staging name still owned by this exporter. Substitutions with a
+foreign symlink or regular file are rejected without deleting the replacement.
+This closes the reproducible pre-publication name-swap failure but does not
+eliminate an adversarial check/use race in an untrusted output directory.
+
+**Executed host evidence:** baseline regression reproduced both name-swap
+failures before the fix; GitHub-main-matched original exporter
+(44771045b7917a27b4942a9d70f2fa07378d5d4b) and host test
+(bb3a9e04bfddf95a9fad93edbcb7fdb6e701aa3e) were reconstructed locally.
+The changed exporter and new test passed **15/15** Python unit tests, also
+**15/15** with `python3 -X dev`, and `py_compile` for all three Python files.
+New regression covers clean/no-clobber, symlink and regular-name replacement.
+The changes are registered in `scripts/check.sh` but full repository
+`make check`, real C GPX/storage integration, ARM cross-build and physical
+GT-I5700/microSD testing were **not executed** (private checkout DNS failure).
+GitHub Actions intentionally not run (exhausted quota).
+
+Next agent-actionable WP-1-02 scope: obtain a complete repository checkout,
+run and fix `make -C apps/bike/record test`, `integration`, and root
+`make check`. Physical and recovery evidence remains MANUAL.

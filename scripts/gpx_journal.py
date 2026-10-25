@@ -157,24 +157,50 @@ def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[byte
 
 
 def publish_new(path: Path, content: bytes) -> None:
-    """Publish once, no overwrite; fsync new file and containing directory."""
+    """Publish once, no overwrite; fsync new file and containing directory.
+
+    Refuse to link a pending name replaced after its descriptor was opened.
+    This is a conservative check, not protection against an untrusted parent
+    directory's adversarial check-to-link race.
+    """
     parent = path.parent
     temp: str | None = None
+    owned = None
     try:
         with tempfile.NamedTemporaryFile(dir=parent, prefix=".spica-gpx-", delete=False) as out:
             temp = out.name
+            owned = os.fstat(out.fileno())
             out.write(content)
             out.flush()
             os.fsync(out.fileno())
-        os.link(temp, path)  # Atomic no-clobber publication on the same fs.
+            staged = os.fstat(out.fileno())
+        current = os.stat(temp, follow_symlinks=False)
+        if (not stat.S_ISREG(current.st_mode) or current.st_nlink != 1 or
+                (current.st_dev, current.st_ino, current.st_size,
+                 current.st_mtime_ns, current.st_ctime_ns) !=
+                (staged.st_dev, staged.st_ino, staged.st_size,
+                 staged.st_mtime_ns, staged.st_ctime_ns)):
+            raise JournalError("GPX pending file was replaced or modified")
+        # A last-moment symlink substitution cannot make link() dereference
+        # the foreign target. The containing directory must still be trusted.
+        os.link(temp, path, follow_symlinks=False)
         directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
             os.fsync(directory_fd)
         finally:
             os.close(directory_fd)
     finally:
-        if temp is not None:
-            os.unlink(temp)
+        if temp is not None and owned is not None:
+            try:
+                current = os.stat(temp, follow_symlinks=False)
+            except FileNotFoundError:
+                pass
+            else:
+                # Never remove a replacement installed by another actor.
+                if (stat.S_ISREG(current.st_mode) and
+                        (current.st_dev, current.st_ino) ==
+                        (owned.st_dev, owned.st_ino)):
+                    os.unlink(temp)
 
 
 def main(argv: list[str] | None = None) -> int:
