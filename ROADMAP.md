@@ -814,6 +814,31 @@ test execution and any resulting fixes; device and physical durability
 evidence remain MANUAL.
 
 
+Thirty-eighth coherent WP-1-02 subpackage (2026-10-25): the versioned
+ride-summary publisher now checks change time (`ctime`) as well as inode,
+link count, size and modification time for both its held GPX descriptor
+and final named GPX path. Previously a same-inode rewrite that restored
+mtime and length could still produce a sidecar with stale publication
+metadata. A deterministic GNU/Linux linker-wrapped `fstatat` fixture
+now reproduces that mutation before sidecar linking; it must refuse it
+without publishing a summary or leaving a pending file, while unchanged
+GPX publication remains successful.
+
+Executed on an isolated host copy: original GitHub `spica_record_summary.c`
+(blob `b7b86cba`) and existing `test_summary.c` (blob `85973880`)
+were byte-identical to the downloaded repository content. The old code
+reproduced the defect (unexpected OK); patched source (blob `f1a92b3f`)
+and new regression fixture (blob `db86a402`) passed GCC/Clang strict C99,
+Clang ASan/UBSan, and Clang static analysis. Both the existing summary
+fixture and the new regression passed in all four compilation modes;
+**storage errno handling and imported project type declarations were
+supplied by compatible test shims**. These are isolated real-module host
+tests, **not** an execution of the linked in-repository target or full
+`make check`. Full checkout remains blocked by container github.com DNS;
+GitHub Actions were deliberately skipped (capacity). WP-1-02 remains
+PARTIAL pending real-source full record/storage integration and root checks.
+ARM, GT-I5700, physical microSD and installation/recovery stay MANUAL.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
