@@ -20,6 +20,7 @@ import struct
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from typing import Callable
 
 MAGIC = b"SRL1"
 HEADER = struct.Struct("<4sHI")
@@ -51,8 +52,19 @@ def fnv1a(data: bytes) -> int:
     return value
 
 
-def read_journal(path: Path) -> tuple[list[bytes], int]:
-    """Return verified payloads and count of incomplete trailing bytes.
+def _source_signature(info: os.stat_result) -> tuple[int, ...]:
+    """Conservative identity/content-change evidence; not a cryptographic seal."""
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _assert_source_unchanged(path: Path, signature: tuple[int, ...]) -> None:
+    if _source_signature(os.stat(path, follow_symlinks=False)) != signature:
+        raise JournalError("journal changed during export")
+
+
+def read_journal_snapshot(path: Path) -> tuple[list[bytes], int, tuple[int, ...]]:
+    """Return verified payloads, trailing bytes and a checked source snapshot.
 
     An incomplete final record is distinguishable from an invalid complete
     header/checksum. The original journal is opened read-only, never truncated.
@@ -62,8 +74,10 @@ def read_journal(path: Path) -> tuple[list[bytes], int]:
     fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
                  | getattr(os, "O_NONBLOCK", 0))
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        start = os.fstat(fd)
+        if not stat.S_ISREG(start.st_mode):
             raise JournalError("journal must be a regular file")
+        signature = _source_signature(start)
         with os.fdopen(fd, "rb", closefd=False) as stream:
             while True:
                 head = stream.read(HEADER.size)
@@ -82,8 +96,17 @@ def read_journal(path: Path) -> tuple[list[bytes], int]:
                 if fnv1a(payload) != checksum:
                     raise JournalError("SRL1 payload checksum mismatch")
                 records.append(payload)
+        if _source_signature(os.fstat(fd)) != signature:
+            raise JournalError("journal changed during inspection")
+        _assert_source_unchanged(path, signature)
     finally:
         os.close(fd)
+    return records, trailing, signature
+
+
+def read_journal(path: Path) -> tuple[list[bytes], int]:
+    """Read a verified, stable SRL1 snapshot without modifying the source."""
+    records, trailing, _ = read_journal_snapshot(path)
     return records, trailing
 
 
@@ -156,7 +179,8 @@ def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[byte
     }
 
 
-def publish_new(path: Path, content: bytes) -> None:
+def publish_new(path: Path, content: bytes,
+                before_link: Callable[[], None] | None = None) -> None:
     """Publish once, no overwrite; fsync new file and containing directory.
 
     Refuse to link a pending name replaced after its descriptor was opened.
@@ -181,6 +205,10 @@ def publish_new(path: Path, content: bytes) -> None:
                 (staged.st_dev, staged.st_ino, staged.st_size,
                  staged.st_mtime_ns, staged.st_ctime_ns)):
             raise JournalError("GPX pending file was replaced or modified")
+        # Recheck the source after staging/fsync and before publishing. This
+        # does not serialize against a non-cooperating writer after this check.
+        if before_link is not None:
+            before_link()
         # A last-moment symlink substitution cannot make link() dereference
         # the foreign target. The containing directory must still be trusted.
         os.link(temp, path, follow_symlinks=False)
@@ -210,11 +238,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recover-tail", action="store_true", help="export verified prefix if recording did not finish")
     args = parser.parse_args(argv)
     try:
-        records, trailing = read_journal(args.journal)
+        records, trailing, source_signature = read_journal_snapshot(args.journal)
         xml, summary = decode_gpx(records, trailing, args.recover_tail)
         if args.output.resolve() == args.journal.resolve():
             raise JournalError("output must differ from source journal")
-        publish_new(args.output, xml)
+        def guard_source() -> None:
+            _assert_source_unchanged(args.journal, source_signature)
+
+        guard_source()
+        publish_new(args.output, xml, before_link=guard_source)
     except (JournalError, OSError) as exc:
         print(f"GPX journal error: {exc}", file=sys.stderr)
         return 2
