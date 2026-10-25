@@ -69,12 +69,28 @@ static bool valid_metrics(const spica_ride_metrics_t *m)
     return true;
 }
 
+/* Refuse a summary if the GPX changed after publication handed it off.
+ * Checking mtime alone is insufficient: an in-place rewrite can restore the
+ * old mtime and length. ctime cannot be reset by ordinary user-space writes.
+ * Revalidate both the named path and the held source descriptor. */
+static bool same_gpx_source(const struct stat *a, const struct stat *b)
+{
+    return S_ISREG(a->st_mode) && S_ISREG(b->st_mode) &&
+           a->st_nlink == 1 && b->st_nlink == 1 &&
+           a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
+           a->st_size == b->st_size &&
+           a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+           a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+           a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
+}
+
 static spica_store_status_t save_summary(
     int dirfd, const char *gpx_name, const char *summary_name,
     const spica_record_publish_info_t *publication,
     const spica_ride_metrics_t *finished_metrics, bool continued)
 {
-    struct stat dir, file, dest;
+    struct stat dir, file, dest, current;
     char pending[SPICA_STORE_MAX_NAME + 12u];
     char payload[SUMMARY_CAP];
     size_t length;
@@ -155,11 +171,11 @@ static spica_store_status_t save_summary(
     if (fstatat(dirfd, gpx_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }
-    if (!S_ISREG(dest.st_mode) || dest.st_nlink != 1 ||
-        dest.st_ino != file.st_ino || dest.st_dev != file.st_dev ||
-        dest.st_size != file.st_size ||
-        dest.st_mtim.tv_sec != file.st_mtim.tv_sec ||
-        dest.st_mtim.tv_nsec != file.st_mtim.tv_nsec) {
+    if (fstat(source, &current) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_gpx_source(&file, &current) ||
+        !same_gpx_source(&file, &dest)) {
         r = result(SPICA_STORE_BUSY, 0); goto done;
     }
     if (linkat(dirfd, pending, dirfd, summary_name, 0) < 0) {
