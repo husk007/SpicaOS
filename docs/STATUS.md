@@ -1354,3 +1354,34 @@ power-loss, flash, install or recovery evidence. ctime is not a content hash,
 and non-cooperating writers remain outside the advisory-lock guarantee.
 Continue WP-1-02 with full real-module integrated host tests when checkout
 access is restored, then keep physical acceptance MANUAL.
+
+## WP-1-02 — Invalid GPS/UTC samples split subsequent GPX segments (2026-10-25)
+
+**PARTIAL.** A rejected bad or stale GPS fix invalidates the ride position
+anchor, but previously left the recorder GPX anchor unchanged. If a fresh
+point followed within `max_gap_ms`, the exported track could join two
+accepted points across the missing fix. Likewise, the ride engine could
+accept a GPS sample with an invalid UTC timestamp that the GPX codec omitted,
+leaving a continuous GPX track across the rejection. The live owner now marks
+an in-memory segment break in both cases, preserving prior points and journal
+bytes until a subsequent valid point is appended. Automatic/manual pauses
+retain their existing segment boundaries. Clock rollback still follows the
+separate fail-closed path; no GT-I5700 GPS device path is assumed.
+
+**Repository/static evidence this run:** verified the current `main` SHA,
+read the AGENTS/ROADMAP/STATUS and applicable architecture/hardware/bike docs,
+checked that there were no open PRs, and added two C test-fixture branches:
+owner-stub behavior and real-source GPX/SRL1 integration with bad, stale and
+invalid-UTC samples. Source changes and test registration were reviewed
+statically. A standalone C99 harness using the changed owner-fix function
+body, with mocked ride/recorder calls, actually ran: GCC PASS, Clang PASS,
+Clang AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS and
+`clang --analyze` PASS. This is an isolated decision-contract test, **not**
+linked execution of repository modules. The checkout host's `git ls-remote`
+and HTTPS attempts failed (github.com DNS/outbound access), so the committed
+owner/integration fixtures, full linked suite, root `make check` and ARM
+cross-build **were not executed**. The committed tests are pending, not PASS. GitHub Actions were intentionally
+skipped (exhausted quota). GT-I5700, microSD/power-loss and install/recovery
+evidence remain MANUAL; no phone operation or flashing occurred. Next agent
+work: execute and repair full real-source host suites once checkout is
+accessible.
