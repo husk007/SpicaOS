@@ -35,5 +35,6 @@ make -C "$ROOT/apps/bike/gpx" test
 make -C "$ROOT/apps/bike/record" test
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal.py"
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal_pending_swap.py"
+PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal_source_snapshot.py"
 
 printf 'Repository checks: OK\n'
