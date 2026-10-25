@@ -1226,3 +1226,28 @@ GitHub Actions intentionally skipped (capacity). Physical GT-I5700,
 microSD durability, power-loss and recovery evidence remains MANUAL.
 Next: obtain an accessible complete checkout and run/fix all real-source
 record integration and root host checks.
+
+## WP-1-02 — Post-probe GPX source snapshot check (2026-10-25)
+
+**PARTIAL.** The publisher already validates the journal's inode, size, mtime
+and ctime before its final GPX-semantic probe, but the source could change
+*inside* that last probe or immediately after it returned. A non-cooperating
+writer appending a well-formed SRL1 record in that interval could result in
+publication of an outdated GPX. The publisher now revalidates both the
+held source descriptor and the caller-relative source name after the second
+semantic probe and before linking the no-clobber GPX. Changed sources cause
+BUSY without publishing the old snapshot or deleting the original journal.
+
+A deterministic GNU/Linux real-source wrapper fixture appends a new valid GPX
+point immediately after the second probe and asserts refusal and absence of
+stale output/pending name; a separate fresh attempt should include both
+points. The regression and its package Makefile registration were reviewed
+statically. **Not executed:** the committed C regression, complete record
+`make test`/`make integration`, repository `make check`, cross-build or
+GT-I5700 tests, because this execution host cannot retrieve the private
+checkout through github.com DNS. GitHub Actions deliberately skipped
+(exhausted quota). Metadata revalidation is not a cryptographic source seal
+and cannot eliminate all possible races against non-cooperating writers.
+Next agent-safe work: obtain complete checkout; run/fix all real-source host
+record integration and root checks. Physical microSD/power-loss/install
+evidence remains MANUAL.
