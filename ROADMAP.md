@@ -1677,3 +1677,27 @@ checkout. GitHub Actions deliberately not run (quota). ARM/phone/microSD
 power-loss remains MANUAL. Next agent task: run the new bundle against
 a complete checkout, inspect logs, fix real-source failures, and reassess
 repository-side WP-1-02 completion. No status is promoted on mocked evidence.
+
+## WP-1-02 — Fail-closed host evidence provenance (2026-10-26)
+
+Status: **PARTIAL**. The WP-1-02 host verification reporter now refuses to
+start when `git status` fails, rather than incorrectly recording a clean
+checkout after a failed command substitution. It checks Git before creating
+its evidence directory, separately records modified tracked files and
+untracked paths (`TRACKED_WORKTREE_DIRTY`, `UNTRACKED_WORKTREE_PRESENT`,
+`WORKTREE_DIRTY`), and warns that either kind is not clean-commit evidence.
+The existing full-source integration and root check commands are unchanged.
+
+**Executed locally:** exact current-main copies of the original two shell
+scripts were verified by Git blob SHA; both patched scripts passed `bash -n`.
+The hermetic reporter self-test passed all five scenarios (clean, integration
+failure, root-check failure, untracked source, and Git status failure).
+An additional real-Git fixture verified clean, untracked and tracked+untracked
+classification with a stub `make` command. These are reporter tests only,
+not the actual linked SpicaBike tests. Full private checkout remains unavailable
+to the host container (GitHub DNS/connectivity), so record `make test`,
+`make integration`, root `make check` and ARM cross-build were **not run**.
+GitHub Actions were intentionally skipped due to exhausted capacity.
+Physical GT-I5700, microSD interruption and install/recovery evidence remain
+MANUAL. Next: run and fix the complete host integration/check suite once a
+full checkout is available; no WP completion is claimed from mock tests.

@@ -925,9 +925,11 @@ record integration target and the root `make check`, capturing full logs
 under `out/verification/wp-1-02.XXXXXXXX/`. Review `result.env`,
 `environment.txt`, `RECORD_INTEGRATION.log` and `REPOSITORY_CHECK.log`.
 Any failed stage produces a nonzero exit status; both stages are attempted
-so the logs show independent failures. The report identifies the exact
-checked-out commit and whether tracked files differ from it. Uncommitted
-changes are not clean-commit evidence. The script never fetches sources,
+so the logs show independent failures. The report identifies the exact checked-out commit and independently records
+tracked modifications, untracked paths, and overall worktree cleanliness in
+`result.env`. Tracked or untracked changes are **not clean-commit evidence**.
+If Git cannot read the worktree status, verification aborts **before** writing
+an evidence report rather than treating a failed query as a clean checkout. The script never fetches sources,
 flashes or accesses GT-I5700, or starts GitHub Actions, and it does not
 claim ARM, microSD power-loss, phone or recovery verification.
 
