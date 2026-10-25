@@ -151,6 +151,18 @@ static bool same_pending(const struct stat *descriptor, const struct stat *named
            descriptor->st_ino == named->st_ino;
 }
 
+/* A held pending inode can still be changed in place after fsync.
+ * Preserve its post-fsync size/timestamps until the no-clobber link. */
+static bool same_pending_contents(const struct stat *staged,
+                                  const struct stat *current)
+{
+    return staged->st_size == current->st_size &&
+           staged->st_mtim.tv_sec == current->st_mtim.tv_sec &&
+           staged->st_mtim.tv_nsec == current->st_mtim.tv_nsec &&
+           staged->st_ctim.tv_sec == current->st_ctim.tv_sec &&
+           staged->st_ctim.tv_nsec == current->st_ctim.tv_nsec;
+}
+
 static bool same_probe(const spica_record_probe_t *a,
                        const spica_record_probe_t *b)
 {
@@ -169,7 +181,7 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
                                           spica_record_publish_info_t *info)
 {
     char pending[SPICA_STORE_MAX_NAME + 12u];
-    struct stat directory, initial, current, path_stat;
+    struct stat directory, initial, current, path_stat, staged;
     spica_record_probe_t first, again;
     spica_store_status_t r;
     int source = -1, temp = -1;
@@ -224,6 +236,11 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     r = copy_verified(source, temp, &first);
     if (r.code != SPICA_STORE_OK) goto done;
     if (fsync(temp) < 0) { r = spica_store_from_errno(errno); goto done; }
+    /* Baseline after fully writing and syncing our pending GPX, before
+     * the second semantic probe permits any non-cooperating process to run. */
+    if (fstat(temp, &staged) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
     if (fstat(source, &current) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }
@@ -256,7 +273,11 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
         fstatat(dirfd, pending, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }
-    if (!same_pending(&current, &path_stat)) {
+    if (!same_pending(&staged, &current) ||
+        !same_pending(&current, &path_stat) ||
+        !same_pending_contents(&staged, &current)) {
+        /* Same-inode edits are just as unsafe as a name replacement: a
+         * changed pending GPX must never be published as validated. */
         r = status(SPICA_STORE_BUSY, 0); goto done;
     }
     if (linkat(dirfd, pending, dirfd, gpx_name, 0) < 0) {

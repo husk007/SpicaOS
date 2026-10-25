@@ -1709,3 +1709,35 @@ to exhausted quota. No physical or cross-build evidence is claimed.
 Next WP-1-02 agent-actionable task: obtain a full accessible checkout,
 execute/fix complete real-module host record/simulator tests and
 `make check`. The phone/install/recovery evidence remains MANUAL.
+
+## WP-1-02 — Same-inode pending GPX content changes after fsync (2026-10-25)
+
+**PARTIAL.** The target-side C no-clobber publisher now records the pending
+GPX file's size and mtime/ctime immediately after a successful file fsync.
+After its final semantic journal probe, it rejects publishing if those
+attributes or pending inode identity changed before the atomic link. This
+closes the identified same-inode append gap in the existing symlink/name
+identity check. On a detected modification the caller receives BUSY, no
+new GPX is linked, and only the original pending name is eligible for
+cleanup. The source SRL1 journal remains unchanged. Cooperative-writer
+and trusted-directory assumptions still apply: there is a bounded
+check-to-link race and no cryptographic content guarantee.
+
+The existing `tests/test_publish_probe_swap.c` GNU/Linux wrapper (already
+registered in `apps/bike/record/Makefile`) was extended to append to the
+held pending inode after the second semantic probe. It verifies refusal,
+absence of published/staged output, and successful fresh publication.
+**The changed real-source test was NOT executed.**
+
+**Actually executed:** an isolated POSIX stat/descriptor contract model
+reproducing the previous inode-only false acceptance and exercising the
+new size/timestamp comparison: GCC C99 PASS, Clang C99 PASS, Clang
+AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS, and
+Clang static analyzer PASS. The model does not link project modules.
+The container still cannot resolve github.com to obtain a complete
+private checkout, so full `make -C apps/bike/record test`, `integration`,
+root `make check` and ARM cross-build are UNEXECUTED. GitHub Actions were
+not started/awaited (exhausted quota). GT-I5700, physical microSD
+power-loss, flash and recovery evidence remain MANUAL. Next agent-safe
+scope: obtain accessible checkout, run and repair the complete linked
+SpicaBike recorder/GPX/storage and repository checks.
