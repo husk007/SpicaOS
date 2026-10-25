@@ -1741,3 +1741,33 @@ not started/awaited (exhausted quota). GT-I5700, physical microSD
 power-loss, flash and recovery evidence remain MANUAL. Next agent-safe
 scope: obtain accessible checkout, run and repair the complete linked
 SpicaBike recorder/GPX/storage and repository checks.
+
+
+## WP-1-02 — Ride-summary pending output snapshot guard (2026-10-25)
+
+**Status: PARTIAL.** In the C99/POSIX sidecar writer, the `.summary.pending`
+inode is now captured after writing/fsync and checked against its name just
+before `linkat`. Both must be a matching single-link regular inode;
+size/mtime/ctime must be unchanged since `fsync`. A foreign replacement is
+not unlinked during error handling: cleanup compares the still-held fd with
+the pending name. This prevents deterministic symlink substitutions and
+in-place append from being published in the tested POSIX model, without
+modifying the journal or the source GPX.
+
+The pre-existing real-module `test_summary_source_change.c` fixture,
+already wired in the record Makefile, now injects pending symlink swap and
+same-inode append after staging, asserting BUSY, no final summary and
+correct ownership of pending cleanup. **Actual execution evidence:**
+isolated POSIX helper-contract GCC/Clang strict C99 compile/run PASS,
+Clang AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS and
+static analysis PASS. These tests did **not** compile/link the full
+modified summary module and committed fixture together. The full
+private repository checkout and its `make test`/`integration`/
+root `make check` remain unexecuted due to GitHub DNS/network failure
+from the container; GitHub Actions deliberately skipped due exhausted
+quota. No ARM cross-build, physical phone/microSD power-loss or
+install/recovery evidence is claimed. This assumes a trusted containing
+directory and cannot seal against a malicious final check/use race.
+
+Next: run and repair the complete real-module SpicaBike recording,
+storage, GPX and simulator suites on an accessible checkout.
