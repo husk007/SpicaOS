@@ -1669,3 +1669,43 @@ installation/recovery evidence remain MANUAL.
 Next agent-actionable scope: run and repair real-source
 `make -C apps/bike/record test`, `integration` and root `make check`
 on an accessible complete checkout; WP-1-02 stays PARTIAL.
+
+## WP-1-02 — Host-exporter GPX numeric grammar aligned with C probe (2026-10-25)
+
+Status: **PARTIAL**. Compared the real checked-in
+`apps/bike/record/src/spica_record_probe.c` parser against the host
+`scripts/gpx_journal.py` G1P regex. The host exporter accepted
+noncanonical coordinates with redundant leading zeros and arbitrary-length
+integer portions, plus elevation integer portions over six digits. The C
+probe rejects these values. The exporter now applies the same numeric
+grammar before publishing a new GPX: canonical one-to-three-digit coordinate
+integer portions without leading zeros, seven decimal places; at most
+six elevation integer digits, one decimal place. Signed zeros and boundary
+coordinates accepted by the C grammar remain allowed. No journal repair,
+file overwrite or hardware path is introduced.
+
+**Actually executed** on the patched **real Python exporter** and exact
+new regression source (not a mock of its decode logic): normal host Python
+`unittest discover` **3/3 PASS**, `python3 -X dev` **3/3 PASS**,
+`py_compile` **PASS**. The three test methods contain ten negative
+cases and three accepted values; each runs the SRL1-to-GPX CLI function,
+checks that source bytes were preserved, and checks staging cleanup.
+Reinstating the old regex reproduced ten expected failing assertions.
+Original exporter reconstructed locally matched `main` blob
+`07f28cf9eb82e6610a32c1a27448b06ea0ef05c4`;
+modified exporter/test matched the GitHub branch blobs
+`c1776441dfd04a02a05b87577364f6ca41a45a52` and
+`9dcbbad91b8925fd4f679008a4e938fee2e58788`.
+The test is registered in `scripts/check.sh`.
+
+**Not run:** a full clean checkout and existing repository Python test
+suite, real-linked C GPX/record/storage `make test` and
+`make integration`, root `make check`, ARM cross-build, electrical
+microSD power-loss tests, physical GT-I5700 or flash/restore work.
+The test container still cannot resolve/retrieve private github.com for
+a complete checkout. GitHub Actions were intentionally not started due
+to exhausted quota. No physical or cross-build evidence is claimed.
+
+Next WP-1-02 agent-actionable task: obtain a full accessible checkout,
+execute/fix complete real-module host record/simulator tests and
+`make check`. The phone/install/recovery evidence remains MANUAL.
