@@ -22,6 +22,15 @@ static void expect(int dirfd, const char *gpx, const char *name,
     }
 }
 
+static uint32_t fnv1a(const unsigned char *bytes, size_t length)
+{
+    uint32_t value = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0; i < length; ++i)
+        value = (value ^ bytes[i]) * UINT32_C(16777619);
+    return value;
+}
+
 static void verify(int dirfd, const char *name, const char *needle)
 {
     char text[1024];
@@ -33,7 +42,17 @@ static void verify(int dirfd, const char *name, const char *needle)
     text[n] = 0;
     assert(strstr(text, "SPICA_RIDE_SUMMARY_V1\n") == text);
     assert(strstr(text, needle) != NULL);
-    assert(strstr(text, "fnv1a=") != NULL);
+    {
+        const char *checksum = strstr(text, "fnv1a=");
+        unsigned expected;
+        int matched = 0;
+        assert(checksum != NULL);
+        assert(sscanf(checksum, "fnv1a=%8x%n", &expected, &matched) == 1);
+        assert(matched > 0 && checksum[matched] == '\n' &&
+               checksum[matched + 1] == '\0');
+        assert(fnv1a((const unsigned char *)text,
+                     (size_t)(checksum - text)) == (uint32_t)expected);
+    }
     assert(close(fd) == 0);
 }
 
@@ -119,6 +138,8 @@ int main(void)
     expect(dirfd, "ride.gpx", "incorrect.summary", &pub, &metrics, SPICA_STORE_INVALID);
     pub.source.finished = true;
     metrics.distance_m = NAN;
+    expect(dirfd, "ride.gpx", "invalid.summary", &pub, &metrics, SPICA_STORE_INVALID);
+    metrics.distance_m = 1000000000000.1;
     expect(dirfd, "ride.gpx", "invalid.summary", &pub, &metrics, SPICA_STORE_INVALID);
     metrics.distance_m = 1234.5;
     metrics.moving_ms = 90001;
