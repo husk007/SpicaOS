@@ -181,6 +181,17 @@ def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[byte
     }
 
 
+def _assert_pending_unchanged(name: str, staged: os.stat_result) -> None:
+    """Check the staged GPX filename and content snapshot before publication."""
+    current = os.stat(name, follow_symlinks=False)
+    if (not stat.S_ISREG(current.st_mode) or current.st_nlink != 1 or
+            (current.st_dev, current.st_ino, current.st_size,
+             current.st_mtime_ns, current.st_ctime_ns) !=
+            (staged.st_dev, staged.st_ino, staged.st_size,
+             staged.st_mtime_ns, staged.st_ctime_ns)):
+        raise JournalError("GPX pending file was replaced or modified")
+
+
 def publish_new(path: Path, content: bytes,
                 before_link: Callable[[], None] | None = None) -> None:
     """Publish once, no overwrite; fsync new file and containing directory.
@@ -200,17 +211,14 @@ def publish_new(path: Path, content: bytes,
             out.flush()
             os.fsync(out.fileno())
             staged = os.fstat(out.fileno())
-        current = os.stat(temp, follow_symlinks=False)
-        if (not stat.S_ISREG(current.st_mode) or current.st_nlink != 1 or
-                (current.st_dev, current.st_ino, current.st_size,
-                 current.st_mtime_ns, current.st_ctime_ns) !=
-                (staged.st_dev, staged.st_ino, staged.st_size,
-                 staged.st_mtime_ns, staged.st_ctime_ns)):
-            raise JournalError("GPX pending file was replaced or modified")
+        _assert_pending_unchanged(temp, staged)
         # Recheck the source after staging/fsync and before publishing. This
         # does not serialize against a non-cooperating writer after this check.
         if before_link is not None:
             before_link()
+            # The source recheck can itself run while another actor changes
+            # the pending GPX. Reject a late name swap or same-inode edit.
+            _assert_pending_unchanged(temp, staged)
         # A last-moment symlink substitution cannot make link() dereference
         # the foreign target. The containing directory must still be trusted.
         os.link(temp, path, follow_symlinks=False)
