@@ -33,9 +33,11 @@ GPX_HEADER = (
 )
 GPX_FOOTER = b"</trkseg></trk></gpx>\n"
 POINT = re.compile(
-    rb'(?:</trkseg>\n<trkseg>\n)?<trkpt lat="-?[0-9]+\.[0-9]{7}" '
-    rb'lon="-?[0-9]+\.[0-9]{7}">'
-    rb'(?:<ele>-?[0-9]+\.[0-9]</ele>)?'
+    # Mirror spica_record_probe.c: canonical 1-3 digit coordinates without
+    # redundant leading zeros, and elevation with at most six integer digits.
+    rb'(?:</trkseg>\n<trkseg>\n)?<trkpt lat="-?(?:0|[1-9][0-9]{0,2})\.[0-9]{7}" '
+    rb'lon="-?(?:0|[1-9][0-9]{0,2})\.[0-9]{7}">'
+    rb'(?:<ele>-?[0-9]{1,6}\.[0-9]</ele>)?'
     rb'<time>(?P<utc>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
     rb'[0-9]{2}\.[0-9]{3}Z)</time></trkpt>\n'
 )
