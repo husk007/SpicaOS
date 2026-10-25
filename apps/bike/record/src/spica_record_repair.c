@@ -57,6 +57,7 @@ spica_store_status_t spica_record_repair_tail(int dirfd, const char *name,
     struct stat original, opened, named, current;
     spica_store_status_t r;
     int fd, err;
+    bool shortened = false;
 
     if (!name || expected_good_bytes == 0u ||
         expected_good_bytes >= expected_total_bytes ||
@@ -125,6 +126,7 @@ spica_store_status_t spica_record_repair_tail(int dirfd, const char *name,
         r = spica_store_from_errno(errno);
         goto done;
     }
+    shortened = true; /* A successful truncate is irreversible in this call. */
     if (fsync(fd) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno);
         goto done;
@@ -153,5 +155,11 @@ done:
      * erase a previous (more informative) failure. */
     if (close(fd) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
+    /* After a successful ftruncate, even a read-only re-probe or final
+     * metadata check can fail. Never return BUSY/IO/CORRUPT in a way that
+     * suggests the original tail was preserved or a blind retry is safe.
+     * Require caller inspection before any further modification. */
+    if (shortened && r.code != SPICA_STORE_OK)
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, r.sys_errno);
     return r;
 }
