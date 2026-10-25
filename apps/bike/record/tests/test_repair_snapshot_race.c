@@ -16,6 +16,7 @@
  * A stable inode/size is NOT evidence of unchanged GPX journal content. */
 static unsigned scans;
 static bool change_semantics, change_ctime, injected_ctime;
+static bool corrupt_after_truncate, stat_fail_after_truncate, injected_stat_failure;
 
 spica_store_status_t spica_record_probe(int dirfd, const char *name,
                                         spica_record_probe_t *out)
@@ -34,7 +35,8 @@ spica_store_status_t spica_record_probe(int dirfd, const char *name,
     out->last_longitude_deg = 21.0;
     out->have_point = true;
     out->torn_tail = scans <= 2u;
-    if (scans >= 3u) s.code = SPICA_STORE_OK;
+    if (scans >= 3u)
+        s.code = corrupt_after_truncate ? SPICA_STORE_CORRUPT : SPICA_STORE_OK;
     return s;
 }
 
@@ -56,6 +58,12 @@ int __wrap_fstatat(int dirfd, const char *path, struct stat *buf, int flags)
         buf->st_ctim.tv_nsec = (buf->st_ctim.tv_nsec + 1) % 1000000000L;
         injected_ctime = true;
     }
+    if (result == 0 && stat_fail_after_truncate && scans >= 3u &&
+        !injected_stat_failure && strcmp(path, "ride.srl") == 0) {
+        injected_stat_failure = true;
+        errno = ENOENT;
+        return -1;
+    }
     return result;
 }
 
@@ -67,6 +75,7 @@ static void reset_file(int dirfd)
     assert(close(fd) == 0);
     scans = 0u;
     injected_ctime = false;
+    injected_stat_failure = false;
 }
 
 static void assert_size(int dirfd, off_t expected)
@@ -106,9 +115,26 @@ int main(void)
     assert(result.code == SPICA_STORE_OK && scans == 3u);
     assert_size(dirfd, 20); /* Stable journal may still be repaired by owner. */
 
+    /* Once the authorized ftruncate succeeds, a later failure must not
+     * suggest the original tail remains intact or permit a blind retry. */
+    corrupt_after_truncate = true;
+    reset_file(dirfd);
+    result = spica_record_repair_tail(dirfd, "ride.srl", 20u, 24u);
+    assert(scans == 3u && result.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert_size(dirfd, 20); /* Data was already shortened: inspect again. */
+    corrupt_after_truncate = false;
+
+    stat_fail_after_truncate = true;
+    reset_file(dirfd);
+    result = spica_record_repair_tail(dirfd, "ride.srl", 20u, 24u);
+    assert(injected_stat_failure && scans == 3u &&
+           result.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    stat_fail_after_truncate = false;
+    assert_size(dirfd, 20);
+
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
     assert(close(dirfd) == 0);
     assert(rmdir(path) == 0);
-    puts("Spica authorized GPX repair snapshot race host guard: OK");
+    puts("Spica authorized GPX repair post-truncate guard: OK");
     return 0;
 }

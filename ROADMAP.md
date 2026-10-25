@@ -1625,3 +1625,33 @@ unavailable (github.com DNS); Actions not started due to quota.
 Physical ARM, GT-I5700, microSD and recovery evidence remain MANUAL.
 Next: run complete linked record/GPX/storage/SpicaBike host tests,
 repair any failures, and reassess repository-side WP-1-02 DoD.
+
+## WP-1-02 — Post-truncate repair outcome must be uncertain on error (2026-10-25)
+
+Status: **PARTIAL**. The explicitly authorized torn-tail repair previously
+could successfully `ftruncate` a journal, then fail the final semantic
+re-probe or pathname check and return CORRUPT/BUSY/IO. Such a result concealed
+that the source was already shortened. After any successful truncation,
+all subsequent failures now become `SPICA_STORE_DURABILITY_UNKNOWN` and
+require a new owner inspection before any further action. Errors before
+truncation retain their original outcomes; fully checked successful repair
+still returns OK. No automatic repair or GT-I5700 device operation is added.
+
+Deterministic test injections in
+`apps/bike/record/tests/test_repair_snapshot_race.c` cover a failed
+post-truncate semantic probe and a final metadata failure, verifying both
+the uncertain result and the already-shortened file. **Actually executed:**
+the changed real C99 repair implementation with contract-equivalent mock
+probe/storage headers passed strict GCC and Clang host builds, standalone
+Clang ASan/UBSan and Clang static analysis; both failure injections and
+the pre-truncate BUSY/normal OK cases passed. The complete GitHub-linked
+record/GPX/storage integration suite, `make -C apps/bike/record test`,
+`make -C apps/bike/record integration` and repository `make check`
+were **not run** because the container cannot clone the private checkout
+(DNS resolution for github.com fails). GitHub Actions were intentionally
+not started (exhausted quota). ARM cross-build, physical GT-I5700/microSD
+power-loss durability and installation/recovery remain MANUAL.
+
+Next agent-actionable scope is to obtain the full checkout, execute the
+real-source linked tests, repair actual failures and then reassess the
+repository-side WP-1-02 DoD before starting WP-1-03.

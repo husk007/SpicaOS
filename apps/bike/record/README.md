@@ -893,3 +893,25 @@ Clang static analysis on 2026-10-25; the helper text was checked
 byte-for-byte against the GitHub branch by FNV-1a. The actual
 repository-linked summary tests remain **unexecuted** until a complete
 checkout can run. No ARM, microSD or phone evidence is implied.
+
+## Post-truncate repair errors require inspection (WP-1-02, 2026-10-25)
+
+`spica_record_repair_tail` is an explicitly owner-authorized destructive
+operation limited to a validated incomplete final SRL1 record. Before a
+successful `ftruncate`, unchanged/source-refusal failures preserve their
+original status and the file is not truncated. Once `ftruncate` succeeds,
+**any** later failure (file/directory fsync, semantic re-probe, final inode
+check or close) returns `SPICA_STORE_DURABILITY_UNKNOWN`. This means the
+original tail might already have been removed even when the operation did
+not complete successfully. The caller must inspect the journal again before
+considering another authorized action; never retry the same truncation
+blindly. A normal verified and synchronized repair still returns OK.
+
+The deterministic GNU/Linux `test_repair_snapshot_race.c` exercises mock
+post-truncate semantic corruption and final metadata failure, and verifies
+that the bytes were already shortened while the API reports uncertainty.
+An isolated strict-C99 host fixture using the actual repair module and
+contract-matching mock dependencies passed GCC, Clang, ASan, UBSan and
+Clang static analysis. The full project-linked fixture, repository-wide
+checks, ARM build and physical GT-I5700/microSD power-loss tests were not
+run in this environment. No device operation is performed.

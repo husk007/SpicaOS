@@ -1900,3 +1900,36 @@ remains MANUAL; no device operation occurred.
 
 Next agent-executable scope: obtain complete checkout, run and repair all
 real-source SpicaBike/record/GPX/storage integration and repository checks.
+
+## WP-1-02 — Explicit torn-tail repair: post-mutation outcome guard (2026-10-25)
+
+**PARTIAL.** A post-`ftruncate` failure could previously return BUSY,
+CORRUPT or IO despite an already-shortened SRL1 journal. The repair API
+now tracks whether the authorized truncation succeeded; any later
+verification, filesystem sync or close error is reported as
+`SPICA_STORE_DURABILITY_UNKNOWN` to force reinspection and prevent a
+caller from assuming the old tail still exists. Before the mutation,
+refusal statuses remain unchanged. Normal fully checked repair stays OK.
+
+Two deterministic simulated post-truncate failures have been added to the
+existing `test_repair_snapshot_race.c` fixture. **Executed locally:**
+the modified real `spica_record_repair.c` compiled and ran against
+contract-equivalent probe/storage stubs with strict GCC and Clang C99
+(PASS); Clang AddressSanitizer and UndefinedBehaviorSanitizer (PASS);
+Clang static analysis (PASS). The prior unmodified code failed the
+new post-truncate-status regression; the changed code passes it. The
+tests also checked pre-truncate semantic/ctime mismatch (BUSY and no
+truncation), stable authorized repair (OK), and post-truncate failures
+(DURABILITY_UNKNOWN with the file already shortened). The changed C
+source was verified against its committed GitHub blob SHA.
+
+These are **isolated real-module host tests with mocked dependencies**,
+not a full compiled repository. The complete linked in-repository C
+test fixture, `make test`, `make integration` and root `make check`
+remain **unexecuted** while GitHub DNS prevents cloning the private
+repository into the test container. GitHub Actions deliberately skipped
+due exhausted quota. ARM cross-build, physical GT-I5700/microSD
+power-loss and installation/recovery remain MANUAL; no device was changed.
+
+Next agent task: run/fix full-source GPX, recorder, storage and SpicaBike
+linked host suites on an accessible checkout, then reassess WP-1-02.
