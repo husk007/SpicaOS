@@ -817,3 +817,18 @@ single-confirm semantics. The old journal is never deleted automatically.
 A local test exercised the byte-identical modified `spica_record_flow.c` with contract-compatible startup/runtime mocks: GCC C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS, Clang static analysis PASS. The pre-fix source (Git blob be0b2da21986b06c733057059be1523e3d583628) reproduced an assertion failure on duplicate pressed events. These are isolated tests, NOT full in-repository builds.
 
 The committed flow/screen/service-loop regression suites, real GPX/storage linkage, `make -C apps/bike/record test`, `make -C apps/bike/record integration`, root `make check`, and ARM cross-build were NOT run: full private checkout still fails DNS (`Could not resolve host: github.com`). GitHub Actions intentionally skipped (quota). GT-I5700/microSD/power-loss/recovery evidence is MANUAL.
+
+## Pending GPX output name validation (WP-1-02)
+
+A pending GPX filename can be replaced by a non-cooperating process after
+exclusive creation and fsync. The publisher now requires its pending path
+to reference the same single-link regular inode as the held output fd before
+no-clobber publication. On an error, cleanup likewise only removes the
+pending path if it still names the created inode; foreign replacements are
+preserved for inspection. The existing GNU/Linux probe-wrapper regression
+now injects a symlink replacement before publication and verifies BUSY,
+no incorrect output, preservation, and a later successful fresh attempt.
+The new linked regression remains unexecuted without a full checkout.
+These checks narrow the race only: a deliberately hostile last-instant name
+swap between stat and link/unlink still needs a trusted caller-owned directory.
+No GT-I5700 or microSD power-loss evidence is claimed.

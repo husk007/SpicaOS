@@ -142,6 +142,15 @@ static bool same_source(const struct stat *before, const struct stat *after)
            before->st_ctim.tv_nsec == after->st_ctim.tv_nsec;
 }
 
+/* The pending name can be swapped after exclusive creation and fsync. */
+static bool same_pending(const struct stat *descriptor, const struct stat *named)
+{
+    return S_ISREG(descriptor->st_mode) && S_ISREG(named->st_mode) &&
+           descriptor->st_nlink == 1 && named->st_nlink == 1 &&
+           descriptor->st_dev == named->st_dev &&
+           descriptor->st_ino == named->st_ino;
+}
+
 static bool same_probe(const spica_record_probe_t *a,
                        const spica_record_probe_t *b)
 {
@@ -241,6 +250,15 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
         !same_source(&initial, &path_stat)) {
         r = status(SPICA_STORE_BUSY, 0); goto done;
     }
+    /* Validate the pending output name as well as the GPX journal after
+     * the last semantic probe; never publish a replaced name. */
+    if (fstat(temp, &current) < 0 ||
+        fstatat(dirfd, pending, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_pending(&current, &path_stat)) {
+        r = status(SPICA_STORE_BUSY, 0); goto done;
+    }
     if (linkat(dirfd, pending, dirfd, gpx_name, 0) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }
@@ -259,15 +277,22 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     info->recovered = !first.finished;
     r = status(SPICA_STORE_OK, 0);
 done:
+    /* Only unlink our own unlinked-from-output pending file, keeping its
+     * descriptor alive for identity comparison. The caller owns this
+     * directory: a malicious rename between stat and unlink is still
+     * outside the cooperative-writer safety contract. */
+    if (temp_created && !linked) {
+        struct stat held_pending, named_pending;
+        if (temp >= 0 && fstat(temp, &held_pending) == 0 &&
+            fstatat(dirfd, pending, &named_pending, AT_SYMLINK_NOFOLLOW) == 0 &&
+            same_pending(&held_pending, &named_pending)) {
+            if (unlinkat(dirfd, pending, 0) < 0 || fsync(dirfd) < 0)
+                r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+        }
+    }
     if (temp >= 0 && close(temp) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
     if (source >= 0 && close(source) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
-    /* We created the pending name exclusively, so pre-publication cleanup
-     * cannot remove anyone else's file. Never unlink an already linked GPX. */
-    if (temp_created && !linked) {
-        if (unlinkat(dirfd, pending, 0) < 0 || fsync(dirfd) < 0)
-            r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno);
-    }
     return r;
 }

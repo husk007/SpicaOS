@@ -1566,3 +1566,28 @@ The committed flow/screen/service-loop regression suites, real GPX/storage linka
 Remaining WP-1-02 agent scope is running/fixing the complete linked
 host test/integration suite. Physical power-loss and GT-I5700 evidence
 remain MANUAL. Do not claim CI/flash/physical verification.
+
+## WP-1-02 — Pending GPX name-swap rejection (2026-10-25)
+
+**PARTIAL.** After exclusive creation, write and fsync of the GPX publisher's
+pending output file, a non-cooperating process could replace its name with a
+symlink before linkat. The previous implementation checked the source journal
+but not this pending output name, and unconditional error cleanup could also
+remove the foreign replacement. The publisher now compares the held pending
+file descriptor with the path (regular file, single link, matching device and
+inode) immediately before publishing. Error cleanup retains the fd until its
+own identity check, and only removes the pending path if still owned.
+
+The already-registered `test_publish_probe_swap.c` now injects a pending
+symlink swap after the second semantic probe and asserts BUSY/no published
+GPX/preserved replacement, then a new successful publication. This modified
+real-source regression and the package/root test suites were **not run**.
+An isolated host POSIX descriptor/path-identity contract fixture ran: GCC
+C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS and Clang static
+analysis PASS. This evidence is not linked execution of SpicaOS modules.
+Host checkout still fails `Could not resolve host: github.com`; no ARM
+cross-build, GT-I5700, microSD power-loss or install/recovery evidence.
+GitHub Actions intentionally not started due to exhausted quota. This check
+narrows but cannot close a malicious check-to-link/unlink race in an untrusted
+directory. Next agent task: execute/fix full real-source `make test`,
+`make integration`, `make check` when checkout is available.
