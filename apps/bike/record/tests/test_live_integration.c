@@ -479,7 +479,7 @@ static void test_stale_gps_silence_splits_real_gpx(void)
                SPICA_STORE_OK);
         assert(probe.finished && probe.points == 2u && probe.segments == 2u);
         file_text("ride.gpx", xml, sizeof(xml));
-        assert(strstr(xml, "</trkseg>\\n<trkseg>\\n") != NULL);
+        assert(strstr(xml, "</trkseg>\n<trkseg>\n") != NULL);
         fixture_close();
     }
 }
