@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,6 +62,42 @@ int main(void)
     expect(dirfd, "ride.gpx", "ride.summary", &pub, &metrics, SPICA_STORE_OK);
     verify(dirfd, "ride.summary", "distance_m=1234.500\n");
     verify(dirfd, "ride.summary", "status=finished\n");
+    /* Force carry into the integer part without involving process locale. */
+    metrics.distance_m = 1234.9996;
+    expect(dirfd, "ride.gpx", "rounding.summary", &pub, &metrics, SPICA_STORE_OK);
+    verify(dirfd, "rounding.summary", "distance_m=1235.000\n");
+    metrics.distance_m = 1234.5;
+    /* Try a genuine comma-decimal locale when the host provides one.  C/Posix
+     * remains mandatory; the optional locale branch must never affect V1. */
+    {
+        static const char *const candidates[] = {
+            "pl_PL.UTF-8", "pl_PL.utf8", "de_DE.UTF-8", "de_DE.utf8",
+            "fr_FR.UTF-8", "fr_FR.utf8", "pl_PL", "de_DE", "fr_FR"
+        };
+        char previous[128];
+        const char *current = setlocale(LC_NUMERIC, NULL);
+        size_t i;
+        int have_comma = 0;
+        assert(current != NULL && strlen(current) < sizeof(previous));
+        strcpy(previous, current);
+        for (i = 0; i < sizeof(candidates)/sizeof(candidates[0]); ++i) {
+            if (setlocale(LC_NUMERIC, candidates[i]) != NULL &&
+                strcmp(localeconv()->decimal_point, ".") != 0) {
+                have_comma = 1;
+                break;
+            }
+        }
+        if (have_comma) {
+            expect(dirfd, "ride.gpx", "locale.summary", &pub, &metrics,
+                   SPICA_STORE_OK);
+            verify(dirfd, "locale.summary", "distance_m=1234.500\n");
+            verify(dirfd, "locale.summary", "average_speed_mps=2.500\n");
+            verify(dirfd, "locale.summary", "max_speed_mps=7.500\n");
+        } else {
+            puts("summary comma-decimal locale: SKIP (not installed)");
+        }
+        assert(setlocale(LC_NUMERIC, previous) != NULL);
+    }
     expect(dirfd, "ride.gpx", "ride.summary", &pub, &metrics, SPICA_STORE_BUSY);
     assert(symlinkat("ride.summary", dirfd, "link.summary") == 0);
     expect(dirfd, "ride.gpx", "link.summary", &pub, &metrics, SPICA_STORE_BUSY);
