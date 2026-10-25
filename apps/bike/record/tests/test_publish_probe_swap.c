@@ -1,0 +1,136 @@
+#define _POSIX_C_SOURCE 200809L
+#include "spica_record_publish.h"
+
+#include <assert.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+/* GNU/Linux linker wrapper changes the journal AFTER the second semantic
+ * probe, but BEFORE the publisher links its pending GPX into place. The
+ * competing writer deliberately does not cooperate with the advisory lock.
+ * A successful publish at this point would export a stale subset. */
+#define HEAD "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
+             "<gpx version=\"1.1\" creator=\"SpicaBike\" " \
+             "xmlns=\"http://www.topografix.com/GPX/1/1\">\n" \
+             "<trk><name>SpicaBike</name><trkseg>\n"
+#define P1 "<trkpt lat=\"52.0000000\" lon=\"21.0000000\"><time>2026-10-23T09:00:00.123Z</time></trkpt>\n"
+#define P2 "<trkpt lat=\"52.0000100\" lon=\"21.0000000\"><time>2026-10-23T09:00:01.123Z</time></trkpt>\n"
+
+static unsigned probe_calls;
+static bool inject_after_second_probe;
+
+static uint32_t checksum(const unsigned char *bytes, size_t n)
+{
+    uint32_t h = UINT32_C(2166136261);
+    size_t i;
+    for (i = 0u; i < n; ++i) h = (h ^ bytes[i]) * UINT32_C(16777619);
+    return h;
+}
+
+static void append_record(int dirfd, const char *prefix, const char *xml)
+{
+    unsigned char header[10] = {'S', 'R', 'L', '1', 0, 0, 0, 0, 0, 0};
+    unsigned char payload[SPICA_STORE_MAX_RECORD];
+    size_t xml_len = strlen(xml);
+    size_t n = xml_len + 4u;
+    uint32_t h;
+    int fd;
+    assert(n <= sizeof(payload));
+    memcpy(payload, prefix, 4u);
+    memcpy(payload + 4u, xml, xml_len);
+    h = checksum(payload, n);
+    header[4] = (unsigned char)n;
+    header[5] = (unsigned char)(n >> 8);
+    header[6] = (unsigned char)h;
+    header[7] = (unsigned char)(h >> 8);
+    header[8] = (unsigned char)(h >> 16);
+    header[9] = (unsigned char)(h >> 24);
+    fd = openat(dirfd, "ride.srl", O_WRONLY | O_APPEND | O_NOFOLLOW | O_CLOEXEC);
+    assert(fd >= 0);
+    assert(write(fd, header, sizeof(header)) == (ssize_t)sizeof(header));
+    assert(write(fd, payload, n) == (ssize_t)n);
+    assert(close(fd) == 0);
+}
+
+spica_store_status_t __real_spica_record_probe(int dirfd, const char *name,
+                                               spica_record_probe_t *out);
+
+spica_store_status_t __wrap_spica_record_probe(int dirfd, const char *name,
+                                               spica_record_probe_t *out)
+{
+    spica_store_status_t r = __real_spica_record_probe(dirfd, name, out);
+    ++probe_calls;
+    if (inject_after_second_probe && probe_calls == 2u) {
+        assert(r.code == SPICA_STORE_OK);
+        append_record(dirfd, "G1P:", P2);
+        inject_after_second_probe = false;
+    }
+    return r;
+}
+
+static void absent(int dirfd, const char *name)
+{
+    struct stat st;
+    assert(fstatat(dirfd, name, &st, AT_SYMLINK_NOFOLLOW) == -1);
+    assert(errno == ENOENT);
+}
+
+int main(void)
+{
+    char path[] = "/tmp/spica-probe-swap-XXXXXX";
+    char xml[2048];
+    spica_record_publish_info_t published;
+    spica_record_probe_t inspected;
+    spica_store_status_t r;
+    int dirfd, fd;
+    ssize_t n;
+
+    assert(mkdtemp(path) != NULL);
+    dirfd = open(path, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    assert(dirfd >= 0);
+    fd = openat(dirfd, "ride.srl", O_WRONLY | O_CREAT | O_EXCL |
+                O_NOFOLLOW | O_CLOEXEC, 0600);
+    assert(fd >= 0 && close(fd) == 0);
+    append_record(dirfd, "G1H:", HEAD);
+    append_record(dirfd, "G1P:", P1);
+
+    probe_calls = 0u;
+    inject_after_second_probe = true;
+    r = spica_record_publish(dirfd, "ride.srl", "stale.gpx", true, &published);
+    assert(probe_calls == 2u && !inject_after_second_probe);
+    assert(r.code == SPICA_STORE_BUSY);
+    assert(published.source.points == 0u);
+    absent(dirfd, "stale.gpx");
+    absent(dirfd, ".stale.gpx.pending");
+
+    /* The injected source record is complete and valid; only the snapshot
+     * went stale. A fresh explicit attempt with a different destination
+     * must export all points, not silently reuse the earlier prefix. */
+    r = spica_record_probe(dirfd, "ride.srl", &inspected);
+    assert(r.code == SPICA_STORE_OK && inspected.points == 2u &&
+           !inspected.finished && !inspected.torn_tail);
+    probe_calls = 0u;
+    r = spica_record_publish(dirfd, "ride.srl", "fresh.gpx", true, &published);
+    assert(r.code == SPICA_STORE_OK && published.recovered &&
+           published.source.points == 2u);
+    fd = openat(dirfd, "fresh.gpx", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    assert(fd >= 0);
+    n = read(fd, xml, sizeof(xml) - 1u);
+    assert(n > 0 && (size_t)n < sizeof(xml) - 1u);
+    xml[(size_t)n] = '\0';
+    assert(strstr(xml, P1) != NULL && strstr(xml, P2) != NULL);
+    assert(close(fd) == 0);
+
+    assert(unlinkat(dirfd, "fresh.gpx", 0) == 0);
+    assert(unlinkat(dirfd, "ride.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(path) == 0);
+    puts("GPX post-probe race rejection: PASS");
+    return 0;
+}
