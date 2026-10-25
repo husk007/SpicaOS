@@ -519,7 +519,7 @@ static void flow_real_choice_lifecycle(void)
 static void rejected_gps_breaks_track(void)
 {
     unsigned mode;
-    for (mode = 0u; mode < 2u; ++mode) {
+    for (mode = 0u; mode < 3u; ++mode) {
         fixture_t f;
         spica_ride_owner_t owner;
         spica_gps_fix_t bad, good;
@@ -530,7 +530,8 @@ static void rejected_gps_breaks_track(void)
         one_point(&owner);
         bad = fix_at(INT64_C(1700000001000), 52.00001);
         if (mode == 0u) bad.valid = false;
-        else bad.stale = true;
+        else if (mode == 1u) bad.stale = true;
+        else bad.utc_ms = 0; /* Ride fix valid; codec rejects bad UTC. */
         assert(spica_ride_owner_fix(&owner, &bad, 2500u).code ==
                SPICA_ERR_INVALID);
         good = fix_at(INT64_C(1700000002000), 52.00002);
