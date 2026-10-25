@@ -1359,3 +1359,29 @@ The committed flow/screen/service-loop regression suites, real GPX/storage linka
 Next agent-actionable scope: run and fix the full real-source linked
 record/simulator suites on an accessible checkout; do not advance past
 WP-1-02 while its host verification remains outstanding.
+
+## WP-1-02 — Host SRL1 GPX exporter fail-closed validation (2026-10-25)
+
+Status: **PARTIAL**. A focused host-only subpackage aligns `scripts/gpx_journal.py`
+with the existing C semantic GPX probe for three safety-relevant cases.
+Host journal inspection now uses nonblocking read-only open, so a FIFO with
+no writer is rejected on POSIX hosts rather than hanging before the
+regular-file check. Exported G1P UTC values must be actual calendar times
+in 2000–2099 and strictly increase across all GPX segments; a track-segment
+break before the first point is refused. Bad complete journal records are
+never silently repaired and no source file is modified.
+
+Evidence **executed** on locally reconstructed original script/test files
+whose Git blob SHAs matched GitHub main, followed by exact SHA-matched patched
+GitHub blobs: Python 3 `unittest discover` 12/12 PASS and `py_compile`
+PASS; Python `-X dev` 12/12 PASS. The same new tests fail against the
+original implementation, including the FIFO subprocess timeout. This is
+isolated **host exporter** evidence, not in-repository `make check` or
+C record/GPX/storage integration. GitHub Actions deliberately not run
+(exhausted quota); full private checkout still unavailable from the host
+because `github.com` DNS resolution fails. No ARM build, physical GT-I5700,
+microSD power-cut or installation/recovery evidence is claimed.
+
+Next agent-safe WP-1-02 work: obtain a complete checkout and execute/fix
+`make -C apps/bike/record test`, `integration` and root `make check`;
+separate physical/storage evidence remains MANUAL.

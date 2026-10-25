@@ -832,3 +832,18 @@ The new linked regression remains unexecuted without a full checkout.
 These checks narrow the race only: a deliberately hostile last-instant name
 swap between stat and link/unlink still needs a trusted caller-owned directory.
 No GT-I5700 or microSD power-loss evidence is claimed.
+
+## Host-only SRL1 GPX exporter validation (2026-10-25)
+
+The separate `scripts/gpx_journal.py` host exporter now opens input
+nonblocking before rejecting nonregular sources such as an unpaired FIFO.
+Its point replay checks real UTC calendar validity (years 2000–2099),
+strictly increasing UTC across segment breaks, and disallows a segment
+break before the first point. These mirror the C read-only GPX probe's
+conservative semantic acceptance for those cases. Failed validation does
+not overwrite the requested output or rewrite the input journal.
+
+The host utility has deterministic Python tests, including a timeout-bound
+FIFO regression and leap-year/chronology examples. This does **not** replace
+the real-source C record/storage integration tests, GT-I5700 validation,
+or physical microSD durability checks.

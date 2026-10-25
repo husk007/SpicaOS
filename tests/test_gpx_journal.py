@@ -4,8 +4,10 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import struct
+import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -120,6 +122,61 @@ class JournalTests(unittest.TestCase):
         self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1F:" + GPX_FOOTER))
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(main([str(self.journal), str(self.journal)]), 2)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"),
+                         "POSIX FIFO test")
+    def test_fifo_rejected_without_waiting_for_a_writer(self):
+        os.mkfifo(self.journal)
+        script = Path(__file__).resolve().parents[1] / "scripts/gpx_journal.py"
+        # Running a child with a timeout prevents a regression from wedging
+        # the entire host test suite on a FIFO with no writer.
+        result = subprocess.run([sys.executable, str(script), str(self.journal),
+                                 str(self.output), "--recover-tail"],
+                                timeout=3, capture_output=True, text=True,
+                                check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("journal must be a regular file", result.stderr)
+        self.assertFalse(self.output.exists())
+        self.assertTrue(self.journal.is_fifo())
+
+    def test_reject_invalid_calendar_and_non_monotonic_time(self):
+        original_time = b"2026-10-23T09:00:00.123Z"
+        for bad_time in (b"2026-13-23T09:00:00.123Z",
+                         b"2026-10-32T09:00:00.123Z",
+                         b"2025-02-29T09:00:00.123Z",
+                         b"2026-10-23T24:00:00.123Z",
+                         b"1999-12-31T23:59:59.999Z",
+                         b"2100-01-01T00:00:00.000Z"):
+            with self.subTest(time=bad_time):
+                self.write(pack(b"G1H:" + GPX_HEADER),
+                           pack(b"G1P:" + P1.replace(original_time, bad_time)),
+                           pack(b"G1F:" + GPX_FOOTER))
+                self.assertEqual(self.run_cli()[0], 2)
+                self.assertFalse(self.output.exists())
+        for later in (b"2026-10-23T09:00:00.123Z",
+                      b"2026-10-23T08:59:59.999Z"):
+            with self.subTest(second_time=later):
+                p2 = P2.replace(b"2026-10-23T09:00:01.123Z", later)
+                self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1),
+                           pack(b"G1P:" + p2), pack(b"G1F:" + GPX_FOOTER))
+                self.assertEqual(self.run_cli()[0], 2)
+                self.assertFalse(self.output.exists())
+
+    def test_reject_segment_break_before_first_point(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P2),
+                   pack(b"G1F:" + GPX_FOOTER))
+        self.assertEqual(self.run_cli()[0], 2)
+        self.assertFalse(self.output.exists())
+
+    def test_accept_valid_leap_day_and_increasing_utc(self):
+        p1 = P1.replace(b"2026-10-23T09:00:00.123Z",
+                        b"2024-02-29T23:59:59.999Z")
+        p2 = P2.replace(b"2026-10-23T09:00:01.123Z",
+                        b"2024-03-01T00:00:00.000Z")
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + p1),
+                   pack(b"G1P:" + p2), pack(b"G1F:" + GPX_FOOTER))
+        self.assertEqual(self.run_cli()[0], 0)
+        self.assert_xml(2)
 
     def test_empty_and_unfinished_unsupported(self):
         self.write()

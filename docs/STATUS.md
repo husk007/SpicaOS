@@ -1591,3 +1591,31 @@ GitHub Actions intentionally not started due to exhausted quota. This check
 narrows but cannot close a malicious check-to-link/unlink race in an untrusted
 directory. Next agent task: execute/fix full real-source `make test`,
 `make integration`, `make check` when checkout is available.
+
+## WP-1-02 — Host GPX journal exporter safety parity (2026-10-25)
+
+**PARTIAL.** The host `scripts/gpx_journal.py` exporter now rejects POSIX
+FIFO sources without blocking (nonblocking open followed by regular-file
+validation). In the validated G1P stream it rejects impossible calendar dates,
+UTC outside 2000–2099, repeated/backward timestamps across segments, and
+a segment break before the first accepted point. These checks align the
+host-only export policy with the existing C GPX journal semantic probe;
+they do not change the on-device recorder, publish existing files, or
+authorize any GPX source repair.
+
+**Executed host evidence:** the original exporter and original host test
+were reconstructed byte-identically from GitHub main (verified Git blob
+SHAs), then patched. The patched blobs match the files tested locally.
+Python 3 unittest discover: **12/12 PASS**; `python3 -m py_compile`
+both files: **PASS**; Python `-X dev` unittest: **12/12 PASS**.
+New regressions fail against the original exporter (including a child
+timeout when opening a FIFO with no writer); existing 8 tests pass on the
+original. Tests run on these exact isolated files, **not** on a complete
+checkout. `make -C apps/bike/record test`, `integration`, root
+`make check` and ARM cross-build remain **UNEXECUTED** because the host
+cannot resolve `github.com` to retrieve the full private repository.
+GitHub Actions intentionally skipped (exhausted quota). No microSD
+power-loss, physical GT-I5700, flash or install/recovery evidence claimed.
+
+Next WP-1-02 step is the full linked host suite once a checkout is
+accessible. Physical and destructive validation remain MANUAL.
