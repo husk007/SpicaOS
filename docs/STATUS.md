@@ -1470,3 +1470,42 @@ There is no physical GT-I5700, microSD power-loss, flash, install or
 recovery evidence from this change. Next agent action is the complete
 real-source host test/integration run and any corrections; phone work
 remains MANUAL.
+
+
+## WP-1-02 — Explicit interruption checkpoints pending GPX points (2026-10-25)
+
+**PARTIAL.** The live owner interruption previously closed an unfinished
+SRL1 journal regardless of whether accepted GPX points remained pending
+their next checkpoint. This could claim an orderly interrupted ride even
+though those newly appended records had not been fsynced. The owner now
+performs a file-and-parent-directory checkpoint for a dirty journal before
+releasing the writer. A clean journal closes without an extra sync.
+The known last checkpoint clock anchor is used; no fresh GPS/clock/display
+service is required after a fault. A failed checkpoint or close is terminal,
+with no implicit retry, GPX footer, publication or recovery. Original source
+data is not deleted.
+
+Repository regression coverage: updated the existing mock owner fixture
+for dirty/clean interruption, injected checkpoint and close errors and
+one-shot guards. The linked real-source service-loop fixture now checks
+that an accepted point which was still dirty before a simulated GPS-service
+failure has been checkpointed after the owner explicitly interrupts. The
+record Makefile already registers both fixtures, but these modified
+in-repository tests were **not executed** in the current environment.
+
+**Evidence actually executed:** an isolated C99 contract harness mirroring
+this interruption boundary with mocked record dependencies: original
+close-without-checkpoint contract failed an expected assertion; patched
+contract passed GCC 14 C99, Clang 17 C99, separate Clang ASan and UBSan,
+and Clang static analysis. This is **not** full-source GPX/storage/linkage
+or a clean-checkout test result. The complete private repository cannot be
+cloned here (`Could not resolve host: github.com`); `make -C
+apps/bike/record test`, `make -C apps/bike/record integration`,
+root `make check` and ARM cross-build were NOT run. GitHub Actions were
+not run or awaited because the quota is exhausted.
+
+Durability here means POSIX fsync at the host/filesystem contract level.
+No physical GT-I5700, microSD electrical-power-loss or flash/recovery
+evidence is claimed. Next executable work remains obtaining an accessible
+complete checkout to run and fix the linked host suites. Hardware proof
+remains MANUAL, and WP-1-02 stays PARTIAL.
