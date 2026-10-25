@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-24
+Last updated: 2026-10-25
 
 ## Project state
 
@@ -1285,3 +1285,41 @@ agent work once repository checkout becomes accessible. ARM, physical
 GT-I5700, microSD durability and installation/recovery remain unverified
 MANUAL evidence.
 
+
+
+## WP-1-02 — GPX summary same-inode rewrite protection (2026-10-25)
+
+Status: **PARTIAL**. The summary sidecar publisher previously accepted a
+same-inode GPX modification made after it opened the source if the writer
+restored the old length and mtime. This could attach metrics/point metadata
+to changed GPX bytes. It now rechecks inode, single-link count, length,
+mtime **and ctime** on the held descriptor and final named GPX before
+linking the new sidecar. Mismatch means BUSY with no summary publication;
+the caller must re-inspect the GPX rather than blindly retry. A
+GNU/Linux-only linker-wrapped deterministic regression rewrites GPX in
+place immediately before the final name check, restores mtime and verifies
+that sidecar and pending name remain absent. It also tests ordinary success
+on an unchanged GPX. No existing ride, phone path or firmware is touched.
+
+**Actually executed on isolated host:** the original production source
+(`b7b86cbab50bd39ea1bf89f5e1d497332f45904f`) and original summary
+fixture (`8597388086911ad521cfbb8c68cfe2b111130105`) matched GitHub
+blob SHA. Before the fix, new regression failed as intended (expected BUSY,
+received OK). After fixing, patched production source
+(`f1a92b3f6c1805efa44d5ec0ac41202aa1a771ea`) and committed test
+(`db86a4027d7f275f30f98fe1b462a2f0305885e8`) matched the locally
+tested bytes. Existing original summary tests and new race regression both
+PASS under strict GCC C99 and Clang C99, plus separate Clang ASan and
+Clang UBSan builds/runs. Clang static analysis for source and new fixture
+PASS. The isolated host harness used a compatible local declarations
+header and `spica_store_from_errno` shim, **not** the entire GitHub
+project dependency graph.
+
+**Not executed:** `make -C apps/bike/record test`, full linked real-source
+integration, root `make check`, ARM cross-build, GT-I5700, microSD
+power-loss/durability, install or recovery. Complete private checkout is
+unavailable in this container because `git ls-remote` reports
+`Could not resolve host: github.com`; GitHub Actions were intentionally
+not launched or awaited (quota exhausted). Next agent-safe scope remains
+running/fixing the complete real-source host suites in an accessible
+checkout, followed by separate MANUAL physical evidence.
