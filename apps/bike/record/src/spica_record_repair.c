@@ -21,11 +21,32 @@ static spica_store_status_t busy(void)
     return status(SPICA_STORE_BUSY, EBUSY);
 }
 
+/* The owner authorizes a particular GPX prefix, not merely its length.
+ * Detect same-inode writes even if an external writer restores the file size
+ * and modification time. This is not a substitute for cooperative locking. */
 static bool same_file(const struct stat *a, const struct stat *b)
 {
     return S_ISREG(a->st_mode) && S_ISREG(b->st_mode) &&
            a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
-           a->st_size == b->st_size && a->st_nlink == 1 && b->st_nlink == 1;
+           a->st_size == b->st_size && a->st_nlink == 1 && b->st_nlink == 1 &&
+           a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+           a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+           a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
+}
+
+/* A checksum-valid rewrite may preserve byte counts but change the ride.
+ * Never discard a tail after the two read-only GPX views disagree. */
+static bool same_probe(const spica_record_probe_t *a,
+                       const spica_record_probe_t *b)
+{
+    return a->verified_bytes == b->verified_bytes &&
+           a->points == b->points && a->segments == b->segments &&
+           a->last_utc_ms == b->last_utc_ms &&
+           a->last_latitude_deg == b->last_latitude_deg &&
+           a->last_longitude_deg == b->last_longitude_deg &&
+           a->have_point == b->have_point &&
+           a->finished == b->finished && a->torn_tail == b->torn_tail;
 }
 
 spica_store_status_t spica_record_repair_tail(int dirfd, const char *name,
@@ -83,7 +104,8 @@ spica_store_status_t spica_record_repair_tail(int dirfd, const char *name,
      * bytes as well as size/identity changes before the irreversible step. */
     r = spica_record_probe(dirfd, name, &locked);
     if (r.code != SPICA_STORE_TORN_TAIL || !locked.torn_tail ||
-        locked.finished || locked.verified_bytes != expected_good_bytes) {
+        locked.finished || locked.verified_bytes != expected_good_bytes ||
+        !same_probe(&before, &locked)) {
         if (r.code == SPICA_STORE_OK || r.code == SPICA_STORE_TORN_TAIL)
             r = busy();
         goto done;

@@ -163,8 +163,11 @@ GPX-semantic `spica_record_probe` result reporting an incomplete final
 SRL1 record, plus owner-supplied expected valid-prefix and full-file byte
 counts. It refuses corrupt complete records and any finalized ride. It
 performs a second validation under a nonblocking advisory writer lock,
-checks file identity and size through a caller-owned directory, and only
-then discards the explicit incomplete tail. File and directory fsync plus
+requires the entire GPX semantic prefix snapshot to agree between probes,
+and compares inode, size, mtime and ctime through a caller-owned directory
+before discarding the explicit incomplete tail. These conservative
+checks detect many non-cooperating rewrites without replacing the
+single-writer requirement. File and directory fsync plus
 clean re-probe are required before reporting success; durability failures
 require renewed inspection. This is opt-in, never automatic at boot, and
 does not establish physical microSD power-loss durability. Concurrent

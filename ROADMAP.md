@@ -1584,3 +1584,26 @@ run and repair `make -C apps/bike/record test`, `integration`, then
 repository `make check`; keep WP-1-02 PARTIAL until executed real-source
 verification is recorded. ARM cross-build, GT-I5700, real microSD power-loss
 and installation/recovery evidence remain MANUAL.
+
+
+## WP-1-02 — Torn-tail repair prefix snapshot guard (2026-10-25)
+
+Status: **PARTIAL**. Explicit owner-authorized repair now checks complete
+GPX prefix semantics and inode/size/mtime/ctime stability before discarding
+the incomplete final record, rather than relying only on byte counts and
+inode size. A deterministic GNU/Linux `fstatat` wrapper/probe fixture
+simulates a changed semantic snapshot and a ctime-only source change;
+both must return BUSY without truncation, while an unchanged record
+remains repairable. No automatic repair or new GT-I5700 I/O was introduced.
+
+**Evidence actually run:** source copy matched original Git blob
+`aaa81ae1ff92a8c692b2d7d605a2ea912b8dd878`; isolated real-source
+C99 repair module + mocked probe fixture passed GCC, Clang, Clang ASan,
+Clang UBSan and Clang static analysis. The regression failed on old code,
+as expected. The new committed fixture and complete repository suites
+`make -C apps/bike/record test`, `integration`, and `make check`
+were **not run** in the full project because the private checkout was
+unavailable (github.com DNS); Actions not started due to quota.
+Physical ARM, GT-I5700, microSD and recovery evidence remain MANUAL.
+Next: run complete linked record/GPX/storage/SpicaBike host tests,
+repair any failures, and reassess repository-side WP-1-02 DoD.

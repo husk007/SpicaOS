@@ -270,8 +270,10 @@ after deciding to recover that exact file. No automatic repair at boot.
 
 The repair module re-probes GPX semantics, checks the expected offsets and
 device/inode/size, excludes hard links and symlinks, locks one cooperating
-writer nonblocking, re-probes under that lock and checks identity/size
-again immediately before truncating. After `ftruncate`, it fsyncs the file
+writer nonblocking, then requires the locked GPX semantic snapshot to match
+the first probe (points, segments, last UTC/position and flags). It also
+compares inode/size/mtime/ctime before the truncation. A same-sized edit
+or replacement during verification returns BUSY without discarding the tail. After `ftruncate`, it fsyncs the file
 and directory, probes the clean result, and refuses mismatched state.
 Complete-record checksum/grammar errors, finished journals, post-footer
 tails and absent/changed files are never treated as recoverable. An error
