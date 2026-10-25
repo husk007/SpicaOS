@@ -687,3 +687,27 @@ A GNU/Linux host-only `test_summary_source_change.c` fixture wraps
 restoring mtime and size. It verifies refusal/no sidecar/no pending-file leak,
 plus normal publication on an unchanged source. No physical microSD ctime
 behavior or GT-I5700 durability is inferred from this host fixture.
+
+## ctime-based restart and recovery authorization guard (WP-1-02)
+
+A read-only journal inspection records its inode, device, byte length,
+mtime **and ctime** (each with seconds/nanoseconds) and compares that metadata
+before and after its semantic GPX probe. An explicit recovered GPX publication
+or clean-journal continuation requires a fresh snapshot equal to the
+owner-approved one, including ctime; a metadata change returns
+`SPICA_STORE_BUSY` without authorizing a write. The caller must inspect the
+source anew, obtain consent again where appropriate and never blindly retry
+an uncertain publication. Source modes and content are not changed by these
+checks. The recorded ctime is only a conservative local change indicator: it
+is neither a cryptographic content integrity proof nor a guarantee against
+uncooperative concurrent writes or coarse filesystem timestamp granularity.
+
+Deterministic regression coverage in `tests/test_recovery.c` changes only
+ctime (via a temporary host fixture chmod) during inspection and after
+approval, preserving inode, size and mtime. `tests/test_startup.c` checks
+that a changed ctime prevents clean continuation. These committed tests have
+not yet run as part of the complete repository suite in the DNS-limited
+container. An isolated host test using the exact patched production recovery
+source and stubbed dependencies passed strict GCC/Clang, ASan, UBSan and Clang
+static analysis; full `make check`, ARM build and physical microSD behavior
+remain unverified.

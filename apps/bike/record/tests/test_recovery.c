@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 static spica_record_probe_t simulated;
@@ -16,6 +17,7 @@ static spica_store_code_t publish_code;
 static spica_store_code_t summary_code;
 static bool change_publication;
 static bool publish_recovered;
+static bool change_during_probe;
 static unsigned probes, publications, summaries;
 
 static spica_store_status_t result(spica_store_code_t code)
@@ -35,6 +37,21 @@ spica_store_status_t spica_record_probe(int dirfd, const char *name,
 {
     assert(dirfd >= 0 && strcmp(name, "ride.srl") == 0 && out);
     ++probes;
+    if (change_during_probe) {
+        struct stat before, after;
+        struct timespec delay = {0, 20000000L};
+        assert(fstatat(dirfd, name, &before, AT_SYMLINK_NOFOLLOW) == 0);
+        assert(nanosleep(&delay, NULL) == 0);
+        assert(fchmodat(dirfd, name,
+               (before.st_mode & 0777) ^ S_IRGRP, 0) == 0);
+        assert(fstatat(dirfd, name, &after, AT_SYMLINK_NOFOLLOW) == 0);
+        assert(before.st_ino == after.st_ino && before.st_size == after.st_size);
+        assert(before.st_mtim.tv_sec == after.st_mtim.tv_sec &&
+               before.st_mtim.tv_nsec == after.st_mtim.tv_nsec);
+        assert(before.st_ctim.tv_sec != after.st_ctim.tv_sec ||
+               before.st_ctim.tv_nsec != after.st_ctim.tv_nsec);
+        change_during_probe = false;
+    }
     if (probe_code == SPICA_STORE_OK || probe_code == SPICA_STORE_TORN_TAIL)
         *out = simulated;
     return result(probe_code);
@@ -79,7 +96,7 @@ static void reset(void)
     simulated.have_point = true;
     probe_code = publish_code = summary_code = SPICA_STORE_OK;
     publish_recovered = true;
-    change_publication = false;
+    change_publication = change_during_probe = false;
     probes = publications = summaries = 0u;
 }
 
@@ -149,6 +166,36 @@ int main(void)
     s = spica_record_recovery_publish(fd, "ride.srl", "ride.gpx",
         "ride.summary", &observed, true, &publication);
     assert(s.code == SPICA_STORE_INVALID);
+    expect_no_writes();
+
+    /* ctime detects mutations that keep inode, length and mtime stable. */
+    reset();
+    change_during_probe = true;
+    s = spica_record_recovery_inspect(fd, "ride.srl", &observed);
+    assert(s.code == SPICA_STORE_BUSY && !change_during_probe);
+    assert(observed.probe_code == SPICA_STORE_INVALID);
+    expect_no_writes();
+
+    reset();
+    s = spica_record_recovery_inspect(fd, "ride.srl", &observed);
+    assert(s.code == SPICA_STORE_OK);
+    {
+        struct stat before, after;
+        struct timespec delay = {0, 20000000L};
+        assert(fstatat(fd, "ride.srl", &before, AT_SYMLINK_NOFOLLOW) == 0);
+        assert(nanosleep(&delay, NULL) == 0);
+        assert(fchmodat(fd, "ride.srl",
+               (before.st_mode & 0777) ^ S_IRGRP, 0) == 0);
+        assert(fstatat(fd, "ride.srl", &after, AT_SYMLINK_NOFOLLOW) == 0);
+        assert(before.st_size == after.st_size && before.st_ino == after.st_ino);
+        assert(before.st_mtim.tv_sec == after.st_mtim.tv_sec &&
+               before.st_mtim.tv_nsec == after.st_mtim.tv_nsec);
+        assert(before.st_ctim.tv_sec != after.st_ctim.tv_sec ||
+               before.st_ctim.tv_nsec != after.st_ctim.tv_nsec);
+    }
+    s = spica_record_recovery_publish(fd, "ride.srl", "ride.gpx",
+        "ride.summary", &observed, true, &publication);
+    assert(s.code == SPICA_STORE_BUSY);
     expect_no_writes();
 
     reset();

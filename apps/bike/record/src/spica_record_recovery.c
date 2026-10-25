@@ -51,7 +51,9 @@ static bool same_identity(const struct stat *a, const struct stat *b)
            a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
            a->st_size == b->st_size &&
            a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
-           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec;
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+           a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+           a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
 }
 
 static bool same_view(const spica_record_recovery_view_t *a,
@@ -62,6 +64,8 @@ static bool same_view(const spica_record_recovery_view_t *a,
            a->inode_id == b->inode_id &&
            a->mtime_sec == b->mtime_sec &&
            a->mtime_nsec == b->mtime_nsec &&
+           a->ctime_sec == b->ctime_sec &&
+           a->ctime_nsec == b->ctime_nsec &&
            same_source(&a->source, &b->source);
 }
 
@@ -109,6 +113,8 @@ spica_store_status_t spica_record_recovery_inspect(
     view->inode_id = (uint64_t)after.st_ino;
     view->mtime_sec = (int64_t)after.st_mtim.tv_sec;
     view->mtime_nsec = after.st_mtim.tv_nsec;
+    view->ctime_sec = (int64_t)after.st_ctim.tv_sec;
+    view->ctime_nsec = after.st_ctim.tv_nsec;
     return s;
 }
 

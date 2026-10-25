@@ -1323,3 +1323,34 @@ unavailable in this container because `git ls-remote` reports
 not launched or awaited (quota exhausted). Next agent-safe scope remains
 running/fixing the complete real-source host suites in an accessible
 checkout, followed by separate MANUAL physical evidence.
+
+## WP-1-02 — GPX journal ctime revalidation (2026-10-25)
+
+**PARTIAL.** A single-link unfinished journal is now rejected with BUSY if
+its ctime changes while its semantic probe runs, or between the owner's
+read-only snapshot and explicit recovery or clean continuation. Earlier
+comparisons covered inode, length and mtime but not an in-place edit that
+preserves length and restores mtime. The snapshot now includes ctime seconds
+and nanoseconds; two committed deterministic host regressions exercise probe,
+publication and continuation rejection without authorizing any phone write.
+
+**Host evidence actually executed:** the patched production
+`src/spica_record_recovery.c` was fetched from GitHub, with source Git blob
+SHA verified as `ffee3e94a6eaeba65b1e9f8ff15ea670f1b453db`, and compiled
+and run against isolated POSIX stubs of the record probe, publisher, summary
+and dependency declarations: GCC C99 PASS; Clang C99 PASS; separate Clang
+AddressSanitizer PASS; separate Clang UndefinedBehaviorSanitizer PASS;
+`clang --analyze` PASS. A deterministic ctime mutation preserving original
+inode/size/mtime failed as expected against the *original* GitHub source
+(`8b09dcf2b344acf3203f2d976ef8a1033edc6eb9`), and passed with the fix.
+This is real-implementation isolated host evidence, **not** an integrated
+repository suite: the committed regression tests have not been run here.
+
+**Pending:** `make -C apps/bike/record test`, `make -C apps/bike/record
+integration`, repository `make check` (private checkout blocked because
+github.com DNS is unavailable in the container); no Actions (capacity
+exhausted); no ARM cross-build, GT-I5700 physical tests, microSD durability,
+power-loss, flash, install or recovery evidence. ctime is not a content hash,
+and non-cooperating writers remain outside the advisory-lock guarantee.
+Continue WP-1-02 with full real-module integrated host tests when checkout
+access is restored, then keep physical acceptance MANUAL.

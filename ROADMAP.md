@@ -1134,3 +1134,37 @@ No autonomous change may weaken the no-flash/no-destructive safeguards.
 `WP-0B-06 — Battery/power state contract` is complete in repository/host-test scope on merge. GT-I5700 battery/charging/backlight binding and runtime measurements remain MANUAL under later bring-up/target-adapter packages.
 
 The next unresolved physical package is `WP-0A-07` and remains MANUAL. The autonomous runner must not flash the phone.
+
+## WP-1-02 — Restart/recovery snapshot ctime guard (2026-10-25)
+
+Status: **PARTIAL**. The read-only GPX journal inspection previously compared
+inode, size and mtime before/after its semantic probe, and restart/recovery
+authorization compared those same metadata fields. A same-inode modification
+could preserve the size and restore mtime, making a stale owner approval appear
+unchanged. Inspection now also compares POSIX ctime (seconds and nanoseconds)
+before/after probing; its published snapshot carries ctime; explicit recovery
+and clean-EOF continuation refuse stale ctime with `SPICA_STORE_BUSY`.
+No implicit repair, reauthorization, truncation or target hardware assumptions
+were added. The new host regressions cover a ctime-only change during probe,
+after owner inspection before recovered publication, and before clean restart.
+
+**Executed:** strict GCC C99 and Clang C99 builds/runs of the exact GitHub
+production `spica_record_recovery.c` (blob
+`ffee3e94a6eaeba65b1e9f8ff15ea670f1b453db`) in an isolated POSIX host
+fixture with contract-compatible declaration shims and mocked semantic
+probe/publisher/summary dependencies: PASS. Separate Clang ASan and UBSan
+builds/runs: PASS; `clang --analyze`: PASS. The deterministic ctime change
+fixture failed as expected against the original GitHub source (blob
+`8b09dcf2b344acf3203f2d976ef8a1033edc6eb9`), then passed with the
+patched module. These checks are **not** a run of the committed complete
+`test_recovery.c` or `test_startup.c` suites.
+
+**Not executed:** full repository `make check`, record `make test` and
+`make integration` (the execution container cannot resolve github.com for
+the complete private checkout), Actions (exhausted quota; intentionally
+skipped), ARM cross-build, real GT-I5700/microSD/power-cut and
+installation/recovery tests. ctime is a conservative change detector, not a
+cryptographic content seal or defense against non-cooperating writers. Next
+agent-safe scope remains obtaining a complete checkout and running/fixing
+the real linked host record/GPX/SpicaBike integration; physical acceptance
+remains MANUAL.
