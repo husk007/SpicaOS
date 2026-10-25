@@ -1640,3 +1640,32 @@ Full `make -C apps/bike/record test`, `integration`, root `make check`,
 ARM cross-build and phone/microSD power-loss evidence remain **NOT RUN**:
 the container still cannot resolve github.com for full checkout.
 GitHub Actions skipped (quota exhausted). No GT-I5700 device operation.
+
+## WP-1-02 — Host exporter source snapshot consistency (2026-10-25)
+
+**PARTIAL.** The read-only Python SRL1 exporter now refuses stale output
+when its source is modified during record inspection, replaced or removed
+after decoding, or appended to while the output is being staged. The
+inspection compares the held file descriptor and pathname, including
+device/inode, size, file type/link count, mtime and ctime, then rechecks
+before the no-clobber GPX publication. Failure leaves the source unchanged
+by the exporter and removes only its own staging file; no repair/retry or
+automatic recovery is authorized. These metadata guards do not lock out
+non-cooperating writers or provide a cryptographic content seal.
+
+**Executed in an isolated exact-source host reconstruction:** the modified
+`scripts/gpx_journal.py` matches its GitHub branch blob; the two existing
+test files match their original main blob SHAs, and the five new regression
+cases match the new branch blob. Python 3.13 unittest discovery:
+**20/20 PASS**; `python3 -X dev` unittest: **20/20 PASS**;
+`py_compile` on the three test modules and exporter: **PASS**;
+`bash -n scripts/check.sh`: **PASS**. A full checked-out repository
+was unavailable due to `github.com` DNS failure, so real linked
+record/storage/GPX tests and root `make check` were **NOT RUN**.
+GitHub Actions intentionally skipped (quota exhausted).
+ARM cross-build, microSD power-loss, physical GT-I5700 and
+installation/recovery evidence remain MANUAL.
+
+Next agent-actionable scope: run and repair real-source
+`make -C apps/bike/record test`, `integration` and root `make check`
+on an accessible complete checkout; WP-1-02 stays PARTIAL.

@@ -1412,3 +1412,32 @@ GitHub Actions intentionally not run (exhausted quota).
 Next agent-actionable WP-1-02 scope: obtain a complete repository checkout,
 run and fix `make -C apps/bike/record test`, `integration`, and root
 `make check`. Physical and recovery evidence remains MANUAL.
+
+## WP-1-02 — Host SRL1 source-snapshot validation (2026-10-25)
+
+Status: **PARTIAL**. The host-only GPX journal exporter now records
+the source regular file's device/inode, size, mode/link count, mtime
+and ctime before reading, revalidates the open descriptor and the
+pathname after reading, and checks the original source again after the
+GPX staging fsync just before no-clobber publication. Modified, moved
+or substituted journals are rejected; the exporter never deletes or
+repairs the source. The metadata guard is conservative evidence only
+and cannot make a non-cooperating filesystem writer transactional.
+
+Deterministic tests cover successful unchanged publication, in-place
+modification with restored mtime, inode/name substitution after
+decoding, appended source data during staging fsync, and source removal.
+**Executed:** the exact changed Python source and existing upstream
+test blobs with the new fixture in an isolated host reconstruction:
+`unittest discover` **20/20 PASS**, `python3 -X dev` **20/20 PASS**,
+`py_compile` **PASS** and `bash -n scripts/check.sh` **PASS**.
+Registration in `scripts/check.sh` is committed. These are Python host
+tests, not linked C source or physical device evidence.
+
+**Not executed:** package C `make test`/`integration`, full root
+`make check`, ARM cross-build, physical GT-I5700 or microSD
+power-cut tests (private full checkout still unavailable due
+`github.com` DNS failure). GitHub Actions deliberately not run
+(exhausted quota). Next agent-safe work remains obtaining a complete
+checkout to run/fix real linked GPX, recorder, storage and SpicaBike
+checks; physical acceptance stays MANUAL.
