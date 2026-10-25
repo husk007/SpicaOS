@@ -85,12 +85,32 @@ static bool same_gpx_source(const struct stat *a, const struct stat *b)
            a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
 }
 
+/* The pending sidecar must remain our own single-link regular inode. The
+ * parent directory is caller-owned; this narrows non-cooperating swaps, not
+ * an adversarial final check/use race. */
+static bool same_pending(const struct stat *held, const struct stat *named)
+{
+    return S_ISREG(held->st_mode) && S_ISREG(named->st_mode) &&
+           held->st_nlink == 1 && named->st_nlink == 1 &&
+           held->st_dev == named->st_dev && held->st_ino == named->st_ino;
+}
+
+static bool same_pending_contents(const struct stat *staged,
+                                  const struct stat *current)
+{
+    return staged->st_size == current->st_size &&
+           staged->st_mtim.tv_sec == current->st_mtim.tv_sec &&
+           staged->st_mtim.tv_nsec == current->st_mtim.tv_nsec &&
+           staged->st_ctim.tv_sec == current->st_ctim.tv_sec &&
+           staged->st_ctim.tv_nsec == current->st_ctim.tv_nsec;
+}
+
 static spica_store_status_t save_summary(
     int dirfd, const char *gpx_name, const char *summary_name,
     const spica_record_publish_info_t *publication,
     const spica_ride_metrics_t *finished_metrics, bool continued)
 {
-    struct stat dir, file, dest, current;
+    struct stat dir, file, dest, current, staged, named_pending;
     char pending[SPICA_STORE_MAX_NAME + 12u];
     char payload[SUMMARY_CAP];
     size_t length;
@@ -168,6 +188,9 @@ static spica_store_status_t save_summary(
     r = write_all(fd, payload, length);
     if (r.code != SPICA_STORE_OK) goto done;
     if (fsync(fd) < 0) { r = spica_store_from_errno(errno); goto done; }
+    if (fstat(fd, &staged) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
     if (fstatat(dirfd, gpx_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }
@@ -176,6 +199,18 @@ static spica_store_status_t save_summary(
     }
     if (!same_gpx_source(&file, &current) ||
         !same_gpx_source(&file, &dest)) {
+        r = result(SPICA_STORE_BUSY, 0); goto done;
+    }
+    /* Recheck both the pending name and its content snapshot immediately
+     * before publishing. A symlink substitution or in-place append after
+     * fsync must not become the published ride summary. */
+    if (fstat(fd, &current) < 0 ||
+        fstatat(dirfd, pending, &named_pending, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_pending(&staged, &current) ||
+        !same_pending(&current, &named_pending) ||
+        !same_pending_contents(&staged, &current)) {
         r = result(SPICA_STORE_BUSY, 0); goto done;
     }
     if (linkat(dirfd, pending, dirfd, summary_name, 0) < 0) {
@@ -194,14 +229,21 @@ static spica_store_status_t save_summary(
     }
     r = result(SPICA_STORE_OK, 0);
 done:
+    /* Keep the descriptor open while deciding whether a pending name is
+     * ours to remove. Never unlink somebody else's replacement. */
+    if (created && !linked) {
+        struct stat held_pending, path_pending;
+        if (fd >= 0 && fstat(fd, &held_pending) == 0 &&
+            fstatat(dirfd, pending, &path_pending, AT_SYMLINK_NOFOLLOW) == 0 &&
+            same_pending(&held_pending, &path_pending)) {
+            if (unlinkat(dirfd, pending, 0) < 0 || fsync(dirfd) < 0)
+                r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+        }
+    }
     if (fd >= 0 && close(fd) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
     if (source >= 0 && close(source) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
-    if (created && !linked) {
-        if (unlinkat(dirfd, pending, 0) < 0 || fsync(dirfd) < 0)
-            r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
-    }
     return r;
 }
 
