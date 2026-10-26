@@ -982,3 +982,15 @@ unmodified probe failed the new torn-tail regression. The real linked
 package target, full repository `make check`, cross-build and physical
 GT-I5700/microSD checks **were not run**, because private GitHub checkout
 is inaccessible in the isolated container. Actions were not used (quota).
+
+## Post-publication close failures (WP-1-02 host regression)
+
+GPX publication and ride-summary sidecars use no-clobber hard-link publication.
+Once the destination link exists, any later close error is reported as
+`SPICA_STORE_DURABILITY_UNKNOWN` (preserving the OS errno), even if file and
+directory fsync calls already succeeded. The destination may already exist:
+**inspect it and its journal/source before any retry**, rather than treating
+the late error as a pre-publication I/O failure. Errors before the successful
+link retain their existing statuses. This is not physical microSD durability
+evidence. `tests/test_postlink_close_fault.c` injects failures on each of the
+two final closes after a successful link for both the GPX and summary writers.
