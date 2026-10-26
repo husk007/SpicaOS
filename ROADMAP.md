@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Startup hand-off consistency guard (2026-10-26): after an approved NEW or
+CONTINUE, the runtime now exposes RECORDING only when the delegated owner
+is ACTIVE and the storage status is OK. A contradictory apparent success
+is returned as IO, with original storage diagnostics retained, and the
+one-shot runtime is latched FAILED (no automatic second start). A mock-owner
+regression covers both start paths and state/storage contradictions; an
+isolated eight-combination C99 policy test passed GCC, Clang, UBSan and Clang
+static analysis. The committed in-repo test, linked suite and root make check
+remain unexecuted because the complete private checkout is unavailable (DNS).
+No GitHub Actions, ARM cross-build, GT-I5700 or microSD physical evidence.
+WP-1-02 remains PARTIAL.
+
+
 Host Makefile cleanup on build failure (2026-10-26): the record
 package's `test` and `integration` targets now wrap every compiler/test
 command in an EXIT cleanup, including early compiler errors that formerly
