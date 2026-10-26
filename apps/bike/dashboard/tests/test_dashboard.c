@@ -54,6 +54,7 @@ int main(void)
     spica_dashboard_config_t cfg = spica_dashboard_default_config();
     spica_dashboard_data_t s = {0};
     s.state = SPICA_DASH_RECORDING;
+    s.metrics_available = true;
     s.gps_fix_available = true;
     s.full_trip_metrics = true;
     s.battery_percent_available = true;
@@ -89,6 +90,25 @@ int main(void)
     cfg = spica_dashboard_default_config();
     canvas.width = 319;
     assert(!spica_dashboard_render(&canvas, &s, &cfg));
+    canvas.width = 320;
+    s.metrics_available = false;
+    s.state = SPICA_DASH_RECOVERED;
+    reset();
+    assert(spica_dashboard_render(&canvas, &s, &cfg));
+    assert(has("NO RIDE METRICS") && has("GPX RECOVERED") && has("SAVED"));
+    assert(has("--.-") && has("--:--"));
+    s.state = SPICA_DASH_INTERRUPTED;
+    reset();
+    assert(spica_dashboard_render(&canvas, &s, &cfg));
+    assert(has("JOURNAL KEPT") && has("HALT") && has("NO RIDE METRICS"));
+    s.state = SPICA_DASH_READY;
+    reset();
+    assert(spica_dashboard_render(&canvas, &s, &cfg));
+    assert(has("READY") && has("NO RIDE METRICS"));
+    s.state = SPICA_DASH_FAILED;
+    reset();
+    assert(spica_dashboard_render(&canvas, &s, &cfg));
+    assert(has("CHECK RIDE FILES") && has("NO RIDE METRICS"));
     puts("Spica dashboard host contract fixture: PASS");
     return 0;
 }
