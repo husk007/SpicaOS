@@ -1051,3 +1051,19 @@ module tests passed, including the existing no-clobber and error cases.
 host evidence for these files only, **not** a complete repository `make check`,
 recorder C integration test, ARM cross-build, actual microSD crash test or
 physical GT-I5700 proof. GitHub Actions were not used (exhausted quota).
+
+## Host service-loop terminal STOP/TICK result contract (2026-10-26)
+
+A ride-runtime fault is terminal even if a STOP/TICK implementation returns
+`SPICA_OK` or `SPICA_ERR_AGAIN` after setting its state to
+`SPICA_RUNTIME_FAILED`. The synchronous service loop reports
+`SPICA_ERR_IO` and latches further event/GPS polling. The result is
+not a successful stop or a harmless clock tick, and the caller must not
+blindly retry a GPX write. A normal STOP finishing in COMPLETE and a
+normal still-recording TICK retain their previous semantics.
+
+The service-loop fixture now injects both benign-looking results at both
+boundaries. The committed fixture and real module are pending an integrated
+host execution; only a smaller C99 policy reproduction passed local
+GCC/Clang/ASan/UBSan/analyzer checks. No physical phone or storage durability
+evidence is implied.

@@ -137,6 +137,12 @@ static spica_result_t accept_input(spica_record_service_loop_t *loop,
         event->action == SPICA_INPUT_START_STOP) {
         spica_owner_result_t owner = spica_record_runtime_stop(
             &loop->flow->runtime, now_ms);
+        /* A terminal owner must never be mistaken for a harmless no-op
+         * because it returned OK/AGAIN while entering FAILED. A prior GPX
+         * mutation may have occurred: refuse further event dispatch. */
+        if (loop->flow->runtime.state == SPICA_RUNTIME_FAILED &&
+            (owner.code == SPICA_OK || owner.code == SPICA_ERR_AGAIN))
+            return SPICA_ERR_IO;
         return owner.code;
     }
     return SPICA_ERR_AGAIN;
@@ -214,10 +220,12 @@ spica_result_t spica_record_service_loop_step(
         }
         if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING) {
             owner = spica_record_runtime_tick(&loop->flow->runtime, now_ms);
-            if (owner.code != SPICA_OK && owner.code != SPICA_ERR_AGAIN) {
+            if (loop->flow->runtime.state == SPICA_RUNTIME_FAILED ||
+                (owner.code != SPICA_OK && owner.code != SPICA_ERR_AGAIN)) {
                 (void)show_if_changed(loop);
                 loop->faulted = true;
-                return owner.code;
+                return (owner.code == SPICA_OK || owner.code == SPICA_ERR_AGAIN) ?
+                       SPICA_ERR_IO : owner.code;
             }
             processed = true;
         }

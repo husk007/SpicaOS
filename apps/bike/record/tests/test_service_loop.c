@@ -8,9 +8,9 @@ static uint16_t pixels[320u * 480u];
 static unsigned frames, navigation, confirmations, confirm_releases, stops, fixes, ticks, calls, service_starts, service_stops;
 static bool writable, display_works, gps_ready;
 static bool gps_fails, runtime_fail_on_fix, interrupt_fails, unavailable_on_dispatch;
-static bool startup_fails;
+static bool startup_fails, runtime_fail_on_tick, runtime_fail_on_stop;
 static unsigned interruptions;
-static spica_result_t next_fix_result;
+static spica_result_t next_fix_result, next_tick_result, next_stop_result;
 static uint64_t now_ms;
 static spica_input_event_t events[32];
 static unsigned event_count, event_index;
@@ -76,8 +76,9 @@ spica_owner_result_t spica_record_runtime_stop(spica_record_runtime_t *r,uint64_
 {
     assert(t == now_ms);
     ++stops;
-    r->state = SPICA_RUNTIME_COMPLETE;
-    return (spica_owner_result_t){.code=SPICA_OK};
+    r->state = runtime_fail_on_stop ? SPICA_RUNTIME_FAILED :
+                                      SPICA_RUNTIME_COMPLETE;
+    return (spica_owner_result_t){.code=next_stop_result};
 }
 spica_owner_result_t spica_record_runtime_fix(spica_record_runtime_t *r,
     const spica_gps_fix_t *f,uint64_t t)
@@ -95,7 +96,8 @@ spica_owner_result_t spica_record_runtime_tick(spica_record_runtime_t *r,uint64_
 {
     assert(r->state == SPICA_RUNTIME_RECORDING && t == now_ms);
     ++ticks;
-    return (spica_owner_result_t){.code=SPICA_OK};
+    if (runtime_fail_on_tick) r->state = SPICA_RUNTIME_FAILED;
+    return (spica_owner_result_t){.code=next_tick_result};
 }
 
 spica_owner_result_t spica_record_runtime_interrupt(spica_record_runtime_t *r)
@@ -192,8 +194,8 @@ static void initialize(void)
     gps_ready = gps_fails = runtime_fail_on_fix = interrupt_fails = false;
     interruptions = 0u;
     unavailable_on_dispatch = false;
-    startup_fails = false;
-    next_fix_result = SPICA_OK;
+    startup_fails = runtime_fail_on_tick = runtime_fail_on_stop = false;
+    next_fix_result = next_tick_result = next_stop_result = SPICA_OK;
     now_ms = 1000u;
     services.clock.ctx = &flow;
     services.clock.monotonic_ms = clock_read;
@@ -440,6 +442,62 @@ static void test_fix_error_is_not_masked(void)
     stop_safely();
 }
 
+/* Even if a delegated stop/tick unexpectedly reports OK or AGAIN while
+ * transitioning to FAILED, the service loop must latch the terminal state.
+ * Otherwise a fault could be reported as a successful stop or healthy tick. */
+static void test_tick_stop_terminal_state_cannot_be_masked(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    runtime_fail_on_tick = true;
+    next_tick_result = SPICA_OK;
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_FAILED &&
+           ticks == 1u && fixes == 0u);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    assert(ticks == 1u);
+    stop_safely();
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    runtime_fail_on_tick = true;
+    next_tick_result = SPICA_ERR_AGAIN;
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_FAILED &&
+           ticks == 1u);
+    stop_safely();
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    runtime_fail_on_stop = true;
+    next_stop_result = SPICA_OK;
+    enqueue(SPICA_INPUT_START_STOP, true, false);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_FAILED &&
+           stops == 1u && ticks == 0u);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_INVALID);
+    assert(stops == 1u);
+    stop_safely();
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    runtime_fail_on_stop = true;
+    next_stop_result = SPICA_ERR_AGAIN;
+    enqueue(SPICA_INPUT_START_STOP, true, false);
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_FAILED &&
+           stops == 1u);
+    stop_safely();
+}
+
 /* A service fault must not force an abandoned live journal. The caller may
  * explicitly close it once, without a footer or a surprise retry. A failed
  * close and a post-close display failure remain distinguishable by state. */
@@ -611,6 +669,7 @@ int main(void)
     test_runtime_io_halts_and_no_retry();
     test_queued_input_uses_service_clock();
     test_fix_error_is_not_masked();
+    test_tick_stop_terminal_state_cannot_be_masked();
     test_explicit_interrupt_after_service_fault();
     test_guarded_service_teardown();
     test_reentrant_start_preserves_owner();

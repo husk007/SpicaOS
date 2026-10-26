@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host service-loop terminal result guard (2026-10-26): the synchronous
+SpicaBike loop now treats a ride-runtime STOP or periodic TICK that
+reports an innocuous OK/AGAIN while transitioning into FAILED as an
+I/O fault. The error is latched before another GPS/input poll; a completed
+or failed ride is not silently treated as a running one. Added four
+deterministic synthetic owner-state regressions to the service-loop fixture.
+An isolated C99 transition-policy harness passed GCC/Clang, ASan, UBSan and
+Clang analysis; the full in-repository fixture, actual linked modules and
+`make check` could not be run without a complete private checkout (GitHub
+DNS unavailable). GitHub Actions skipped (quota); ARM and phone evidence
+remain MANUAL. WP remains PARTIAL.
+
 Host-only subpackage (2026-10-26): after an ambiguous `os.link` error,
 the read-only SRL1 exporter checks whether the new GPX name already aliases
 its staged inode and reports `PublicationUncertain` instead of implying a
