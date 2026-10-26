@@ -1938,12 +1938,15 @@ output did not prevent bytes in an already-dirty file from changing midway.
 Such changes now fail POSTCHECK/OVERALL. The fingerprint does not follow
 symlinks or claim any hardware/storage durability evidence.
 
-**Actually executed:** a standalone real-Git regression reproduced an
-unchanged porcelain status despite changed tracked contents; the proposed
-fingerprint was exercised against stable sources, tracked and untracked
-content edits and symlink target changes (PASS). The committed mock-verifier
-fixture has two new same-status rewrite cases but was **not executed here**
-against a complete repository checkout. Real linked record/SpicaBike suites,
+**Actually executed:** a standalone real-Git regression reproduced unchanged
+porcelain status despite changed tracked bytes; fingerprint checks covered
+stable sources, tracked/untracked edits and symlink target changes (PASS).
+The branch's exact, Git-blob-SHA-matched verifier script passed `bash -n` and
+four isolated real-Git reporter scenarios with stubbed `make`: clean PASS,
+same-status tracked/untracked mutations correctly FAIL, and a simulated
+integration error correctly FAIL. The in-repo mock-verifier fixture has two
+new rewrite cases but has **not** itself run from a full checkout. Linked
+real-source record/SpicaBike suites,
 root `make check`, cross-build and physical GT-I5700/microSD power-cut remain
 unexecuted or MANUAL as applicable. Container networking still prevents
 a private GitHub checkout. GitHub Actions were intentionally not run (quota).
