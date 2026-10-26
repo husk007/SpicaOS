@@ -72,16 +72,22 @@ LIVE_INTEGRATION_SOURCES := $(INTEGRATION_CORE_SOURCES) \
 	../render/src/spica_render.c ../services/src/spica_services.c \
 	../services/sim/spica_sim.c tests/test_live_integration.c
 
-.PHONY: test integration clean
+.PHONY: test integration clean _integration_run _test_run
 
 # Targeted real-source replay for faster fault/regression diagnosis on a
 # complete host checkout; no mocked in-project record dependencies.
 integration: clean
+	@set -eu; trap '$(MAKE) --no-print-directory clean >/dev/null' EXIT; $(MAKE) --no-print-directory _integration_run
+
+_integration_run:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(INTEGRATION_SOURCES) $(LDLIBS) -o $(INTEGRATION_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIVE_INTEGRATION_CPPFLAGS) $(LIVE_INTEGRATION_SOURCES) $(LDLIBS) -o $(LIVE_INTEGRATION_BIN)
 	@set -e; trap 'rm -f $(INTEGRATION_BIN) $(LIVE_INTEGRATION_BIN)' EXIT; ./$(INTEGRATION_BIN); ./$(LIVE_INTEGRATION_BIN)
 
 test: clean
+	@set -eu; trap '$(MAKE) --no-print-directory clean >/dev/null' EXIT; $(MAKE) --no-print-directory _test_run
+
+_test_run:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(SOURCES) $(LDLIBS) -o $(TEST_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(PROBE_SOURCES) -Wl,--wrap=read $(LDLIBS) -o $(PROBE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PROBE_CLOSE_FAULT_SOURCES) -Wl,--wrap=close $(LDLIBS) -o $(PROBE_CLOSE_FAULT_BIN)

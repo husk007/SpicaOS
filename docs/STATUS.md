@@ -2459,3 +2459,34 @@ an independent WP-1-03 host-only scope.
 caller-owned device-neutral UI state machine and run true linked tests once
 the checkout can be accessed. Physical key mapping and framebuffer drivers
 remain gated by actual device bring-up evidence, never guessed.
+
+## WP-1-02 — Host Makefile failure cleanup (2026-10-26)
+
+**PARTIAL.** The record package now wraps the **entire** `make -C
+apps/bike/record test` and `integration` recipes in an EXIT cleanup,
+including compiler failures before test execution. A failed compiler cannot
+leave an earlier hidden `tests/.spica-*` binary in the checkout. Both
+targets retain nonzero exit codes on failure. Root `make check` invokes
+`tests/test_record_make_cleanup.sh` before compiling the real record suite.
+
+**Executed host evidence:** reconstructed the exact branch Makefile and
+test script byte-for-byte (Git blob SHA matching GitHub), checked the Bash
+fixture with `bash -n`, and ran the four GNU Make fixture cases using a
+mock compiler: successful `integration`, failed second integration
+compile, successful `test`, and failed third test compile — all PASS.
+The fixture asserts no hidden test executables remain and an unrelated
+sentinel survives. Repeating it against the former Makefile reliably FAILS
+because `.spica-integration-test` remains after an interrupted build;
+restoring the branch Makefile passes. `make -n integration` also displayed
+the expected guarded compile/run commands. These checks execute the real
+Makefile but **do not compile/link or run actual C modules**; their test
+executables are mock shell scripts.
+
+**Not executed:** real-source record/ride/GPX/storage integration, root
+`make check`, ARM cross-build, or physical GT-I5700/microSD power-loss
+acceptance. Private repository checkout still fails `github.com` DNS
+resolution in the host container. GitHub Actions intentionally skipped due
+to exhausted quota. No device operation occurred. Next: run the actual
+`make -C apps/bike/record integration`, `test` and root `make check`
+on a complete checkout, fix any real-source failures, and then reassess
+repository-side WP-1-02 completion. Device/recovery acceptance stays MANUAL.
