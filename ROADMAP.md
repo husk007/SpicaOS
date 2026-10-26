@@ -216,6 +216,26 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline, committed-source verification hand-off (2026-10-27): added
+`scripts/export-wp-1-02-source-bundle.sh` to package only tracked HEAD
+contents via deterministic Git archive/gzip, embed the Git commit ID and
+publish a SHA-256 manifest without overwriting an existing bundle.
+A dirty tracked checkout is rejected; untracked files, .git and generated
+outputs are never exported. `tests/test_export_wp_1_02_source_bundle.sh`
+is wired into root `make check` and uses a disposable local Git fixture
+to test archive identity, byte-for-byte repeatability, exclusions, staged
+and unstaged edits, checksum validation, and no-clobber refusal.
+**Actually executed:** Bash syntax checks and the standalone local-Git
+fixture PASS. These are *host tooling* tests, not recorder/GPX/storage
+integration evidence. A complete private checkout is still unavailable
+inside this execution container, so real `make -C apps/bike/record test`,
+`integration` and root `make check` remain NOT RUN. Transfer the archive
+from an owner-controlled clean checkout to an offline Linux host to perform
+those checks and retain their results. GitHub Actions skipped (quota);
+ARM, GT-I5700 and microSD durability remain unverified/MANUAL. This is a
+coherent verification-enabling subpackage, **WP-1-02 remains PARTIAL**.
+
+
 Runtime storage-fault propagation (2026-10-26): during a live ride,
 non-OK storage results now fail closed even when a delegated owner returns
 AGAIN/END/UNAVAILABLE/INVALID; INVALID/INVALID from GPS validation remains
