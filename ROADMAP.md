@@ -216,6 +216,15 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host-only subpackage (2026-10-26): after an ambiguous `os.link` error,
+the read-only SRL1 exporter checks whether the new GPX name already aliases
+its staged inode and reports `PublicationUncertain` instead of implying a
+safe retry. Pending cleanup, no-clobber, and pre-link error behavior retain
+separate regression cases. Four isolated Python host policy tests PASS;
+committed in-repo tests, complete `make check`, and cross-module integration
+still require a full checkout. WP remains PARTIAL; ARM/device durability is
+separate MANUAL evidence.
+
 Scope:
 - GPX track points from accepted GPS fixes,
 - periodic flush/checkpoint behavior,
