@@ -14,6 +14,15 @@ static spica_owner_result_t invalid_owner(void)
     return r;
 }
 
+/* A real storage fault cannot be disguised as a benign event. A rejected
+ * GPS sample's INVALID/INVALID pair is the sole nonterminal exception. */
+static bool storage_fault(spica_owner_result_t result)
+{
+    return result.storage.code != SPICA_STORE_OK &&
+           !(result.code == SPICA_ERR_INVALID &&
+             result.storage.code == SPICA_STORE_INVALID);
+}
+
 /* A successful delegated start is safe to expose as RECORDING only if the
  * owner is actually ACTIVE and its storage result is unambiguously OK.
  * An inconsistent status may follow a journal mutation; do not retry or
@@ -21,9 +30,13 @@ static spica_owner_result_t invalid_owner(void)
 static spica_owner_result_t startup_live_result(
     spica_record_runtime_t *runtime, spica_owner_result_t result)
 {
-    if (result.code == SPICA_OK &&
-        (runtime->owner.state != SPICA_OWNER_ACTIVE ||
-         result.storage.code != SPICA_STORE_OK))
+    if ((result.code == SPICA_OK &&
+         (runtime->owner.state != SPICA_OWNER_ACTIVE ||
+          result.storage.code != SPICA_STORE_OK)) ||
+        (result.code != SPICA_OK && result.code != SPICA_ERR_IO &&
+         (runtime->owner.state == SPICA_OWNER_ACTIVE ||
+          runtime->owner.state == SPICA_OWNER_FAILED ||
+          storage_fault(result))))
         result.code = SPICA_ERR_IO;
     runtime->state = result.code == SPICA_OK ? SPICA_RUNTIME_RECORDING :
                                            SPICA_RUNTIME_FAILED;
@@ -141,7 +154,7 @@ static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
     bool terminal = runtime->owner.state == SPICA_OWNER_COMPLETE ||
                     runtime->owner.state == SPICA_OWNER_INTERRUPTED;
     if (result.code == SPICA_ERR_IO ||
-        result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN ||
+        storage_fault(result) ||
         runtime->owner.state == SPICA_OWNER_FAILED ||
         /* No operation may claim OK with an inconsistent owner/storage. */
         (result.code == SPICA_OK &&

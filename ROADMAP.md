@@ -216,6 +216,17 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Runtime storage-fault propagation (2026-10-26): during a live ride,
+non-OK storage results now fail closed even when a delegated owner returns
+AGAIN/END/UNAVAILABLE/INVALID; INVALID/INVALID from GPS validation remains
+nonterminal. NEW/CONTINUE with a deceptively benign result plus an ACTIVE or
+FAILED owner or storage fault also returns IO without retry, preserving
+storage diagnostics. Added 24 startup and 36 live mock-contract regressions;
+the in-repository tests are unexecuted pending full private checkout. A
+separate 58-assertion C99 policy model passed GCC/Clang, ASan/UBSan and Clang
+analysis. GitHub Actions skipped (quota); no ARM/GT-I5700/microSD evidence.
+WP-1-02 remains PARTIAL, next: real-source integration and root make check.
+
 Runtime terminal-owner consistency (2026-10-26): runtime events
 now accept an OK return only when storage is OK and the delegated owner is
 ACTIVE for FIX/TICK/PAUSE/RESUME, COMPLETE for STOP, or INTERRUPTED for
