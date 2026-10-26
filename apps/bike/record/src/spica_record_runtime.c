@@ -22,6 +22,36 @@ void spica_record_runtime_init(spica_record_runtime_t *runtime)
     spica_ride_owner_init(&runtime->owner);
 }
 
+/* Read-only hand-off to a future SpicaBike data page. A failed runtime or
+ * repaired GPX has no safely attributable ride-engine odometry, and a live
+ * instance is not evidence of a durable summary. Do not invent old-session
+ * statistics after explicit journal continuation. */
+bool spica_record_runtime_metrics_snapshot(
+    const spica_record_runtime_t *runtime, spica_record_metrics_snapshot_t *out)
+{
+    const spica_ride_metrics_t *metrics;
+    bool complete;
+    if (!out) return false;
+    memset(out, 0, sizeof(*out));
+    if (!runtime) return false;
+    complete = runtime->state == SPICA_RUNTIME_COMPLETE;
+    if (complete) {
+        if (runtime->owner.state != SPICA_OWNER_COMPLETE) return false;
+    } else if (runtime->state != SPICA_RUNTIME_RECORDING ||
+               runtime->owner.state != SPICA_OWNER_ACTIVE) {
+        return false;
+    }
+    metrics = &runtime->owner.ride.metrics;
+    if (complete ? metrics->state != SPICA_RIDE_STOPPED :
+                   (metrics->state != SPICA_RIDE_RECORDING &&
+                    metrics->state != SPICA_RIDE_PAUSED))
+        return false;
+    out->metrics = *metrics;
+    out->full_trip_metrics = runtime->owner.full_trip_metrics;
+    out->published = complete;
+    return true;
+}
+
 spica_store_status_t spica_record_runtime_scan(spica_record_runtime_t *runtime,
                                                  int dirfd, const char *journal)
 {

@@ -403,3 +403,17 @@ values are explicitly labeled SESSION ONLY: previous odometry remains
 unknown. The separate startup/recovery screen is not replaced. Full
 multi-page selection, service-backed metric snapshots, target bindings
 and physical daylight evaluation remain outside this safe subpackage.
+
+
+## Read-only ride telemetry boundary (WP-1-02 partial, 2026-10-26)
+
+The recorder runtime offers `spica_record_runtime_metrics_snapshot` as a
+non-mutating in-memory hand-off for a future SpicaBike dashboard consumer.
+It returns values only for a consistent live ride (recording or paused) or
+a successfully completed stop (GPX and summary published). The snapshot
+keeps the origin flag for session-only continuation and separately marks
+successful publication; a live view is not a durable record. Read-only
+recovery, interrupted and failed runtime states provide no misleading trip
+statistics. Battery and fix-availability still require separate normalized
+service data. This is a host-only API, not a physical GT-I5700 display/GPS
+adapter, a cross-build or measured microSD durability result.

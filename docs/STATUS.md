@@ -2242,3 +2242,33 @@ unavailable to the local container (DNS/network). GitHub Actions deliberately
 skipped (quota). Next agent-safe WP-1-03 step: real-source linked verification
 and host ride-runtime snapshot/data-page integration when a complete checkout
 is accessible. WP-1-02 remains PARTIAL, unchanged by this UI subpackage.
+
+
+## WP-1-02 — Read-only ride metrics snapshot for future UI (2026-10-26)
+
+**PARTIAL.** Added `spica_record_runtime_metrics_snapshot` to copy a bounded
+in-memory ride-engine metrics value from the recorder runtime without I/O.
+The accessor accepts only consistent active RECORDING/PAUSED or completed
+STOPPED owner/runtime pairs, marks `published` only after successful
+GPX/summary finalization and preserves the `full_trip_metrics=false`
+provenance of explicitly continued sessions. Failed, recovered, interrupted,
+not-yet-started or contradictory states return false and clear the output.
+It does not infer previous-session metrics or storage durability.
+
+**Actually executed:** isolated, source-body-equivalent C99 snapshot contract
+harness with representative runtime/owner/ride type fields: GCC strict C99
+PASS; Clang strict C99 PASS; Clang AddressSanitizer PASS; Clang
+UndefinedBehaviorSanitizer PASS; Clang static analyzer PASS. This checks
+the new policy function with contract-equivalent declarations, **not** the
+committed in-repository mock test or full library linkage. The updated
+`test_runtime.c` fixture covers read-only observation, valid live and
+published data, resumed-session provenance, inconsistency rejection and
+output clearing; it is committed but **not claimed as executed**.
+
+**Not executed:** `make -C apps/bike/record test` or `integration`,
+root `make check`, cross-build and physical GT-I5700/microSD power-loss or
+installation/recovery tests. This runtime cannot clone the private repository
+because `github.com` DNS resolution fails. GitHub Actions intentionally
+unused (exhausted quota). Next: run and repair actual real-source suites and
+connect the validated read-only snapshot to WP-1-03 display presentation
+without guessing target-side hardware paths.

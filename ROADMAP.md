@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Read-only runtime metrics snapshot subpackage (2026-10-26): a bounded
+copy-out accessor now exposes live RECORDING/PAUSED and successfully finalized
+STOPPED ride-engine data without reading hardware or touching storage. It
+preserves the owner-provided full-trip/session-only provenance and distinguishes
+a completed GPX+summary publication from an in-memory live view. Recovered,
+interrupted, failed and inconsistent states fail closed with a cleared output;
+mock-runtime fixtures cover those states. An isolated contract-equivalent C99
+harness passed GCC, Clang, Clang ASan, UBSan and static analysis. The full
+in-repo mock fixture and linked integration remain unexecuted (private checkout
+DNS unavailable). No Actions, ARM, GT-I5700, microSD power-loss or installation
+evidence; WP-1-02 remains PARTIAL.
+
 Host service-loop terminal result guard (2026-10-26): the synchronous
 SpicaBike loop now treats a ride-runtime STOP or periodic TICK that
 reports an innocuous OK/AGAIN while transitioning into FAILED as an
