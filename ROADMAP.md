@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Runtime terminal-owner consistency (2026-10-26): runtime events
+now accept an OK return only when storage is OK and the delegated owner is
+ACTIVE for FIX/TICK/PAUSE/RESUME, COMPLETE for STOP, or INTERRUPTED for
+INTERRUPT. Unexpected terminal transitions or terminal errors are surfaced
+as IO and latch FAILED, avoiding false GPX publication and unsafe retry.
+A mock-owner fixture checks conflicting STOP/INTERRUPT success, unexpected
+FIX completion, terminal AGAIN, OK with READ_ONLY storage and preservation
+of benign rejected-GPS semantics. An isolated 13-case C99 policy harness
+passed GCC, Clang, ASan, UBSan and Clang analysis; **the committed suite
+and full linked integration were not run** because a private checkout
+cannot be obtained from the DNS-blocked container. Actions skipped (quota).
+ARM/physical GT-I5700/microSD evidence remains MANUAL; WP stays PARTIAL.
+
 Startup hand-off consistency guard (2026-10-26): after an approved NEW or
 CONTINUE, the runtime now exposes RECORDING only when the delegated owner
 is ACTIVE and the storage status is OK. A contradictory apparent success

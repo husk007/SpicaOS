@@ -135,11 +135,23 @@ spica_store_status_t spica_record_runtime_recover(
 /* A device-neutral UI/replay driver can handle a live ride through this
  * boundary without bypassing one-shot runtime state or hiding IO failures. */
 static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
-                                       spica_owner_result_t result)
+                                       spica_owner_result_t result,
+                                       spica_owner_state_t expected_owner)
 {
+    bool terminal = runtime->owner.state == SPICA_OWNER_COMPLETE ||
+                    runtime->owner.state == SPICA_OWNER_INTERRUPTED;
     if (result.code == SPICA_ERR_IO ||
         result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN ||
-        runtime->owner.state == SPICA_OWNER_FAILED) {
+        runtime->owner.state == SPICA_OWNER_FAILED ||
+        /* No operation may claim OK with an inconsistent owner/storage. */
+        (result.code == SPICA_OK &&
+         (result.storage.code != SPICA_STORE_OK ||
+          runtime->owner.state != expected_owner)) ||
+        /* A terminal owner with a conflicting return is not a safe END. */
+        (terminal &&
+         (result.code != SPICA_OK ||
+          result.storage.code != SPICA_STORE_OK ||
+          runtime->owner.state != expected_owner))) {
         runtime->state = SPICA_RUNTIME_FAILED;
         /* Any terminal owner or uncertain persistence outcome is an I/O
          * failure, including END/UNAVAILABLE. Never expose a benign queue
@@ -159,7 +171,8 @@ spica_owner_result_t spica_record_runtime_tick(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
-    return live_result(runtime, spica_ride_owner_tick(&runtime->owner, now_ms));
+    return live_result(runtime, spica_ride_owner_tick(&runtime->owner, now_ms),
+                       SPICA_OWNER_ACTIVE);
 }
 
 spica_owner_result_t spica_record_runtime_fix(
@@ -169,7 +182,8 @@ spica_owner_result_t spica_record_runtime_fix(
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING || !fix)
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_fix(&runtime->owner, fix,
-                                                     now_ms));
+                                                     now_ms),
+                       SPICA_OWNER_ACTIVE);
 }
 
 spica_owner_result_t spica_record_runtime_pause(
@@ -177,7 +191,8 @@ spica_owner_result_t spica_record_runtime_pause(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
-    return live_result(runtime, spica_ride_owner_pause(&runtime->owner, now_ms));
+    return live_result(runtime, spica_ride_owner_pause(&runtime->owner, now_ms),
+                       SPICA_OWNER_ACTIVE);
 }
 
 spica_owner_result_t spica_record_runtime_resume(
@@ -186,7 +201,8 @@ spica_owner_result_t spica_record_runtime_resume(
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_resume(&runtime->owner,
-                                                        now_ms));
+                                                        now_ms),
+                       SPICA_OWNER_ACTIVE);
 }
 
 spica_owner_result_t spica_record_runtime_stop(
@@ -194,7 +210,8 @@ spica_owner_result_t spica_record_runtime_stop(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
-    return live_result(runtime, spica_ride_owner_stop(&runtime->owner, now_ms));
+    return live_result(runtime, spica_ride_owner_stop(&runtime->owner, now_ms),
+                       SPICA_OWNER_COMPLETE);
 }
 
 spica_owner_result_t spica_record_runtime_interrupt(
@@ -202,5 +219,6 @@ spica_owner_result_t spica_record_runtime_interrupt(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
-    return live_result(runtime, spica_ride_owner_interrupt(&runtime->owner));
+    return live_result(runtime, spica_ride_owner_interrupt(&runtime->owner),
+                       SPICA_OWNER_INTERRUPTED);
 }
