@@ -2412,3 +2412,50 @@ power-cut and install/recovery remain MANUAL, not passed.
 storage/SpicaBike tests, fix any failures and reassess the repository-side
 WP-1-02 Definition of Done. Do not infer physical durability from host
 evidence.
+
+## WP-1-03 — Device-neutral live data pages and refresh presenter (2026-10-26)
+
+**PARTIAL.** Added `apps/bike/dashboard/include/spica_dashboard_loop.h`,
+`src/spica_dashboard_loop.c` and a deterministic mocked host fixture. This
+caller-driven adapter reads the real recorder's already-defined runtime
+snapshot through `spica_dashboard_from_runtime`, chooses one of three
+speed-first secondary-field layouts and presents RGB565 frames through
+`spica_display_service_t.present`. It does not take ownership of services
+or touch GPX/storage. Normalized logical PAGE_NEXT/PAGE_PREV events require
+fresh pressed edges (releases re-arm; repeats/held presses ignored).
+START_STOP and other ride-control actions remain for their owner.
+
+Only changed telemetry is eligible for redraw at 500 ms intervals; page,
+theme, ride state, lost/stale GPS, battery availability and charging warnings
+update immediately. An unchanged displayed snapshot is not repainted.
+The last-presented snapshot is committed only after successful display.present;
+render/display failure, inconsistent runtime snapshot, future event or
+monotonic rollback latches a presenter fault rather than retrying blindly.
+Continued journals retain their session-only provenance through the existing
+runtime adapter; no whole-trip metrics are invented.
+
+**Actually executed in this run:** GCC strict C99 host fixture PASS; Clang
+strict C99 PASS; separate Clang AddressSanitizer PASS and UndefinedBehaviorSanitizer
+PASS; Clang static analysis PASS. The fixture covers the initial data page,
+unchanged frames, telemetry throttle, immediate warnings, page edge/repeat/
+release behavior, sunlight toggle, delegation of START_STOP, future event,
+clock rollback, failed present without frame commit, failed render/snapshot
+and invalid framebuffer dimensions. Authored C/header/test file SHA-1 Git
+blob hashes were cross-checked with their GitHub branch objects. The
+locally executed fixture used contract-equivalent mocked dependencies,
+not the full in-repository header/dependency graph.
+
+**Not executed:** complete-checkout `make -C apps/bike/dashboard test`,
+linked recorder/render service loop, `make -C apps/bike/record integration`,
+root `make check`, ARM cross-build, and any real GT-I5700 screen, keys,
+power/GPS, microSD, install/recovery or power-loss test. The container
+cannot resolve/connect to GitHub for a private full checkout. GitHub Actions
+deliberately not run because the quota is exhausted. No phone action
+was performed. WP-1-02 remains independently PARTIAL awaiting full linked
+host test evidence; its unavailable complete checkout is why this run used
+an independent WP-1-03 host-only scope.
+
+**Next executable WP-1-03 sub-scope:** integrate the presenter with a
+caller-owned device-neutral UI state machine and run true linked tests once
+the checkout can be accessed. Physical key mapping and framebuffer drivers
+remain gated by actual device bring-up evidence, never guessed.
