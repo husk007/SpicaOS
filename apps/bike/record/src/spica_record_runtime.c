@@ -14,6 +14,22 @@ static spica_owner_result_t invalid_owner(void)
     return r;
 }
 
+/* A successful delegated start is safe to expose as RECORDING only if the
+ * owner is actually ACTIVE and its storage result is unambiguously OK.
+ * An inconsistent status may follow a journal mutation; do not retry or
+ * silently allow the service loop to operate on an inactive owner. */
+static spica_owner_result_t startup_live_result(
+    spica_record_runtime_t *runtime, spica_owner_result_t result)
+{
+    if (result.code == SPICA_OK &&
+        (runtime->owner.state != SPICA_OWNER_ACTIVE ||
+         result.storage.code != SPICA_STORE_OK))
+        result.code = SPICA_ERR_IO;
+    runtime->state = result.code == SPICA_OK ? SPICA_RUNTIME_RECORDING :
+                                           SPICA_RUNTIME_FAILED;
+    return result;
+}
+
 void spica_record_runtime_init(spica_record_runtime_t *runtime)
 {
     if (!runtime) return;
@@ -83,9 +99,7 @@ spica_owner_result_t spica_record_runtime_new_ride(
     r = spica_record_startup_new_ride(&runtime->startup, &runtime->owner,
         new_journal, gpx, summary, approved_leave_previous, ride, codec,
         checkpoint_ms, now_ms);
-    runtime->state = r.code == SPICA_OK ? SPICA_RUNTIME_RECORDING :
-                                           SPICA_RUNTIME_FAILED;
-    return r;
+    return startup_live_result(runtime, r);
 }
 
 spica_owner_result_t spica_record_runtime_continue(
@@ -99,9 +113,7 @@ spica_owner_result_t spica_record_runtime_continue(
         return invalid_owner();
     r = spica_record_startup_continue(&runtime->startup, &runtime->owner,
         gpx, summary, true, ride, codec, checkpoint_ms, now_ms);
-    runtime->state = r.code == SPICA_OK ? SPICA_RUNTIME_RECORDING :
-                                           SPICA_RUNTIME_FAILED;
-    return r;
+    return startup_live_result(runtime, r);
 }
 
 spica_store_status_t spica_record_runtime_recover(
