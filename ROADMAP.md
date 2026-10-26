@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host Makefile cleanup on build failure (2026-10-26): the record
+package's `test` and `integration` targets now wrap every compiler/test
+command in an EXIT cleanup, including early compiler errors that formerly
+left partially built hidden test binaries behind. Root `make check` now
+includes a four-case mock-compiler GNU Make regression. On the exact
+GitHub-blob-matching branch Makefile and fixture, both successful targets
+and both injected compiler failures left no hidden binaries (PASS).
+The pre-fix Makefile correctly failed the regression with a lingering
+`.spica-integration-test`. The fixture uses mock executables and does
+NOT establish a passing real-source build or integrated runtime; those
+and root `make check` remain unexecuted without a complete checkout.
+No GitHub Actions, ARM or GT-I5700 evidence. WP-1-02 remains PARTIAL.
+
 
 Terminal runtime result normalization (2026-10-26): a delegated ride
 owner in FAILED or an uncertain-storage outcome now forces IO for **every**
