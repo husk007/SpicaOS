@@ -2085,3 +2085,26 @@ No GT-I5700 operations occurred; physical microSD durability, power-cut
 and install/recovery evidence remains MANUAL. Next: run full linked host
 checks on an accessible checkout, repair any real failures, then reassess
 WP-1-02 before advancing to WP-1-03.
+
+## WP-1-02 — Probe invalid-input metadata reset (2026-10-26)
+
+**PARTIAL.** `spica_record_probe` now resets a non-NULL result before
+validating its name and directory arguments. An INVALID result no longer
+leaves a previous successfully verified journal prefix visible in the output
+structure. NULL result pointers still return INVALID without dereference.
+The in-repository `test_probe.c` fixture was extended with invalid-name,
+invalid-dirfd, NULL-name, NULL-output and missing-journal assertions; no
+storage mutation or device binding was added.
+
+**Actually executed:** a standalone C99 host test of the corresponding
+copied probe implementation, with compatible mock storage header and errno
+mapping: baseline regression FAILED as expected before fix, then GCC C99,
+Clang C99, Clang AddressSanitizer, UndefinedBehaviorSanitizer and
+`clang --analyze` all PASS after fix. The copied source was not shown to
+have an exact Git blob match and the committed `test_probe.c` was not run in
+a complete checkout. Root `make check`, recorder `make test`/`integration`,
+ARM cross-build and GT-I5700/microSD power-loss/install evidence remain
+unexecuted because the host container cannot resolve github.com for a
+private checkout. GitHub Actions intentionally not used (quota). Next:
+execute the full real-source linked host suites and repair failures;
+WP-1-02 remains PARTIAL until repository-side evidence is complete.

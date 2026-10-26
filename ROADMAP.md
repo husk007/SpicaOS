@@ -1788,3 +1788,28 @@ this run; GitHub Actions were intentionally not used (quota). Physical
 GT-I5700/microSD sudden-power-loss and install/recovery evidence is MANUAL.
 Next agent scope is still to obtain a complete checkout, run/fix the
 real-source linked host tests and reassess repository-side WP-1-02 completion.
+
+## WP-1-02 — Probe invalid arguments clear stale scan metadata (2026-10-26)
+
+Status: **PARTIAL.** The read-only GPX journal probe now zeroes caller-owned
+result metadata before validating a non-NULL output's journal name and
+directory. Previously, an INVALID return could leave evidence from an older
+successful probe, while other failures already cleared it. NULL output is
+rejected without a dereference. The existing record probe regression now
+checks invalid name, invalid directory, NULL name, NULL output and missing
+journal without stale verified-prefix fields. No journal is modified.
+
+**Executed host checks:** on a standalone copied C probe implementation with
+a contract-equivalent storage header/errno stub and dedicated regression,
+GCC C99 and Clang C99 compile/run passed; separate Clang ASan and UBSan
+runs passed; Clang static analysis passed. The new failure cases reproduced
+the previous stale-output bug before the change. This was **not** a full
+checkout/link of the committed package test and the local copied source has
+not been established as byte-identical to its GitHub blob. The complete
+private checkout remains unavailable to the execution container because
+GitHub DNS resolution fails. Recorder `make test`/`integration`, root
+`make check` and ARM cross-build were not run. GitHub Actions deliberately
+not run (exhausted quota). No GT-I5700, microSD power-cut, flashing or
+install/recovery evidence; those are separate MANUAL scopes. Next agent
+work: linked host checks on a complete checkout and targeted fixes before
+closing WP-1-02 or proceeding to WP-1-03.

@@ -88,6 +88,14 @@ static void append(int dirfd,const char *prefix,const char *data)
     assert(close(fd)==0);
 }
 
+static void assert_empty(const spica_record_probe_t *p)
+{
+    assert(p->verified_bytes == 0u && p->points == 0u &&
+           p->segments == 0u && p->last_utc_ms == 0 &&
+           p->last_latitude_deg == 0.0 && p->last_longitude_deg == 0.0 &&
+           !p->have_point && !p->finished && !p->torn_tail);
+}
+
 static void assert_code(int dirfd,spica_store_code_t expected)
 {
     spica_record_probe_t info;
@@ -163,8 +171,21 @@ int main(void)
     assert_code(dirfd,SPICA_STORE_CORRUPT);
     reset(dirfd);append(dirfd,"G1F:",FOOT);append(dirfd,"G1P:",P1);
     assert_code(dirfd,SPICA_STORE_CORRUPT);
+    /* Failed argument validation previously left stale accepted metadata.
+     * A caller must never reuse a prior repair/recovery prefix on error. */
+    memset(&info, 0x5a, sizeof(info));
     assert(spica_record_probe(dirfd,"../escape",&info).code==SPICA_STORE_INVALID);
+    assert_empty(&info);
+    memset(&info, 0x5a, sizeof(info));
+    assert(spica_record_probe(-1,"ride.srl",&info).code==SPICA_STORE_INVALID);
+    assert_empty(&info);
+    memset(&info, 0x5a, sizeof(info));
+    assert(spica_record_probe(dirfd,NULL,&info).code==SPICA_STORE_INVALID);
+    assert_empty(&info);
+    assert(spica_record_probe(dirfd,"ride.srl",NULL).code==SPICA_STORE_INVALID);
+    memset(&info, 0x5a, sizeof(info));
     assert(spica_record_probe(dirfd,"none.srl",&info).code==SPICA_STORE_MISSING);
+    assert_empty(&info);
     assert(symlinkat("ride.srl",dirfd,"alias.srl")==0);
     assert(spica_record_probe(dirfd,"alias.srl",&info).code!=SPICA_STORE_OK);
     assert(unlinkat(dirfd,"alias.srl",0)==0);
