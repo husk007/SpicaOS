@@ -6,10 +6,10 @@ set -euo pipefail
 umask 077
 
 if [[ "$#" -ne 1 || -z "$1" ]]; then
-  printf 'Usage: %s OUTPUT_DIRECTORY\n' "\${0##*/}" >&2
+  printf 'Usage: %s OUTPUT_DIRECTORY\n' "${0##*/}" >&2
   exit 2
 fi
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if ! git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
    [[ "$(git -C "$ROOT" rev-parse --show-toplevel)" != "$ROOT" ]]; then
   printf 'Expected a SpicaOS Git checkout; refusing export.\n' >&2
@@ -31,7 +31,7 @@ fi
 OUTPUT_DIR="$1"
 mkdir -p -- "$OUTPUT_DIR"
 OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
-ARCHIVE="$OUTPUT_DIR/SpicaOS-\${HEAD_SHA}.tar.gz"
+ARCHIVE="$OUTPUT_DIR/SpicaOS-${HEAD_SHA}.tar.gz"
 HASHFILE="$ARCHIVE.sha256"
 if [[ -e "$ARCHIVE" || -L "$ARCHIVE" || -e "$HASHFILE" || -L "$HASHFILE" ]]; then
   printf 'Destination already exists; refusing to overwrite: %s\n' "$ARCHIVE" >&2
@@ -58,7 +58,7 @@ fi
 rm -f -- "$TMP"
 HASH_TMP="$(mktemp "$OUTPUT_DIR/.spica-hash.XXXXXXXX")"
 trap 'rm -f -- "$HASH_TMP"' EXIT
-printf '%s  %s\n' "$(sha256sum < "$ARCHIVE" | cut -d ' ' -f 1)" "\${ARCHIVE##*/}" > "$HASH_TMP"
+printf '%s  %s\n' "$(sha256sum < "$ARCHIVE" | cut -d ' ' -f 1)" "${ARCHIVE##*/}" > "$HASH_TMP"
 if ! ln -- "$HASH_TMP" "$HASHFILE"; then
   printf 'Archive published but checksum publication failed: %s\n' "$ARCHIVE" >&2
   exit 1
