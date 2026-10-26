@@ -217,7 +217,7 @@ unset MOCK_DIRTY MOCK_EXTRA_SOURCE MOCK_EDIT_SOURCE
 export MOCK_DIRTY='MM AGENTS.md' MOCK_MOVE_INDEX=1
 rm -f "$MOCK_TESTS_RAN"
 if bash "$TMP/repo/scripts/verify-wp-1-02-host.sh" > "$TMP/index-rewrite-out" 2> "$TMP/index-rewrite-err"; then
-  printf 'Expected changed staged index blob to invalidate evidence\\n' >&2
+  printf 'Expected changed staged index blob to invalidate evidence\n' >&2
   exit 1
 fi
 INDEX_DIR="$(sed -n 's/^WP-1-02 host evidence incomplete: //p' "$TMP/index-rewrite-err" | tail -1)"
@@ -229,4 +229,4 @@ grep -qx 'OVERALL=FAIL' "$INDEX_DIR/result.env"
 [[ "$(wc -l < "$MOCK_CALLS")" -eq 20 ]]
 unset MOCK_DIRTY MOCK_MOVE_INDEX
 
-printf 'WP-1-02 host verification reporter self-test: PASS\\n'
+printf 'WP-1-02 host verification reporter self-test: PASS\n'
