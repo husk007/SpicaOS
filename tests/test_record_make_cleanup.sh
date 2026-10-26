@@ -15,9 +15,6 @@ set -euo pipefail
 : "${SPICA_MOCK_CC_LOG:?}"
 printf 'compile\n' >> "$SPICA_MOCK_CC_LOG"
 number="$(wc -l < "$SPICA_MOCK_CC_LOG")"
-if [[ "$number" -eq "${SPICA_MOCK_CC_FAIL_AT:-0}" ]]; then
-    exit 37
-fi
 output=""
 while (( $# )); do
     if [[ "$1" == '-o' ]]; then
@@ -29,6 +26,10 @@ done
 [[ -n "$output" ]] || exit 38
 mkdir -p "$(dirname "$output")"
 printf '#!/bin/sh\nexit 0\n' > "$output"
+if [[ "$number" -eq "${SPICA_MOCK_CC_FAIL_AT:-0}" ]]; then
+    # Simulate a compiler that created an incomplete output before failing.
+    exit 37
+fi
 chmod +x "$output"
 MOCK
 chmod +x "$work/mock-cc"
