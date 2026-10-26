@@ -1011,3 +1011,23 @@ pending-unlink errors after the link and a source-guard error before it.
 The full committed Python test file, repository `make check`, linked C host
 suite and real microSD/device behavior were not verified in that isolated
 environment. No automatic cleanup of a foreign pending name is attempted.
+
+
+## Host GPX exporter: persist staging-name removal (2026-10-26)
+
+After the host-only exporter creates a no-clobber GPX hard link and fsyncs its
+parent directory, it removes the owned staging name and fsyncs the directory
+**again**. This mirrors the C recorder publisher's ordering: a successful
+host export must not rely on an unflushed directory unlink, which could leave
+an obsolete `.spica-gpx-*` name after a crash. If this second sync fails, the
+GPX destination may already exist: `PublicationUncertain` requires inspection
+before retry, never a blind overwrite. The input SRL1 journal is untouched.
+
+On 2026-10-26, the exact GitHub-blob-matching host exporter and its pending
+output test module were reconstructed in an isolated POSIX host directory.
+Before the fix the two new regression cases failed; after it, all **11/11**
+module tests passed, including the existing no-clobber and error cases.
+`python3 -m py_compile` passed for the two files. This is executed Python
+host evidence for these files only, **not** a complete repository `make check`,
+recorder C integration test, ARM cross-build, actual microSD crash test or
+physical GT-I5700 proof. GitHub Actions were not used (exhausted quota).

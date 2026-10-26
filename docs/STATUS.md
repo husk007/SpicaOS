@@ -2134,3 +2134,32 @@ A complete private checkout cannot be fetched in this environment
 (`Could not resolve host: github.com`); GitHub Actions were intentionally
 not used due to quota. Next: execute the real-source host suites from an
 accessible checkout and fix any failures before reassessing WP-1-02.
+
+
+## WP-1-02 — Host exporter staging-cleanup directory sync (2026-10-26)
+
+**PARTIAL.** The host-only SRL1-to-GPX exporter now performs a second parent
+-directory `fsync` after unlinking its own temporary name, after the first
+successful directory sync has published the no-clobber GPX link. A failure
+of the second sync reports `PublicationUncertain` because the GPX may already
+be visible and retries require inspection. This aligns the host exporter with
+the C GPX publisher's two-directory-sync publication ordering. It neither
+touches the source journal nor makes a claim about real microSD durability.
+
+**Actually executed:** isolated Python 3 POSIX test run on byte-for-byte
+GitHub-main source and in-repository pending-output tests (original Git blob
+SHAs `e14eb7daf6c70bdf37cf132a4cd9912efae6d183` and
+`76087d08b47e263f7ebaa3a6b443678b592503bd`): 9 existing tests PASS;
+two new regression tests failed against the old implementation, then the
+changed files passed **11/11** (including double directory sync and injected
+failure of the second sync). `python3 -m py_compile` PASS for both modified
+files. The resulting Git blob SHAs matched the branch content after upload.
+
+**Not executed:** full Python exporter test suite, linked recorder
+`make test`/`make integration`, root `make check`, ARM cross-build,
+physical GT-I5700, microSD sudden-power-loss or install/recovery checks.
+A complete private checkout remains unavailable in the execution container:
+`git ls-remote` reports `Could not resolve host: github.com`. GitHub
+Actions intentionally skipped (quota). Continue WP-1-02 with complete
+real-source integration evidence and repair of any linked failures; physical
+and destructive acceptance remain MANUAL.

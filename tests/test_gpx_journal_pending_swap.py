@@ -148,6 +148,45 @@ class PendingOutputIdentityTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), self.data)
         self.assertEqual(len(list(self.parent.glob(".spica-gpx-*"))), 1)
 
+    def test_success_syncs_directory_after_pending_cleanup(self):
+        """A confirmed PASS includes durable removal of the staging name."""
+        real_fsync = os.fsync
+        directory_syncs = []
+
+        def counted_fsync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                directory_syncs.append(True)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync", side_effect=counted_fsync):
+            publish_new(self.output, self.data)
+        self.assertEqual(len(directory_syncs), 2)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
+    def test_second_directory_sync_failure_reports_uncertain(self):
+        """A post-cleanup sync error must not be reported as a safe retry."""
+        real_fsync = os.fsync
+        directory_syncs = []
+
+        def fail_second_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                directory_syncs.append(True)
+                if len(directory_syncs) == 2:
+                    raise OSError(errno.EIO, "post-cleanup directory sync failed")
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync", side_effect=fail_second_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown") as caught:
+                publish_new(self.output, self.data)
+        self.assertIsInstance(caught.exception.__cause__, OSError)
+        self.assertEqual(len(directory_syncs), 2)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+        with self.assertRaises(FileExistsError):
+            publish_new(self.output, b"different")
+
     def test_prelink_guard_error_does_not_claim_publication(self):
         def failed_source_guard():
             raise OSError(errno.EIO, "simulated source guard failure")

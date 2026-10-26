@@ -261,8 +261,18 @@ def publish_new(path: Path, content: bytes,
                         (owned.st_dev, owned.st_ino)):
                     try:
                         os.unlink(temp)
+                        if linked:
+                            # The first directory fsync persisted the new GPX
+                            # link. Persist removal of the staging name too;
+                            # otherwise a crash can resurrect that name.
+                            directory_fd = os.open(
+                                parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+                            try:
+                                os.fsync(directory_fd)
+                            finally:
+                                os.close(directory_fd)
                     except OSError as exc:
-                        # Post-link staging cleanup can also fail after the
+                        # Post-link staging cleanup/sync can fail after the
                         # output has been published. Preserve that ambiguity.
                         if linked:
                             raise _unknown_publication() from exc
