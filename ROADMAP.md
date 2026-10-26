@@ -904,6 +904,24 @@ the complete private checkout. GitHub Actions were intentionally skipped due
 to exhausted quota. WP-1-02 remains PARTIAL; next: obtain an accessible full
 checkout and run/fix all real-source linked host suites before closing it.
 
+
+Repository follow-up (2026-10-26): the read-only GPX probe no longer accepts
+a verified `TORN_TAIL` prefix when `close()` itself reports an I/O error.
+It now returns the mapped filesystem error and clears probe metadata, as it
+already did for a clean scan. A deterministic GNU/Linux fault-injection
+fixture tests successful clean/torn scans, simulated close-EIO rejection and
+subsequent successful reinspection, and is wired into the record package
+`make test`. The previous implementation failed this regression.
+Actual host execution used the modified GitHub-matching probe C and headers
+plus an errno-mapping contract shim: GCC/Clang C99, Clang ASan/UBSan and
+Clang static analyzer PASS. The complete linked in-repository test,
+`make integration` and root `make check` remain **unexecuted** because
+the container cannot access the private GitHub checkout (DNS/network).
+GitHub Actions deliberately skipped (exhausted quota). No ARM, physical
+GT-I5700, microSD power-loss or installation evidence is claimed.
+WP-1-02 remains PARTIAL; next: execute/fix full real-source host checks.
+
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:

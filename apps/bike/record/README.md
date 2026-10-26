@@ -957,3 +957,28 @@ in `tests/test_summary_source_change.c` injects an append at this late
 boundary. The source directory still requires one cooperating owner;
 metadata snapshots cannot prove immunity to an adversarial final race.
 The integrated regression is pending execution in a complete host checkout.
+
+### Read-only GPX probe: close errors invalidate torn-tail evidence
+
+A valid SRL1 checksum scan is not sufficient if closing the read-only source
+descriptor reports an I/O error. `spica_record_probe` now rejects **both**
+clean-EOF and verified-torn-tail scans on a failed `close()`, returns the
+storage errno status, and clears all result metadata. In particular, an
+unreliable close must never return an apparently usable `TORN_TAIL` prefix
+for an authorized repair. An earlier validation/corruption failure retains
+its original error rather than being overwritten by a later close failure.
+
+The Linux-only deterministic `test_probe_close_fault.c` uses
+`-Wl,--wrap=close` to inject EIO after an actual descriptor close, for a
+valid header and for an otherwise valid torn prefix. It checks that the
+prefix is cleared, errno is preserved, and a later normal scan still
+succeeds. The fixture is run by the record package `make test`.
+
+Isolated host verification on 2026-10-26: the modified real probe C,
+GitHub-matched public headers, the committed fixture (same Git blob SHA)
+and a contract-equivalent copy of the storage errno mapper passed strict
+GCC/Clang C99, separate Clang ASan/UBSan and Clang static analysis. The
+unmodified probe failed the new torn-tail regression. The real linked
+package target, full repository `make check`, cross-build and physical
+GT-I5700/microSD checks **were not run**, because private GitHub checkout
+is inaccessible in the isolated container. Actions were not used (quota).

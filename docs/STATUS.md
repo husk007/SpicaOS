@@ -2025,3 +2025,33 @@ linked together, full record `make test`/`integration`, root `make check`,
 ARM cross-build, physical phone or real microSD power-loss. The private
 GitHub checkout remains inaccessible to this container due to DNS/network;
 GitHub Actions were deliberately skipped (quota). WP-1-02 remains PARTIAL.
+
+## WP-1-02 — Fail closed after a torn-tail probe close error (2026-10-26)
+
+**PARTIAL.** A checksum-valid, read-only GPX probe previously returned
+`SPICA_STORE_TORN_TAIL` with usable verified-prefix metadata even when
+closing the source file descriptor failed. The same close error already
+invalidated a clean `OK` scan. The probe now maps close failure to a
+filesystem error for both outcomes and clears result metadata. It does not
+modify the journal or authorize a repair.
+
+A deterministic GNU/Linux close-error fixture was added to
+`apps/bike/record/tests/test_probe_close_fault.c` and to the package
+`make test` target. It injects EIO after closing a real descriptor and
+checks clean/torn scans, fail-closed metadata clearing and later ordinary
+reinspection. The former unmodified module failed the new torn-tail case.
+
+**Actually executed here:** Git-blob-matching real `spica_record_probe.c`,
+matching public headers, and the exact committed fixture compiled and ran
+with GCC strict C99 PASS, Clang strict C99 PASS, Clang AddressSanitizer PASS,
+Clang UndefinedBehaviorSanitizer PASS; Clang static analyzer PASS. The
+`spica_store_from_errno` dependency was supplied by a local contract
+copy, not the full storage module. This is isolated real-module host evidence,
+**not** an executed in-repository linked test.
+
+**Not executed:** record `make test`/`make integration` or root
+`make check` on a complete checkout (isolated container still cannot
+resolve/reach github.com). GitHub Actions intentionally not run or awaited
+(quota). ARM cross-build, GT-I5700, microSD power-loss and
+installation/recovery evidence remain MANUAL. Next agent step: run and
+repair complete real-source host suites and reassess WP-1-02.
