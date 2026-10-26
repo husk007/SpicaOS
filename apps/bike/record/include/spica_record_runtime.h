@@ -73,8 +73,10 @@ spica_store_status_t spica_record_runtime_recover(
  * Storage/IO errors fail closed: a terminal FAILED owner or unknown
  * durability always returns IO (not even a misleading END/UNAVAILABLE
  * queue status). Original storage status/errno evidence is preserved.
- * Stop/interrupt expose terminal states. No hardware polling or
- * automatic retry is introduced. */
+ * A successful result also requires OK storage and the expected owner:
+ * ACTIVE for FIX/TICK/PAUSE/RESUME, COMPLETE for STOP, INTERRUPTED for
+ * INTERRUPT. Contradictory terminal outcomes fail closed as IO; original
+ * storage diagnostics survive. No automatic retry is introduced. */
 spica_owner_result_t spica_record_runtime_tick(
     spica_record_runtime_t *runtime, uint64_t now_ms);
 spica_owner_result_t spica_record_runtime_fix(

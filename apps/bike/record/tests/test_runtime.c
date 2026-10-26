@@ -11,6 +11,8 @@ static spica_result_t next_owner_code;
 static bool force_failed_owner;
 static bool bad_start_owner, bad_start_storage;
 static spica_store_code_t event_storage_code;
+static bool override_event_state;
+static spica_owner_state_t forced_event_state;
 static unsigned scans, fresh, continuations, recoveries;
 static unsigned ticks, fixes, pauses, resumes, stops, interruptions;
 
@@ -54,6 +56,7 @@ static spica_owner_result_t event_result(spica_ride_owner_t *owner,
     if (next_owner_code == SPICA_OK) owner->state = successful_state;
     if (next_owner_code == SPICA_ERR_IO || force_failed_owner)
         owner->state = SPICA_OWNER_FAILED;
+    if (override_event_state) owner->state = forced_event_state;
     result = owned(next_owner_code);
     result.storage.code = event_storage_code;
     return result;
@@ -162,6 +165,8 @@ static void reset(spica_record_startup_kind_t kind, spica_store_code_t code)
     force_failed_owner = false;
     bad_start_owner = bad_start_storage = false;
     event_storage_code = SPICA_STORE_OK;
+    override_event_state = false;
+    forced_event_state = SPICA_OWNER_NEW;
     scans = fresh = continuations = recoveries = 0u;
     ticks = fixes = pauses = resumes = stops = interruptions = 0u;
 }
@@ -439,6 +444,82 @@ static void terminal_owner_result_contract(void)
     assert(ticks == 1u);
 }
 
+/* Conflicting status/state signals must not advertise a published ride. */
+static void ready_terminal_runtime(spica_record_runtime_t *r)
+{
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
+    spica_record_runtime_init(r);
+    assert(spica_record_runtime_scan(r, 12, "old.srl").code == SPICA_STORE_MISSING);
+    assert(spica_record_runtime_new_ride(r, "new.srl", "new.gpx",
+        "new.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+}
+
+static void terminal_state_consensus(void)
+{
+    spica_record_runtime_t r;
+    spica_record_metrics_snapshot_t metrics;
+    spica_gps_fix_t fix = {0};
+    spica_owner_result_t outcome;
+
+    ready_terminal_runtime(&r);
+    override_event_state = true;
+    forced_event_state = SPICA_OWNER_ACTIVE;
+    outcome = spica_record_runtime_stop(&r, 3000u);
+    assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+    assert(!spica_record_runtime_metrics_snapshot(&r, &metrics));
+    assert(spica_record_runtime_stop(&r, 3000u).code == SPICA_ERR_INVALID);
+    assert(stops == 1u);
+
+    ready_terminal_runtime(&r);
+    override_event_state = true;
+    forced_event_state = SPICA_OWNER_ACTIVE;
+    outcome = spica_record_runtime_interrupt(&r);
+    assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+    assert(spica_record_runtime_interrupt(&r).code == SPICA_ERR_INVALID);
+    assert(interruptions == 1u);
+
+    ready_terminal_runtime(&r);
+    override_event_state = true;
+    forced_event_state = SPICA_OWNER_INTERRUPTED;
+    assert(spica_record_runtime_stop(&r, 3000u).code == SPICA_ERR_IO);
+    assert(r.state == SPICA_RUNTIME_FAILED);
+
+    ready_terminal_runtime(&r);
+    override_event_state = true;
+    forced_event_state = SPICA_OWNER_COMPLETE;
+    assert(spica_record_runtime_fix(&r, &fix, 2100u).code == SPICA_ERR_IO);
+    assert(r.state == SPICA_RUNTIME_FAILED);
+    assert(!spica_record_runtime_metrics_snapshot(&r, &metrics));
+    assert(fixes == 1u);
+
+    ready_terminal_runtime(&r);
+    override_event_state = true;
+    forced_event_state = SPICA_OWNER_COMPLETE;
+    next_owner_code = SPICA_ERR_AGAIN;
+    assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_ERR_IO);
+    assert(r.state == SPICA_RUNTIME_FAILED);
+
+    ready_terminal_runtime(&r);
+    event_storage_code = SPICA_STORE_READ_ONLY;
+    outcome = spica_record_runtime_tick(&r, 2100u);
+    assert(outcome.code == SPICA_ERR_IO);
+    assert(outcome.storage.code == SPICA_STORE_READ_ONLY);
+    assert(r.state == SPICA_RUNTIME_FAILED);
+    assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_ERR_INVALID);
+    assert(ticks == 1u);
+
+    ready_terminal_runtime(&r);
+    next_owner_code = SPICA_ERR_INVALID;
+    event_storage_code = SPICA_STORE_INVALID;
+    assert(spica_record_runtime_fix(&r, &fix, 2100u).code == SPICA_ERR_INVALID);
+    assert(r.state == SPICA_RUNTIME_RECORDING); /* Rejected GPS is benign. */
+    next_owner_code = SPICA_OK;
+    event_storage_code = SPICA_STORE_OK;
+    assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_OK);
+}
+
 /* A mock owner supplies deterministic metrics; no file or device is read. */
 static void metrics_snapshot_contract(void)
 {
@@ -510,6 +591,7 @@ int main(void)
     startup_owner_storage_contract();
     live_ride_events();
     terminal_owner_result_contract();
+    terminal_state_consensus();
     metrics_snapshot_contract();
     puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
     return 0;

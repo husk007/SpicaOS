@@ -2514,3 +2514,26 @@ cross-build remain unavailable. GitHub Actions intentionally skipped (quota).
 Physical GT-I5700, microSD power-loss, install and recovery evidence remain
 MANUAL. Next agent-actionable WP-1-02 work: obtain full source checkout,
 run the real linked suites and fix any regressions before considering DONE.
+
+## WP-1-02 — Runtime terminal-owner consensus (2026-10-26)
+
+**PARTIAL.** The runtime now rejects an apparent OK response when owner
+state or storage status contradicts the operation: ACTIVE is required for
+fix/tick/pause/resume, COMPLETE for stop, INTERRUPTED for interrupt.
+Unexpected terminal states or non-OK terminal results are IO and latch
+FAILED without retries. Storage diagnostics are preserved; no GPX journal
+is repaired, retried, overwritten or deleted by this change.
+
+A deterministic mock-owner regression was committed for false STOP and
+INTERRUPT success, a FIX that unexpectedly finalized the owner, terminal
+AGAIN, OK+READ_ONLY and a benign rejected GPS sample. **Executed:** an
+isolated contract-equivalent 13-case C99 policy harness: GCC C99 PASS,
+Clang C99 PASS, Clang ASan PASS, UBSan PASS, static analyzer PASS. This
+was not a compilation or execution of the committed test with real
+repository headers. The container's direct git ls-remote failed DNS
+resolution of github.com, preventing a full private checkout. Thus actual
+record-package test/integration, root make check and ARM cross-build were
+**not** executed. GitHub Actions intentionally skipped (quota exhausted).
+Physical GT-I5700, microSD power-cut, install and recovery remain MANUAL.
+Next agent scope: run and fix linked real-source record/GPX/storage/SpicaBike
+host suites on an accessible full checkout.
