@@ -1979,3 +1979,31 @@ installation/recovery are unverified and remain MANUAL.
 
 Next agent-actionable scope: execute and fix complete linked host tests,
 then reassess WP-1-02 status before advancing to WP-1-03.
+
+## WP-1-02 — Verify checkout stability after host tests (2026-10-26)
+
+**PARTIAL.** The WP-1-02 evidence reporter now re-reads Git HEAD and the
+full porcelain tracked/untracked status when both independent make stages
+finish. It sets `POSTCHECK=FAIL:git-head`, `git-status` or
+`source-changed` plus `OVERALL=FAIL` if Git becomes unreadable or
+the checkout changes, including moved HEAD or new source files. A
+per-stage PASS is then preserved as that command's exit outcome but is
+**not** reported as valid evidence for the original source snapshot.
+No Actions/phone/flash operations are involved.
+
+**Actually executed:** `bash -n` on the two modified scripts (PASS),
+`bash tests/verify-wp-1-02-host.sh` in an isolated equivalent layout
+with eight fake Git/make cases (PASS), and four additional temporary
+**real-Git** scenarios using a stub make (clean PASS; late untracked,
+tracked modification, changed committed HEAD correctly rejected).
+The exact modified scripts on the GitHub branch match the locally
+executed files by Git blob hash. The test commands inside the fixture
+are mocked, not a record/GPX/storage integration suite.
+
+**Not executed:** real complete-repository `make -C apps/bike/record test`,
+`integration`, root `make check`, ARM cross-build or physical GT-I5700
+and microSD/installation/recovery checks. The execution container cannot
+connect to github.com to clone the private repository. GitHub Actions
+deliberately skipped (exhausted quota). A stable local test fixture is
+not physical or integration evidence. Next agent task: obtain the full
+checkout, execute and repair real linked host tests, then reassess WP-1-02.
