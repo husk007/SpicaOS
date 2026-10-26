@@ -2357,3 +2357,27 @@ a private GitHub checkout. GitHub Actions were intentionally not run (quota).
 
 Next: run and fix linked host integration/check suites from a complete
 checkout before considering WP-1-02 DONE; physical evidence is separate.
+
+## WP-1-02 — Staged-index provenance in host evidence (2026-10-26)
+
+**PARTIAL.** The host verifier now fingerprints Git index entries (staged
+blob SHA, mode and stage), as well as the existing tracked/untracked worktree
+content. A modified file can have unchanged bytes and identical `MM`
+porcelain status while its staged blob is replaced with another valid object.
+Such an index change must invalidate post-test evidence attribution.
+
+**Actually executed:** an isolated real-Git Bash fixture created an `MM`
+tracked file and changed its staged blob via `git update-index --cacheinfo`
+without modifying HEAD, worktree bytes or porcelain status. The legacy
+fingerprint remained identical; the index-aware fingerprint changed (PASS).
+Bash syntax verification of the isolated fixture passed. An in-repository
+mock-Git staged-index regression was added but **has not been run** in the
+complete project checkout.
+
+**Not executed:** full in-repository verifier fixture, actual linked
+`make -C apps/bike/record integration`, root `make check` or cross-build
+because the private GitHub checkout cannot be cloned into the test
+container. GitHub Actions intentionally not used (quota). Physical
+GT-I5700, microSD power-cut and install/recovery remain separate MANUAL
+evidence. Next: run and repair the linked real-module test suites from a
+complete checkout, then reassess repository-side WP-1-02 completion.

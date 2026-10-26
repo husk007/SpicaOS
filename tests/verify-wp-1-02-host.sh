@@ -13,6 +13,16 @@ done
 cat > "$TMP/bin/git" <<'MOCK_GIT'
 #!/usr/bin/env bash
 if [[ "${1:-}" == 'ls-files' ]]; then
+  if [[ "${2:-}" == '--stage' ]]; then
+    # A staged blob may be changed while both porcelain and working file
+    # bytes stay unchanged. Model the post-test index independently.
+    if [[ -f "${MOCK_TESTS_RAN:-/dev/null}" && "${MOCK_MOVE_INDEX:-0}" == 1 ]]; then
+      printf '100644 0000000000000000000000000000000000000002 0\tAGENTS.md\0'
+    else
+      printf '100644 0000000000000000000000000000000000000001 0\tAGENTS.md\0'
+    fi
+    exit 0
+  fi
   printf 'AGENTS.md\0ROADMAP.md\0docs/STATUS.md\0apps/bike/record/Makefile\0'
   if [[ -n "${MOCK_EXTRA_SOURCE:-}" ]]; then
     printf '%s\0' "$MOCK_EXTRA_SOURCE"
@@ -201,4 +211,22 @@ grep -qx 'POSTCHECK=FAIL:source-changed' "$UNTRACKED_DIR/result.env"
 grep -qx 'OVERALL=FAIL' "$UNTRACKED_DIR/result.env"
 [[ "$(wc -l < "$MOCK_CALLS")" -eq 18 ]]
 unset MOCK_DIRTY MOCK_EXTRA_SOURCE MOCK_EDIT_SOURCE
+
+# Index changes are invisible to porcelain when a path remains MM and the
+# working file is unchanged. Reject attribution to a stale staged blob.
+export MOCK_DIRTY='MM AGENTS.md' MOCK_MOVE_INDEX=1
+rm -f "$MOCK_TESTS_RAN"
+if bash "$TMP/repo/scripts/verify-wp-1-02-host.sh" > "$TMP/index-rewrite-out" 2> "$TMP/index-rewrite-err"; then
+  printf 'Expected changed staged index blob to invalidate evidence\n' >&2
+  exit 1
+fi
+INDEX_DIR="$(sed -n 's/^WP-1-02 host evidence incomplete: //p' "$TMP/index-rewrite-err" | tail -1)"
+[[ -f "$INDEX_DIR/result.env" ]]
+grep -qx 'POSTCHECK=FAIL:source-changed' "$INDEX_DIR/result.env"
+grep -qx 'RECORD_INTEGRATION=PASS' "$INDEX_DIR/result.env"
+grep -qx 'REPOSITORY_CHECK=PASS' "$INDEX_DIR/result.env"
+grep -qx 'OVERALL=FAIL' "$INDEX_DIR/result.env"
+[[ "$(wc -l < "$MOCK_CALLS")" -eq 20 ]]
+unset MOCK_DIRTY MOCK_MOVE_INDEX
+
 printf 'WP-1-02 host verification reporter self-test: PASS\n'
