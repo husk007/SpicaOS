@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Host-only GPX pending-output identity and cleanup regression fixtures."""
 
+import errno
 import os
+import stat
 from pathlib import Path
 import sys
 import tempfile
@@ -9,7 +11,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from gpx_journal import JournalError, publish_new  # noqa: E402
+from gpx_journal import JournalError, PublicationUncertain, publish_new  # noqa: E402
 
 
 class PendingOutputIdentityTests(unittest.TestCase):
@@ -109,6 +111,53 @@ class PendingOutputIdentityTests(unittest.TestCase):
         publish_new(self.output, self.data, before_link=lambda: None)
         self.assertEqual(self.output.read_bytes(), self.data)
         self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
+
+    def test_dir_sync_failure_after_link_reports_uncertain_outcome(self):
+        real_fsync = os.fsync
+
+        def failed_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError(errno.EIO, "simulated directory fsync failure")
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync", side_effect=failed_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown") as caught:
+                publish_new(self.output, self.data)
+        self.assertIsInstance(caught.exception.__cause__, OSError)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+        with self.assertRaises(FileExistsError):
+            publish_new(self.output, b"different")
+        self.assertEqual(self.output.read_bytes(), self.data)
+
+    def test_pending_cleanup_failure_after_link_reports_uncertain(self):
+        real_unlink = os.unlink
+
+        def failed_pending_unlink(path, *args, **kwargs):
+            if str(path).startswith(str(self.parent / ".spica-gpx-")):
+                raise OSError(errno.EIO, "simulated pending unlink failure")
+            return real_unlink(path, *args, **kwargs)
+
+        with mock.patch("gpx_journal.os.unlink", side_effect=failed_pending_unlink):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown") as caught:
+                publish_new(self.output, self.data)
+        self.assertIsInstance(caught.exception.__cause__, OSError)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(len(list(self.parent.glob(".spica-gpx-*"))), 1)
+
+    def test_prelink_guard_error_does_not_claim_publication(self):
+        def failed_source_guard():
+            raise OSError(errno.EIO, "simulated source guard failure")
+
+        with self.assertRaisesRegex(OSError, "source guard failure") as caught:
+            publish_new(self.output, self.data, before_link=failed_source_guard)
+        self.assertNotIsInstance(caught.exception, PublicationUncertain)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
 
 
 if __name__ == "__main__":
