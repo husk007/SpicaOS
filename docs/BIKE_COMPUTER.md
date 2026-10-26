@@ -391,3 +391,15 @@ same `UNAVAILABLE` status is terminal and latches further polling.
 Failure to redraw an error state also latches the loop. This distinction
 is verified with a host-only contract stub; no device or microSD behavior
 is inferred.
+
+## Host 320x480 ride dashboard groundwork (WP-1-03 partial, 2026-10-26)
+
+The allocation-free SpicaBike RGB565 dashboard is currently a single high-
+contrast host-rendered page with prominent km/h, two configurable metric
+panels, text-based GPS/ride/battery indicators and optional monochrome
+sunlight mode. It accepts normalized values from the caller; it does not
+poll actual GT-I5700 peripherals or drive the display. Session-after-restart
+values are explicitly labeled SESSION ONLY: previous odometry remains
+unknown. The separate startup/recovery screen is not replaced. Full
+multi-page selection, service-backed metric snapshots, target bindings
+and physical daylight evaluation remain outside this safe subpackage.

@@ -959,7 +959,22 @@ checkout remains unavailable (github.com DNS); GitHub Actions skipped
 WP-1-02 remains PARTIAL; next: full real-source `make test`/
 `make integration`/`make check` on an accessible checkout and fixes.
 
-### ⬜ WP-1-03 — 320x480 ride data pages
+### 🟡 WP-1-03 — 320x480 ride data pages
+
+Host dashboard subpackage (2026-10-26): portable allocation-free C99 RGB565
+320x480 ride screen with prominent km/h, configurable distance/time/speed
+secondary panels, explicit GPS/battery/charging/ride indicators and a
+monochrome sunlight palette. Invalid telemetry renders as unknown; resumed
+rides show SESSION ONLY rather than claiming historical metrics. Deterministic
+host label and pixel-FNV64 fixtures are hooked into scripts/check.sh.
+Strict GCC/Clang C99 contract and snapshot fixtures PASS locally (pixel
+fixture linked a functional local equivalent of the existing renderer),
+Clang static analyzer PASS. Full repository linked test, make check and
+ARM cross-build NOT RUN: private checkout is not accessible via container
+DNS. Actions skipped (quota); no GT-I5700/device evidence is claimed.
+WP-1-03 is PARTIAL until real-source full-checkout verification and runtime
+snapshot/data-page integration. WP-1-02 stays independently PARTIAL because
+its linked full-source acceptance is blocked by that same checkout issue.
 
 Scope:
 - high-contrast full-screen pages,
