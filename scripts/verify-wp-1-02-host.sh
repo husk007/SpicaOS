@@ -38,12 +38,18 @@ fi
 
 # Porcelain status reports path/state, not content. An already-modified file
 # may change bytes during tests without any change to the status text.
-# Hash tracked and non-ignored untracked files, paths and symlink targets.
+# Include index blob IDs/modes/stages as well as tracked and non-ignored
+# untracked worktree bytes, paths and symlink targets. A staged index entry
+# can change without altering the porcelain status or working file bytes.
 # Never follow symlinks or read generated ignored artifacts.
 source_fingerprint() {
   (
     cd "$ROOT"
-    git ls-files -z --cached --others --exclude-standard |
+    {
+      # A failure to read index entries must invalidate the fingerprint.
+      # The final digest covers both the stage-0/unmerged index and worktree.
+      git ls-files --stage -z &&
+      git ls-files -z --cached --others --exclude-standard |
       while IFS= read -r -d '' pathname; do
         if [[ -L "$pathname" ]]; then
           printf 'link\0%s\0' "$pathname"
@@ -57,7 +63,8 @@ source_fingerprint() {
           printf 'Unsupported Git checkout path: %s\n' "$pathname" >&2
           return 1
         fi
-      done | sha256sum | cut -d ' ' -f 1
+      done
+    } | sha256sum | cut -d ' ' -f 1
   )
 }
 if ! SOURCE_FINGERPRINT="$(source_fingerprint)" || [[ -z "$SOURCE_FINGERPRINT" ]]; then
