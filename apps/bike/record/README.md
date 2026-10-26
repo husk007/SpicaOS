@@ -6,6 +6,26 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Host GPX link result may be uncertain (WP-1-02; 2026-10-26)
+
+The host-only `scripts/gpx_journal.py` exporter now checks the output name
+when `os.link` raises: a failure cannot be considered a safe retry if the
+output name already points to the verified staged inode. It reports
+`PublicationUncertain` in that case (or if the post-error lookup itself
+fails), preserves the published GPX, and removes only its own staging name.
+An ordinary pre-link error and an unrelated existing output remain unchanged.
+The deterministic pending-output test suite includes injected link-created-
+then-error, no-link and foreign-output scenarios.
+
+Evidence: the four scenarios passed in an isolated Python 3 host harness
+mirroring the publication function; an initial pre-fix reproduction showed
+the incorrect ordinary I/O result after output creation. The exact repository
+`tests/test_gpx_journal_pending_swap.py`, full `make check`, and record
+integration suite were **not** run from a complete checkout because container
+DNS could not resolve github.com. GitHub Actions remain intentionally skipped
+(quota). No ARM cross-build, physical GT-I5700 or microSD durability evidence
+is implied by these host fault fixtures.
+
 ## Clean restart snapshot guard (WP-1-02)
 
 A clean unfinished journal is eligible for continuation only when the
