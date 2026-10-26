@@ -68,8 +68,11 @@ spica_store_status_t spica_record_runtime_recover(
 
 /* A host-supplied event loop drives a live owner through this single runtime.
  * Non-persistence validation/filtering errors leave the session active.
- * Storage/IO errors fail closed; stop/interrupt expose terminal states.
- * No hardware polling or automatic retry is introduced. */
+ * Storage/IO errors fail closed: a terminal FAILED owner or unknown
+ * durability never returns a misleading OK/AGAIN/INVALID to its caller.
+ * Original storage status/errno evidence is preserved in the result.
+ * Stop/interrupt expose terminal states. No hardware polling or
+ * automatic retry is introduced. */
 spica_owner_result_t spica_record_runtime_tick(
     spica_record_runtime_t *runtime, uint64_t now_ms);
 spica_owner_result_t spica_record_runtime_fix(

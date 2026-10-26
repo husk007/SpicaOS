@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The device-neutral ride runtime fails closed if its recorder reaches FAILED
+or reports unknown storage durability: callers see an I/O failure rather
+than a success, retry hint or ordinary invalid GPS sample. It retains
+the underlying storage diagnostic for explicit inspection, without
+automatic retry or hardware assumptions. This is host-policy behavior,
+not physical GT-I5700 microSD power-loss evidence.
+
 Initial format: GPX.
 
 Requirements:
