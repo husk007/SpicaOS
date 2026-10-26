@@ -21,6 +21,9 @@ typedef struct {
  * TORN_TAIL: only the last incomplete SRL1 record is invalid; a verified
  * prefix is returned, but caller MUST explicitly authorize any repair.
  * CORRUPT: invalid complete record, payload, order or timestamps; out is zero.
+ * Any non-OK/non-TORN_TAIL outcome, including INVALID for a bad directory or
+ * filename and MISSING, clears non-NULL out to prevent stale evidence reuse.
+ * NULL out is rejected as INVALID without any dereference.
  * No device node/path discovery, follow-symlinks, truncation or writes. */
 spica_store_status_t spica_record_probe(int dirfd, const char *name,
                                         spica_record_probe_t *out);

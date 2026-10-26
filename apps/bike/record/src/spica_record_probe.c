@@ -223,10 +223,13 @@ spica_store_status_t spica_record_probe(int dirfd, const char *name,
     size_t count = 0;
     spica_store_status_t r = status(SPICA_STORE_OK, 0);
     int fd;
-    if (!out || !name_ok(name) || dirfd < 0 ||
+    /* Even a rejected scan must not leave a previous verified prefix in
+     * caller-owned output. NULL output has no memory to clear. */
+    if (!out) return status(SPICA_STORE_INVALID, 0);
+    memset(out, 0, sizeof(*out));
+    if (!name_ok(name) || dirfd < 0 ||
         fstat(dirfd, &directory) < 0 || !S_ISDIR(directory.st_mode))
         return status(SPICA_STORE_INVALID, 0);
-    memset(out, 0, sizeof(*out));
     /* Inspect file type only after a nonblocking open: an attacker or stale
      * journal name may designate a FIFO with no writer. Plain O_RDONLY would
      * block indefinitely before fstat() can reject that nonregular file.
