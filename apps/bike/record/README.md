@@ -933,6 +933,15 @@ an evidence report rather than treating a failed query as a clean checkout. The 
 flashes or accesses GT-I5700, or starts GitHub Actions, and it does not
 claim ARM, microSD power-loss, phone or recovery verification.
 
+The reporter also rechecks **both** Git HEAD and the exact porcelain
+worktree status **after both test stages**. If the checkout changes while
+tests are running (including a newly untracked file or moved commit), or
+the final Git query fails, `POSTCHECK=FAIL:...` and `OVERALL=FAIL` are
+written even when both individual make targets returned PASS. A stable
+preexisting dirty worktree may still report PASS but is explicitly **not**
+clean-commit evidence. These are cooperative snapshot/provenance checks,
+not an atomic filesystem snapshot or protection against hostile changes.
+
 This is a **test runner**, not evidence by its mere presence in the repo.
 Only an actually executed run on the complete project can close the
 remaining repository-side WP-1-02 testing gap.

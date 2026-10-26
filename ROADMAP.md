@@ -1701,3 +1701,27 @@ GitHub Actions were intentionally skipped due to exhausted capacity.
 Physical GT-I5700, microSD interruption and install/recovery evidence remain
 MANUAL. Next: run and fix the complete host integration/check suite once a
 full checkout is available; no WP completion is claimed from mock tests.
+
+## WP-1-02 — Post-run host evidence source consistency (2026-10-26)
+
+Status: **PARTIAL**. The host evidence runner now verifies both the Git
+HEAD and exact tracked/untracked porcelain status again **after** record
+integration and root checks. If either query fails or the checkout changes
+during execution, `POSTCHECK` and `OVERALL` report FAIL even if individual
+make targets returned PASS; no successful evidence is attributed to an
+unverified source snapshot. Preexisting dirty worktree evidence retains its
+explicit warning and may pass only if the snapshot stays unchanged.
+
+**Executed locally:** `bash -n` on the two exact branch-matching shell
+scripts (PASS); eight hermetic mocked Git/make outcome scenarios (PASS);
+four real-Git temporary-repository checks (clean, newly untracked, tracked
+mutation, moved HEAD — PASS). Both modified scripts were verified against
+their Git blob IDs. These are **only reporter checks**, with mocked make
+commands; no linked SpicaBike tests ran. Complete private checkout cannot
+be cloned in the test container (GitHub network/DNS unavailable).
+`make -C apps/bike/record test`, `integration` and root `make check`
+remain unexecuted on the real complete project. GitHub Actions intentionally
+not run (quota). ARM cross-build, physical GT-I5700, microSD power-loss and
+install/recovery evidence remain MANUAL. Next: obtain accessible full
+checkout and run/fix the real-source linked host suites before considering
+WP-1-02 DONE or advancing to WP-1-03.
