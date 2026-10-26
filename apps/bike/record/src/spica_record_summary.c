@@ -285,6 +285,10 @@ done:
         r = spica_store_from_errno(errno);
     if (source >= 0 && close(source) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
+    /* The sidecar may already exist once linkat succeeded. A close error
+     * afterwards must not imply that a blind retry is safe. */
+    if (linked && r.code != SPICA_STORE_OK)
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, r.sys_errno);
     return r;
 }
 
