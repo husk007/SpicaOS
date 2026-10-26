@@ -39,7 +39,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge, logical-key chooser and service-backed simulated 320x480 UI loop are available. Full real-source execution and physical acceptance remain open. It is still the next agent-actionable package. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
+Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge, logical-key chooser and service-backed simulated 320x480 UI loop are available. Full real-source execution and physical acceptance remain open. Its linked-host acceptance is still pending an accessible complete private checkout. An independent host-safe subpackage for WP-1-03 (320x480 dashboard) is now PARTIAL; full runtime integration and real-source suite are pending. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
 
@@ -2216,3 +2216,29 @@ not run (exhausted quota). No device operations occurred.
 
 Next agent scope: run the full real-source host suites from a complete
 checkout, fix any linked regressions and reassess WP-1-02 before WP-1-03.
+
+## WP-1-03 — Host 320x480 ride dashboard (2026-10-26)
+
+**PARTIAL.** Added allocation-free C99 ride-dashboard view above the existing
+RGB565 canvas API. Current speed (km/h) is prominent; the caller configures
+two distance/time/average/maximum speed fields. The screen displays explicit
+GPS availability/staleness, ride mode, battery percent/charging and a
+monochrome high-contrast sunlight mode. Resumed rides report SESSION ONLY
+without claiming whole-trip metrics. No hardware path or storage operation.
+
+**Actually executed:** authored source and tests compiled/reran under strict
+GCC C99 and Clang C99: mock-renderer contract fixture PASS, 320x480 pixel
+FNV64 snapshot fixture PASS (normal and sunlight modes). Clang static
+analyzer of dashboard source PASS. Git blob SHAs of the tested dashboard
+source/header/test/Makefile matched the GitHub objects. The pixel run used
+an equivalent local copy of the Gate 0B software renderer, not a fully
+verified fresh-checkout GitHub build; therefore this is host-isolated
+rather than complete-source integration evidence.
+
+**Not executed:** complete checkout make -C apps/bike/dashboard test,
+root make check, WP-1-02 linked recorder integration, cross-build and
+physical GT-I5700/microSD/UI acceptance. Private GitHub checkout remains
+unavailable to the local container (DNS/network). GitHub Actions deliberately
+skipped (quota). Next agent-safe WP-1-03 step: real-source linked verification
+and host ride-runtime snapshot/data-page integration when a complete checkout
+is accessible. WP-1-02 remains PARTIAL, unchanged by this UI subpackage.
