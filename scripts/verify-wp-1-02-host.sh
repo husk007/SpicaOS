@@ -35,6 +35,36 @@ if [[ -n "$WORKTREE_STATUS" ]]; then
   done <<< "$WORKTREE_STATUS"
 fi
 
+
+# Porcelain status reports path/state, not content. An already-modified file
+# may change bytes during tests without any change to the status text.
+# Hash tracked and non-ignored untracked files, paths and symlink targets.
+# Never follow symlinks or read generated ignored artifacts.
+source_fingerprint() {
+  (
+    cd "$ROOT"
+    git ls-files -z --cached --others --exclude-standard |
+      while IFS= read -r -d '' pathname; do
+        if [[ -L "$pathname" ]]; then
+          printf 'link\0%s\0' "$pathname"
+          if ! readlink -- "$pathname"; then return 1; fi
+        elif [[ -f "$pathname" ]]; then
+          if ! digest=$(sha256sum < "$pathname"); then return 1; fi
+          printf 'file\0%s\0%s\0' "$pathname" "$digest"
+        elif [[ ! -e "$pathname" ]]; then
+          printf 'missing\0%s\0' "$pathname"
+        else
+          printf 'Unsupported Git checkout path: %s\n' "$pathname" >&2
+          return 1
+        fi
+      done | sha256sum | cut -d ' ' -f 1
+  )
+}
+if ! SOURCE_FINGERPRINT="$(source_fingerprint)" || [[ -z "$SOURCE_FINGERPRINT" ]]; then
+  printf 'Unable to fingerprint Git checkout sources; evidence not started.\n' >&2
+  exit 2
+fi
+
 OUTPUT_ROOT="${SPICA_VERIFY_OUTPUT_ROOT:-$ROOT/out/verification}"
 mkdir -p "$OUTPUT_ROOT"
 OUTPUT="$(mktemp -d "$OUTPUT_ROOT/wp-1-02.XXXXXXXX")"
@@ -44,6 +74,7 @@ RESULT="$OUTPUT/result.env"
   printf 'WP=WP-1-02\n'
   printf 'EVIDENCE_LEVEL=host-test\n'
   printf 'HEAD_SHA=%s\n' "$HEAD_SHA"
+  printf 'SOURCE_FINGERPRINT=%s\n' "$SOURCE_FINGERPRINT"
   printf 'TRACKED_WORKTREE_DIRTY=%s\n' "$DIRTY"
   printf 'UNTRACKED_WORKTREE_PRESENT=%s\n' "$UNTRACKED"
   printf 'WORKTREE_DIRTY=%s\n' "$WORKTREE_DIRTY"
@@ -93,9 +124,14 @@ elif ! FINAL_STATUS="$(git -C "$ROOT" status --porcelain=v1 --untracked-files=no
   printf 'POSTCHECK=FAIL:git-status\n' >> "$RESULT"
   printf 'Unable to recheck Git worktree after tests.\n' >&2
   FAILED=1
-elif [[ "$FINAL_HEAD" != "$HEAD_SHA" || "$FINAL_STATUS" != "$WORKTREE_STATUS" ]]; then
+elif ! FINAL_FINGERPRINT="$(source_fingerprint)" || [[ -z "$FINAL_FINGERPRINT" ]]; then
+  printf 'POSTCHECK=FAIL:git-sources\n' >> "$RESULT"
+  printf 'Unable to recheck Git source content after tests.\n' >&2
+  FAILED=1
+elif [[ "$FINAL_HEAD" != "$HEAD_SHA" || "$FINAL_STATUS" != "$WORKTREE_STATUS" ||
+        "$FINAL_FINGERPRINT" != "$SOURCE_FINGERPRINT" ]]; then
   printf 'POSTCHECK=FAIL:source-changed\n' >> "$RESULT"
-  printf 'Git HEAD/worktree changed during verification; results cannot be attributed to starting source snapshot.\n' >&2
+  printf 'Git HEAD/worktree changed during verification (including source bytes); results cannot be attributed to starting source snapshot.\n' >&2
   FAILED=1
 else
   printf 'POSTCHECK=PASS\n' >> "$RESULT"

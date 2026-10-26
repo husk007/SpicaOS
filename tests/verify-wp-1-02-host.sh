@@ -12,6 +12,13 @@ for file in AGENTS.md ROADMAP.md docs/STATUS.md apps/bike/record/Makefile; do
 done
 cat > "$TMP/bin/git" <<'MOCK_GIT'
 #!/usr/bin/env bash
+if [[ "${1:-}" == 'ls-files' ]]; then
+  printf 'AGENTS.md\0ROADMAP.md\0docs/STATUS.md\0apps/bike/record/Makefile\0'
+  if [[ -n "${MOCK_EXTRA_SOURCE:-}" ]]; then
+    printf '%s\0' "$MOCK_EXTRA_SOURCE"
+  fi
+  exit 0
+fi
 if [[ "${3:-}" == 'rev-parse' ]]; then
   if [[ -f "${MOCK_TESTS_RAN:-/dev/null}" && "${MOCK_MOVE_HEAD:-0}" == 1 ]]; then
     printf 'changed-commit\n'
@@ -39,6 +46,9 @@ cat > "$TMP/bin/make" <<'MOCK_MAKE'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$MOCK_CALLS"
 touch "$MOCK_TESTS_RAN"
+if [[ -n "${MOCK_EDIT_SOURCE:-}" ]]; then
+  printf 'new source bytes\n' >> "$MOCK_EDIT_SOURCE"
+fi
 if [[ "$*" == *'integration'* && "${MOCK_FAIL_INTEGRATION:-0}" == 1 ]]; then
   printf 'integration simulated failure\n' >&2
   exit 17
@@ -162,4 +172,33 @@ LATE_REPORT="$(grep -l 'POSTCHECK=FAIL:git-status' "$TMP"/out/*/result.env | hea
 [[ -n "$LATE_REPORT" ]]
 grep -qx 'OVERALL=FAIL' "$LATE_REPORT"
 [[ "$(wc -l < "$MOCK_CALLS")" -eq 14 ]]
+# Regression: a dirty tracked file can change without changing porcelain.
+unset MOCK_FAIL_LATE_STATUS
+export MOCK_DIRTY=' M AGENTS.md' MOCK_EDIT_SOURCE="$TMP/repo/AGENTS.md"
+rm -f "$MOCK_TESTS_RAN"
+if bash "$TMP/repo/scripts/verify-wp-1-02-host.sh" > "$TMP/same-status-out" 2> "$TMP/same-status-err"; then
+  printf 'Expected same-status tracked source rewrite to invalidate evidence\n' >&2
+  exit 1
+fi
+SAME_STATUS_DIR="$(sed -n 's/^WP-1-02 host evidence incomplete: //p' "$TMP/same-status-err" | tail -1)"
+[[ -f "$SAME_STATUS_DIR/result.env" ]]
+grep -qx 'POSTCHECK=FAIL:source-changed' "$SAME_STATUS_DIR/result.env"
+grep -qx 'OVERALL=FAIL' "$SAME_STATUS_DIR/result.env"
+[[ "$(wc -l < "$MOCK_CALLS")" -eq 16 ]]
+
+# Repeat with untracked content: pathname remains ?? but bytes differ.
+printf 'original\n' > "$TMP/repo/untracked.fixture"
+export MOCK_DIRTY='?? untracked.fixture'
+export MOCK_EXTRA_SOURCE='untracked.fixture' MOCK_EDIT_SOURCE="$TMP/repo/untracked.fixture"
+rm -f "$MOCK_TESTS_RAN"
+if bash "$TMP/repo/scripts/verify-wp-1-02-host.sh" > "$TMP/untracked-rewrite-out" 2> "$TMP/untracked-rewrite-err"; then
+  printf 'Expected same-status untracked source rewrite to invalidate evidence\n' >&2
+  exit 1
+fi
+UNTRACKED_DIR="$(sed -n 's/^WP-1-02 host evidence incomplete: //p' "$TMP/untracked-rewrite-err" | tail -1)"
+[[ -f "$UNTRACKED_DIR/result.env" ]]
+grep -qx 'POSTCHECK=FAIL:source-changed' "$UNTRACKED_DIR/result.env"
+grep -qx 'OVERALL=FAIL' "$UNTRACKED_DIR/result.env"
+[[ "$(wc -l < "$MOCK_CALLS")" -eq 18 ]]
+unset MOCK_DIRTY MOCK_EXTRA_SOURCE MOCK_EDIT_SOURCE
 printf 'WP-1-02 host verification reporter self-test: PASS\n'

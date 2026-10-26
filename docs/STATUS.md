@@ -2330,3 +2330,30 @@ no destructive device operations were performed.
 Next agent-actionable WP-1-02 work: obtain a complete checkout,
 run and repair the linked recorder + SpicaBike suites and reassess the
 repository-side Definition of Done. Physical proofs remain separate.
+
+
+## WP-1-02 — Host source-content verification guard (2026-10-26)
+
+**PARTIAL.** The WP-1-02 host evidence script now fingerprints Git-tracked and
+non-ignored untracked file contents, paths, missing entries and symlink
+targets before and after its checks. Identical HEAD and `git status --porcelain`
+output did not prevent bytes in an already-dirty file from changing midway.
+Such changes now fail POSTCHECK/OVERALL. The fingerprint does not follow
+symlinks or claim any hardware/storage durability evidence.
+
+**Actually executed:** a standalone real-Git regression reproduced unchanged
+porcelain status despite changed tracked bytes; fingerprint checks covered
+stable sources, tracked/untracked edits and symlink target changes (PASS).
+The branch's exact, Git-blob-SHA-matched verifier script passed `bash -n` and
+four isolated real-Git reporter scenarios with stubbed `make`: clean PASS,
+same-status tracked/untracked mutations correctly FAIL, and a simulated
+integration error correctly FAIL. The Git-blob-SHA-matched in-repo mocked verifier fixture itself passed
+all 9 scenarios in an isolated directory with stubbed Git/make (PASS).
+These are reporter-policy tests, **not** real SpicaBike compilation. Linked
+real-source record/SpicaBike suites,
+root `make check`, cross-build and physical GT-I5700/microSD power-cut remain
+unexecuted or MANUAL as applicable. Container networking still prevents
+a private GitHub checkout. GitHub Actions were intentionally not run (quota).
+
+Next: run and fix linked host integration/check suites from a complete
+checkout before considering WP-1-02 DONE; physical evidence is separate.
