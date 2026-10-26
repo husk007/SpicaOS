@@ -945,3 +945,15 @@ not an atomic filesystem snapshot or protection against hostile changes.
 This is a **test runner**, not evidence by its mere presence in the repo.
 Only an actually executed run on the complete project can close the
 remaining repository-side WP-1-02 testing gap.
+
+### Late source revalidation before GPX summary publication
+
+The sidecar publisher checks the source GPX descriptor and caller-owned
+pathname a second time, after verifying its pending sidecar but before the
+atomic no-clobber link. If an unrelated writer extends/replaces the GPX
+in that interval, the sidecar publish fails BUSY and does not expose an
+inconsistent new summary. The deterministic GNU/Linux `fstatat` wrapper
+in `tests/test_summary_source_change.c` injects an append at this late
+boundary. The source directory still requires one cooperating owner;
+metadata snapshots cannot prove immunity to an adversarial final race.
+The integrated regression is pending execution in a complete host checkout.

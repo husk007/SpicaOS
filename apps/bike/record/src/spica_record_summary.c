@@ -243,6 +243,17 @@ static spica_store_status_t save_summary(
         !same_pending_contents(&staged, &current)) {
         r = result(SPICA_STORE_BUSY, 0); goto done;
     }
+    /* A writer can change the GPX while we validate the pending summary.
+     * Check the held descriptor AND name again at the last safe boundary.
+     * The caller must still enforce the cooperative single-writer contract. */
+    if (fstat(source, &current) < 0 ||
+        fstatat(dirfd, gpx_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = spica_store_from_errno(errno); goto done;
+    }
+    if (!same_gpx_source(&file, &current) ||
+        !same_gpx_source(&file, &dest)) {
+        r = result(SPICA_STORE_BUSY, 0); goto done;
+    }
     if (linkat(dirfd, pending, dirfd, summary_name, 0) < 0) {
         r = spica_store_from_errno(errno); goto done;
     }

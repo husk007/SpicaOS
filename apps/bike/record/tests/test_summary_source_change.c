@@ -17,6 +17,8 @@ static bool swap_pending;
 static bool edit_pending;
 static bool pending_swapped;
 static bool pending_edited;
+static bool append_gpx_after_initial_check;
+static bool late_gpx_appended;
 
 /* Linker wrapper: mutate the *same* published GPX inode immediately before
  * the summary's final pathname check, restoring the original mtime and size.
@@ -67,6 +69,18 @@ int __wrap_fstatat(int dirfd, const char *path, struct stat *st, int flags)
             assert(close(pending_fd) == 0);
             pending_edited = true;
         }
+    }
+    /* The earlier GPX check already passed. Append while the pending
+     * sidecar path is being validated, immediately before final linkat. */
+    if (append_gpx_after_initial_check && dirfd == monitored_dirfd &&
+        strcmp(path, ".late.summary.pending") == 0) {
+        int gpx_fd = openat(dirfd, "stable.gpx",
+                            O_WRONLY | O_APPEND | O_NOFOLLOW);
+        assert(gpx_fd >= 0);
+        assert(write(gpx_fd, "LATE", 4u) == 4);
+        assert(close(gpx_fd) == 0);
+        append_gpx_after_initial_check = false;
+        late_gpx_appended = true;
     }
     return __real_fstatat(dirfd, path, st, flags);
 }
@@ -130,6 +144,21 @@ int main(void)
            errno == ENOENT);
     assert(faccessat(dirfd, ".inplace.summary.pending", F_OK,
                      AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+    /* A non-cooperating GPX write after the first source check must not
+     * publish a stale summary, even if the pending file itself is intact. */
+    append_gpx_after_initial_check = true;
+    result = spica_record_summary_save(dirfd, "stable.gpx",
+                                       "late.summary", &pub, &metrics);
+    assert(late_gpx_appended && !append_gpx_after_initial_check);
+    assert(result.code == SPICA_STORE_BUSY);
+    assert(faccessat(dirfd, "late.summary", F_OK,
+                     AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+    assert(faccessat(dirfd, ".late.summary.pending", F_OK,
+                     AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+    /* Restore the owned temporary fixture before the positive test. */
+    fd = openat(dirfd, "stable.gpx", O_WRONLY | O_TRUNC | O_NOFOLLOW);
+    assert(fd >= 0 && write(fd, "<gpx/>\n", 7) == 7 &&
+           close(fd) == 0);
     /* A fresh stable attempt still works with no name collisions. */
     assert(spica_record_summary_save(dirfd, "stable.gpx", "stable.summary",
                                      &pub, &metrics).code == SPICA_STORE_OK);

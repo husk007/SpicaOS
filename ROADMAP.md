@@ -1725,3 +1725,24 @@ not run (quota). ARM cross-build, physical GT-I5700, microSD power-loss and
 install/recovery evidence remain MANUAL. Next: obtain accessible full
 checkout and run/fix the real-source linked host suites before considering
 WP-1-02 DONE or advancing to WP-1-03.
+
+## WP-1-02 — Final GPX source check before summary link (2026-10-26)
+
+**PARTIAL.** The versioned sidecar writer revalidates the held GPX inode and
+its caller-relative name again after validating the pending sidecar and
+immediately before `linkat`. Previously, a non-cooperating append during the
+pending-file check could leave the GPX changed after the only source check,
+while a stale summary was still published. The existing GNU/Linux
+`--wrap=fstatat` regression now injects exactly that late append and expects
+BUSY, no published summary and no abandoned owned pending file.
+
+**Actually executed in this run:** a small isolated POSIX source-snapshot
+contract test with GCC C99, Clang C99, Clang ASan, Clang UBSan and Clang
+static analysis (PASS). The modified real C source and in-repo regression
+have **not** been compiled or run together: the full private checkout is
+still inaccessible to the test container (github.com DNS/network failure).
+Record `make test`, `make integration`, root `make check`, ARM cross-build and
+GT-I5700/microSD power-cut tests remain unexecuted; GitHub Actions were
+intentionally skipped because of quota. Physical/install evidence stays
+MANUAL. Next agent scope: obtain the complete checkout, run/fix the linked
+suites, and reassess WP-1-02 DoD before WP-1-03.
