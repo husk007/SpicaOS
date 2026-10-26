@@ -1012,6 +1012,31 @@ WP-1-02 remains PARTIAL; next: full real-source `make test`/
 
 ### 🟡 WP-1-03 — 320x480 ride data pages
 
+Host logical-key page/refresh presenter (2026-10-26): allocation-free
+`spica_dashboard_loop` now bridges the existing read-only recorder snapshot
+and RGB565 dashboard renderer to a caller-owned display.present service.
+Three speed-first metric layouts cycle on normalized PAGE_NEXT/PAGE_PREV
+rising edges only; repeats, held keys and ride-control actions do not
+navigate pages. Unchanged values never repaint; changed telemetry is
+throttled to 500 ms, while ride-state/GPS/battery-availability warnings and
+page/sunlight changes redraw immediately. Clock rollback, future-dated
+events, inconsistent runtime snapshots and display failures fail closed;
+the presenter does not mutate a ride, poll hardware or infer full-trip
+odometry after journal continuation.
+
+Authored source/header/test bytes were matched to their GitHub blob SHA.
+GCC strict C99 and Clang strict C99 host contract tests passed, plus
+standalone Clang ASan, UBSan and static analysis, using contract-equivalent
+mocked service/renderer/runtime headers. The branch's dashboard Makefile
+adds the host fixture to its test target. Full fresh-checkout
+`make -C apps/bike/dashboard test`, recorder integration, `make check`,
+ARM cross-build and physical GT-I5700 evidence remain **NOT RUN** because
+the private repository is inaccessible to the test container over GitHub
+DNS/network. Actions deliberately skipped (quota). WP-1-03 remains
+**PARTIAL** until fully linked checkout verification and caller-level
+integration into the owning UI loop; physical mapping remains MANUAL.
+WP-1-02 is also PARTIAL and its linked test blocker is unchanged.
+
 Read-only runtime dashboard adapter subpackage (2026-10-26): a portable
 C99 view bridge uses the recorder's copy-out metrics snapshot, rejects
 inconsistent states and preserves session-only odometry after restart.
