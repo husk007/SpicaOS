@@ -994,3 +994,20 @@ the late error as a pre-publication I/O failure. Errors before the successful
 link retain their existing statuses. This is not physical microSD durability
 evidence. `tests/test_postlink_close_fault.c` injects failures on each of the
 two final closes after a successful link for both the GPX and summary writers.
+
+
+## Host GPX exporter: publication outcome after link (2026-10-26)
+
+The separate host-only `scripts/gpx_journal.py` exporter does not overwrite an
+existing output. A successful hard-link creation can precede a later
+directory-fsync/close or pending-name cleanup error. Those post-link errors
+now raise `PublicationUncertain`: the destination may already exist and
+the operator must inspect it and any pending entry before attempting a
+new export. Pre-link source/pending verification failures still leave no
+new destination and do not falsely claim uncertain publication.
+
+Focused POSIX fault-injection contract tests covered directory-fsync and
+pending-unlink errors after the link and a source-guard error before it.
+The full committed Python test file, repository `make check`, linked C host
+suite and real microSD/device behavior were not verified in that isolated
+environment. No automatic cleanup of a foreign pending name is attempted.

@@ -2108,3 +2108,29 @@ unexecuted because the host container cannot resolve github.com for a
 private checkout. GitHub Actions intentionally not used (quota). Next:
 execute the full real-source linked host suites and repair failures;
 WP-1-02 remains PARTIAL until repository-side evidence is complete.
+
+
+## WP-1-02 — Host GPX exporter post-link outcome guard (2026-10-26)
+
+**PARTIAL.** After no-clobber `os.link` has published a new output name,
+`scripts/gpx_journal.py` now distinguishes directory-fsync/close or
+owned pending-name cleanup errors from errors before publication: it raises
+`PublicationUncertain` and instructs the operator to inspect destination and
+pending files before retrying. The source journal is never modified.
+A pre-link source-guard fault remains an ordinary non-publication error.
+
+**Actually executed:** 3 isolated Python POSIX fault-injection contract
+tests of the copied publication function (directory fsync error after link,
+pending-name unlink error after link, source-guard error before link): 3/3
+PASS after the change; both post-link cases failed under the prior contract
+because they emitted a generic `OSError`. Python syntax compilation of
+the isolated contract implementation/tests PASS. This is *not* execution of
+the full committed `gpx_journal.py` or the in-repository tests.
+
+**Not executed:** full exporter Python suite, linked recorder
+`make test`/`make integration`, root `make check`, ARM cross-build,
+physical GT-I5700 or microSD power-loss tests, and install/recovery.
+A complete private checkout cannot be fetched in this environment
+(`Could not resolve host: github.com`); GitHub Actions were intentionally
+not used due to quota. Next: execute the real-source host suites from an
+accessible checkout and fix any failures before reassessing WP-1-02.

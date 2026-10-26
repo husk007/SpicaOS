@@ -47,6 +47,16 @@ class JournalError(ValueError):
     """Invalid journal; never silently repair a checksum or magic error."""
 
 
+class PublicationUncertain(JournalError):
+    """The GPX name may exist after a post-link I/O failure."""
+
+
+def _unknown_publication() -> PublicationUncertain:
+    return PublicationUncertain(
+        "GPX publication outcome unknown after link; inspect output and "
+        "pending file before retry")
+
+
 def fnv1a(data: bytes) -> int:
     value = 2166136261
     for byte in data:
@@ -198,47 +208,65 @@ def publish_new(path: Path, content: bytes,
 
     Refuse to link a pending name replaced after its descriptor was opened.
     This is a conservative check, not protection against an untrusted parent
-    directory's adversarial check-to-link race.
+    directory's adversarial check-to-link race. A post-link I/O failure
+    reports uncertain publication rather than an apparently safe retry.
     """
     parent = path.parent
     temp: str | None = None
     owned = None
+    linked = False
     try:
-        with tempfile.NamedTemporaryFile(dir=parent, prefix=".spica-gpx-", delete=False) as out:
-            temp = out.name
-            owned = os.fstat(out.fileno())
-            out.write(content)
-            out.flush()
-            os.fsync(out.fileno())
-            staged = os.fstat(out.fileno())
-        _assert_pending_unchanged(temp, staged)
-        # Recheck the source after staging/fsync and before publishing. This
-        # does not serialize against a non-cooperating writer after this check.
-        if before_link is not None:
-            before_link()
-            # The source recheck can itself run while another actor changes
-            # the pending GPX. Reject a late name swap or same-inode edit.
-            _assert_pending_unchanged(temp, staged)
-        # A last-moment symlink substitution cannot make link() dereference
-        # the foreign target. The containing directory must still be trusted.
-        os.link(temp, path, follow_symlinks=False)
-        directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
         try:
-            os.fsync(directory_fd)
-        finally:
-            os.close(directory_fd)
+            with tempfile.NamedTemporaryFile(dir=parent, prefix=".spica-gpx-", delete=False) as out:
+                temp = out.name
+                owned = os.fstat(out.fileno())
+                out.write(content)
+                out.flush()
+                os.fsync(out.fileno())
+                staged = os.fstat(out.fileno())
+            _assert_pending_unchanged(temp, staged)
+            # Recheck the source after staging/fsync and before publishing.
+            # This does not serialize against a non-cooperating later writer.
+            if before_link is not None:
+                before_link()
+                # Reject a late pending-name swap or same-inode edit.
+                _assert_pending_unchanged(temp, staged)
+            os.link(temp, path, follow_symlinks=False)
+            linked = True
+            directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError as exc:
+            # A name may already be visible even if its directory fsync or
+            # close failed. Do not imply that a new export can be retried.
+            if linked:
+                raise _unknown_publication() from exc
+            raise
     finally:
         if temp is not None and owned is not None:
             try:
                 current = os.stat(temp, follow_symlinks=False)
             except FileNotFoundError:
                 pass
+            except OSError as exc:
+                if linked:
+                    raise _unknown_publication() from exc
+                raise
             else:
                 # Never remove a replacement installed by another actor.
                 if (stat.S_ISREG(current.st_mode) and
                         (current.st_dev, current.st_ino) ==
                         (owned.st_dev, owned.st_ino)):
-                    os.unlink(temp)
+                    try:
+                        os.unlink(temp)
+                    except OSError as exc:
+                        # Post-link staging cleanup can also fail after the
+                        # output has been published. Preserve that ambiguity.
+                        if linked:
+                            raise _unknown_publication() from exc
+                        raise
 
 
 def main(argv: list[str] | None = None) -> int:
