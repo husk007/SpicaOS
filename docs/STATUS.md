@@ -2163,3 +2163,30 @@ A complete private checkout remains unavailable in the execution container:
 Actions intentionally skipped (quota). Continue WP-1-02 with complete
 real-source integration evidence and repair of any linked failures; physical
 and destructive acceptance remain MANUAL.
+
+
+## WP-1-02 — Host GPX ambiguous-link publication (2026-10-26)
+
+Status: **PARTIAL**. The host-only SRL1 GPX exporter now inspects the
+destination name after a failed `os.link`: if the returned error accompanies
+a newly installed hardlink to the verified staged inode, it reports
+`PublicationUncertain` and does not present the operation as safe to retry.
+Failed post-error inspection is also treated conservatively. Plain pre-link
+errors and existing unrelated outputs remain non-clobbering; added deterministic
+regression fixtures cover the three distinctions and staging cleanup.
+
+Evidence executed in this run: one isolated pre-fix Python reproduction
+confirmed that the output was present despite an ordinary I/O exception.
+After the fix, the isolated POSIX/Python function harness passed four tests:
+successful no-clobber publication, link-created-then-error classification,
+pre-link error preservation, and foreign-output no-clobber. A Python syntax
+compile of that harness passed. This fixture mirrors the modified function;
+it is **not** the full GitHub module or the committed regression suite.
+
+Unavailable: complete private checkout (github.com DNS failure); latest
+in-repository `tests/test_gpx_journal_pending_swap.py`, `make test`,
+`make integration`, and `make check` were **not run**. GitHub Actions were
+deliberately skipped (exhausted quota). No ARM cross-build, GT-I5700,
+microSD power-loss, flash or recovery evidence is claimed. Next agent scope:
+real complete-checkout host verification/fixups for WP-1-02, then evaluate
+whether the repository-side package can close.
