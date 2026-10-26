@@ -2347,8 +2347,9 @@ stable sources, tracked/untracked edits and symlink target changes (PASS).
 The branch's exact, Git-blob-SHA-matched verifier script passed `bash -n` and
 four isolated real-Git reporter scenarios with stubbed `make`: clean PASS,
 same-status tracked/untracked mutations correctly FAIL, and a simulated
-integration error correctly FAIL. The in-repo mock-verifier fixture has two
-new rewrite cases but has **not** itself run from a full checkout. Linked
+integration error correctly FAIL. The Git-blob-SHA-matched in-repo mocked verifier fixture itself passed
+all 9 scenarios in an isolated directory with stubbed Git/make (PASS).
+These are reporter-policy tests, **not** real SpicaBike compilation. Linked
 real-source record/SpicaBike suites,
 root `make check`, cross-build and physical GT-I5700/microSD power-cut remain
 unexecuted or MANUAL as applicable. Container networking still prevents
