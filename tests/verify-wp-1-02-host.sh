@@ -93,6 +93,7 @@ FAILED_CHECK_REPORT="$(grep -l 'REPOSITORY_CHECK=FAIL:19' "$TMP"/out/*/result.en
 grep -qx 'RECORD_INTEGRATION=PASS' "$FAILED_CHECK_REPORT"
 grep -qx 'OVERALL=FAIL' "$FAILED_CHECK_REPORT"
 [[ "$(wc -l < "$MOCK_CALLS")" -eq 6 ]]
+
 # Untracked source files can change test results, and remain only dirty evidence.
 unset MOCK_FAIL_CHECK
 export MOCK_DIRTY='?? extra-source.c'
@@ -118,6 +119,7 @@ fi
 grep -q 'Unable to read Git worktree status' "$TMP/status-err"
 [[ "$(find "$TMP/out" -name result.env -type f | wc -l)" -eq "$BEFORE_REPORTS" ]]
 [[ "$(wc -l < "$MOCK_CALLS")" -eq 8 ]]
+
 # A changed HEAD after test execution invalidates even all-PASS test outputs.
 unset MOCK_FAIL_STATUS
 export MOCK_MOVE_HEAD=1
