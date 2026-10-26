@@ -2190,3 +2190,29 @@ deliberately skipped (exhausted quota). No ARM cross-build, GT-I5700,
 microSD power-loss, flash or recovery evidence is claimed. Next agent scope:
 real complete-checkout host verification/fixups for WP-1-02, then evaluate
 whether the repository-side package can close.
+
+## WP-1-02 — Service-loop terminal STOP/TICK guard (2026-10-26)
+
+**PARTIAL.** The host-testable SpicaBike service loop previously checked a
+FAILED ride-runtime state after GPS FIX, but could accept a STOP or TICK
+returning OK/AGAIN even if that call had entered FAILED. This could report a
+successful stop/healthy tick after a terminal owner fault. STOP now converts
+such inconsistent outcomes to SPICA_ERR_IO; TICK also checks FAILED before
+accepting OK/AGAIN. Normal completion and benign still-recording ticks keep
+their existing behavior. The sticky service fault prevents further polling
+or retries and the journal still requires explicit owner inspection.
+
+Four state-inconsistency regressions (STOP/TICK each returning OK/AGAIN while
+transitioning to FAILED) were added to the existing in-repository host
+service-loop fixture. **Actually executed:** an isolated contract-equivalent
+C99 transition-policy harness reproduces the baseline assertion failure and
+then passes 9 guard cases under strict GCC and Clang, Clang ASan, UBSan,
+and Clang static analysis. This harness does not compile/link the modified
+SpicaOS source or the committed fixture. **Not executed:** real recorder
+`make test`/`make integration`, root `make check`, ARM cross-build or
+physical GT-I5700/microSD/installation. The container still cannot resolve
+`github.com` for a complete private checkout; GitHub Actions deliberately
+not run (exhausted quota). No device operations occurred.
+
+Next agent scope: run the full real-source host suites from a complete
+checkout, fix any linked regressions and reassess WP-1-02 before WP-1-03.
