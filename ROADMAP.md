@@ -1829,3 +1829,25 @@ not run (exhausted quota). No GT-I5700, microSD power-cut, flashing or
 install/recovery evidence; those are separate MANUAL scopes. Next agent
 work: linked host checks on a complete checkout and targeted fixes before
 closing WP-1-02 or proceeding to WP-1-03.
+
+
+## WP-1-02 — Durable host GPX staging-name cleanup (2026-10-26)
+
+Status: **PARTIAL**. The host `scripts/gpx_journal.py` now syncs the parent
+directory a second time after unlinking its owned staging name. The initial
+sync establishes the new no-clobber GPX link; the second persists removal of
+an obsolete pending filename. A post-link/post-cleanup directory-sync error
+raises `PublicationUncertain`; inspect the output before any retry. No
+source journal write or phone action occurs. This matches the C publisher's
+existing publication order.
+
+**Executed:** 9 original host pending-output tests passed against GitHub-main
+SHA-matched Python files. Both newly added fault/sync fixtures failed on the
+old implementation and then the whole 11-test module passed after the fix.
+Python syntax compilation passed. The source and test branch Git blob SHAs
+matched the locally tested files. **Unavailable:** full Python suite,
+recorder C integration, root `make check`, ARM cross-build, physical GT-I5700,
+actual microSD durability and install/recovery. The container cannot resolve
+`github.com` to fetch the private repository. GitHub Actions deliberately
+not invoked (quota). Next agent scope: complete checkout, linked host tests,
+fix failures and reassess WP-1-02 DoD. Physical acceptance remains MANUAL.
