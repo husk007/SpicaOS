@@ -2055,3 +2055,33 @@ resolve/reach github.com). GitHub Actions intentionally not run or awaited
 (quota). ARM cross-build, GT-I5700, microSD power-loss and
 installation/recovery evidence remain MANUAL. Next agent step: run and
 repair complete real-source host suites and reassess WP-1-02.
+
+## WP-1-02 — Post-link GPX/summary close outcome (2026-10-26)
+
+**PARTIAL.** The GPX and ride-summary publication APIs previously could
+return ordinary `SPICA_STORE_IO` after successful `linkat`, solely because
+a final source/pending descriptor `close(2)` failed. The output name was
+already published, so a caller must not interpret this as retry-safe.
+Both functions now promote any post-link non-OK outcome to
+`SPICA_STORE_DURABILITY_UNKNOWN`, preserving the original errno. Before
+publication they keep the existing error contract. Headers and recorder
+documentation are updated.
+
+A GNU/Linux real-source regression fixture has been added to recorder
+`make test`: it arms simulated EIO only after the output link succeeds,
+then injects it on the first or second final close for the GPX writer and
+the summary writer. It expects uncertain durability, existing output and
+no leftover owned pending file; immediate retry of the same name must be
+BUSY. **This added in-repository regression was not executed in this run.**
+
+**Actually executed here:** a small, isolated C/POSIX contract for the
+post-link classification with an existing destination, under strict GCC C99,
+strict Clang C99, Clang ASan, Clang UBSan and Clang static analysis: all PASS.
+This is not a linked test of the changed SpicaOS modules. `git ls-remote`
+still fails because github.com DNS is unavailable in the host container, so
+the full recorder unit/integration suites, root `make check` and ARM
+cross-build were not run. No GitHub Actions were started or awaited (quota).
+No GT-I5700 operations occurred; physical microSD durability, power-cut
+and install/recovery evidence remains MANUAL. Next: run full linked host
+checks on an accessible checkout, repair any real failures, then reassess
+WP-1-02 before advancing to WP-1-03.

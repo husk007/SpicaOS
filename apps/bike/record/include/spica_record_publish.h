@@ -12,9 +12,10 @@ typedef struct {
     bool recovered;  /* true: explicit unfinished/torn-prefix export */
 } spica_record_publish_info_t;
 
-/* On failure after publication begins, the destination may already exist;
- * never automatically retry a DURABILITY_UNKNOWN result. All names are
- * single components in the caller's directory; output must end in .gpx. */
+/* Once the destination hard link exists, even a later close(2) error is
+ * DURABILITY_UNKNOWN: inspect the output before deciding on recovery, never
+ * blindly retry. Pre-link failures retain their ordinary statuses. All names
+ * are single components in the caller's directory; output must end in .gpx. */
 spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
                                           const char *gpx_name,
                                           bool allow_recovered,

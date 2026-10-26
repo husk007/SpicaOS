@@ -315,5 +315,10 @@ done:
         r = spica_store_from_errno(errno);
     if (source >= 0 && close(source) < 0 && r.code == SPICA_STORE_OK)
         r = spica_store_from_errno(errno);
+    /* linkat may have published the GPX/sidecar already. A late close
+     * failure must not look like a safe-to-retry pre-publication I/O error.
+     * Require inspection of the existing output before another attempt. */
+    if (linked && r.code != SPICA_STORE_OK)
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, r.sys_errno);
     return r;
 }

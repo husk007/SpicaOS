@@ -1764,3 +1764,27 @@ GT-I5700/microSD power-cut tests remain unexecuted; GitHub Actions were
 intentionally skipped because of quota. Physical/install evidence stays
 MANUAL. Next agent scope: obtain the complete checkout, run/fix the linked
 suites, and reassess WP-1-02 DoD before WP-1-03.
+
+## WP-1-02 — Late close failure after GPX/summary publication (2026-10-26)
+
+Status: **PARTIAL**. Both the GPX publisher and versioned ride-summary
+sidecar writer now report `SPICA_STORE_DURABILITY_UNKNOWN` when a failure
+occurs after the no-clobber destination link succeeded, including a late
+`close(2)` failure on either descriptor. The output may already be present;
+callers must inspect it rather than retrying the same name. Pre-link errors
+retain their ordinary statuses. An in-repository, real-module GNU/Linux
+`--wrap=linkat` / `--wrap=close` fixture covers four post-link cases and
+checks that the destination exists, pending files are absent and blind
+retry is refused; it is registered in the recorder's `make test` target.
+
+**Executed in this run:** a standalone host C contract of the status
+transition and existing-file outcome passed strict GCC C99 and Clang C99,
+Clang ASan and UBSan runs, and Clang static analysis. This isolated contract
+does **not** substitute for the newly added real-module test, which could
+not run here: the complete private checkout is still inaccessible from the
+host container (github.com DNS failure). The actual recorder `make test`,
+`make integration`, root `make check` and ARM cross-build remain unexecuted
+this run; GitHub Actions were intentionally not used (quota). Physical
+GT-I5700/microSD sudden-power-loss and install/recovery evidence is MANUAL.
+Next agent scope is still to obtain a complete checkout, run/fix the
+real-source linked host tests and reassess repository-side WP-1-02 completion.
