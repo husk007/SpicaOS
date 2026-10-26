@@ -922,6 +922,22 @@ GT-I5700, microSD power-loss or installation evidence is claimed.
 WP-1-02 remains PARTIAL; next: execute/fix full real-source host checks.
 
 
+Host-only GPX exporter publication-outcome hardening (2026-10-26):
+`scripts/gpx_journal.py` now reports an explicitly uncertain publication
+(`PublicationUncertain`) when directory fsync/close or owned pending-file
+cleanup fails *after* the no-clobber link is created. An operator must inspect
+the destination and pending name rather than treating this as a safe failed
+export. Three deterministic POSIX fault-injection cases have been added to
+the existing host exporter test file (post-link directory fsync, post-link
+pending unlink, and pre-link source guard). An isolated copy of the changed
+publication function passed all 3 host contract checks after reproducing
+two wrong error classifications in the baseline. The committed full Python
+module/tests and root `make check` were not executed because private GitHub
+checkout remains unavailable (github.com DNS); GitHub Actions skipped
+(quota). No ARM, GT-I5700, microSD power-loss or install evidence is claimed.
+WP-1-02 remains PARTIAL; next: full real-source `make test`/
+`make integration`/`make check` on an accessible checkout and fixes.
+
 ### ⬜ WP-1-03 — 320x480 ride data pages
 
 Scope:
