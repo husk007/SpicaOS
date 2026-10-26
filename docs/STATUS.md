@@ -2007,3 +2007,21 @@ connect to github.com to clone the private repository. GitHub Actions
 deliberately skipped (exhausted quota). A stable local test fixture is
 not physical or integration evidence. Next agent task: obtain the full
 checkout, execute and repair real linked host tests, then reassess WP-1-02.
+
+## WP-1-02 — Late GPX change before sidecar publication (2026-10-26)
+
+**PARTIAL.** `spica_record_summary.c` now rechecks the held source GPX and
+its named path after the pending summary is validated, immediately before
+no-clobber publication. An additional `test_summary_source_change.c`
+scenario appends to the source after the former last GPX check, during pending
+sidecar inspection; the expected outcome is BUSY, with no published or
+orphaned own pending summary. This is a cooperative-writer defense, not a
+claim that an adversarial final time-of-check/time-of-use race is eliminated.
+
+**Run here:** isolated POSIX snapshot-guard contract with GCC C99, Clang C99,
+Clang AddressSanitizer, Clang UndefinedBehaviorSanitizer and Clang static
+analysis (all PASS). **Not run:** the edited module and regression fixture
+linked together, full record `make test`/`integration`, root `make check`,
+ARM cross-build, physical phone or real microSD power-loss. The private
+GitHub checkout remains inaccessible to this container due to DNS/network;
+GitHub Actions were deliberately skipped (quota). WP-1-02 remains PARTIAL.
