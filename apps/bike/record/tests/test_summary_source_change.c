@@ -155,6 +155,10 @@ int main(void)
                      AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
     assert(faccessat(dirfd, ".late.summary.pending", F_OK,
                      AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+    /* Restore the owned temporary fixture before the positive test. */
+    fd = openat(dirfd, "stable.gpx", O_WRONLY | O_TRUNC | O_NOFOLLOW);
+    assert(fd >= 0 && write(fd, "<gpx/>\n", 7) == 7 &&
+           close(fd) == 0);
     /* A fresh stable attempt still works with no name collisions. */
     assert(spica_record_summary_save(dirfd, "stable.gpx", "stable.summary",
                                      &pub, &metrics).code == SPICA_STORE_OK);
