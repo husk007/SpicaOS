@@ -48,8 +48,9 @@ spica_store_status_t spica_record_runtime_scan(spica_record_runtime_t *runtime,
 
 /* Both launch actions expose a live owner for fix/tick/pause/resume/stop
  * only after code OK, owner ACTIVE and storage OK agree. A contradictory
- * apparent success becomes IO and latches FAILED with the original storage
- * details preserved. Never auto-retry a possibly mutated journal.
+ * success or benign/retryable reply from an ACTIVE/FAILED owner or storage
+ * fault becomes IO and latches FAILED with original storage diagnostics.
+ * Never auto-retry a possibly mutated journal.
  * Old trip metrics after continuation remain unknown. */
 spica_owner_result_t spica_record_runtime_new_ride(
     spica_record_runtime_t *runtime, const char *new_journal,
@@ -70,9 +71,10 @@ spica_store_status_t spica_record_runtime_recover(
 
 /* A host-supplied event loop drives a live owner through this single runtime.
  * Non-persistence validation/filtering errors leave the session active.
- * Storage/IO errors fail closed: a terminal FAILED owner or unknown
- * durability always returns IO (not even a misleading END/UNAVAILABLE
- * queue status). Original storage status/errno evidence is preserved.
+ * Storage/IO errors fail closed: a FAILED owner or actual storage fault
+ * always returns IO, even when the apparent event result is AGAIN, END,
+ * UNAVAILABLE or INVALID. Only rejected GPS INVALID/INVALID is nonterminal.
+ * Original storage status/errno evidence is preserved.
  * A successful result also requires OK storage and the expected owner:
  * ACTIVE for FIX/TICK/PAUSE/RESUME, COMPLETE for STOP, INTERRUPTED for
  * INTERRUPT. Contradictory terminal outcomes fail closed as IO; original

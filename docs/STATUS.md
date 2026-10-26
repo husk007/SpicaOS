@@ -2537,3 +2537,27 @@ record-package test/integration, root make check and ARM cross-build were
 Physical GT-I5700, microSD power-cut, install and recovery remain MANUAL.
 Next agent scope: run and fix linked real-source record/GPX/storage/SpicaBike
 host suites on an accessible full checkout.
+
+
+## WP-1-02 — Runtime storage-fault propagation (2026-10-26)
+
+**PARTIAL.** Corrected two device-neutral error boundaries. During active
+recording, storage failures (missing, read-only, no-space, unavailable,
+busy, IO, torn, corrupt, durability unknown) now return IO even when an owner
+returns AGAIN, END, UNAVAILABLE or INVALID. Rejected GPS INVALID/INVALID
+remains benign. NEW/CONTINUE with an apparently retryable result and an
+already ACTIVE or FAILED owner, or with a real storage fault, also becomes
+IO and latches FAILED. Original storage status/errno survives; the runtime
+never blindly repeats a possibly mutated operation.
+
+The committed mock-owner fixture adds 24 startup and 36 active-ride cases;
+the **committed in-repository tests are not executed** because a full
+private checkout remains unavailable (container cannot resolve github.com).
+A separate 58-assertion contract-equivalent C99 policy model passed GCC,
+Clang, AddressSanitizer, UndefinedBehaviorSanitizer and Clang static
+analysis. This is isolated model evidence, **not** compiled project code
+or linked GPX/storage integration. Root `make check`, real-module
+integration, ARM cross-build and physical GT-I5700/microSD power-loss
+evidence are not claimed. GitHub Actions intentionally skipped (quota).
+Next agent task: obtain complete checkout, execute and repair real-source
+record integration and root checks, then reassess WP-1-02 DoD.

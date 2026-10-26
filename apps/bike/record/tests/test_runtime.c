@@ -9,7 +9,7 @@ static spica_store_code_t next_scan_code;
 static spica_store_code_t next_recovery_code;
 static spica_result_t next_owner_code;
 static bool force_failed_owner;
-static bool bad_start_owner, bad_start_storage;
+static bool bad_start_owner, bad_start_storage, force_start_active;
 static spica_store_code_t event_storage_code;
 static bool override_event_state;
 static spica_owner_state_t forced_event_state;
@@ -39,6 +39,8 @@ static spica_owner_result_t start_owned(spica_ride_owner_t *owner)
         result.storage.code = SPICA_STORE_DURABILITY_UNKNOWN;
         result.storage.sys_errno = 5;
     }
+    if (force_start_active) owner->state = SPICA_OWNER_ACTIVE;
+    if (force_failed_owner) owner->state = SPICA_OWNER_FAILED;
     return result;
 }
 
@@ -163,7 +165,7 @@ static void reset(spica_record_startup_kind_t kind, spica_store_code_t code)
     next_owner_code = SPICA_OK;
     next_recovery_code = SPICA_STORE_OK;
     force_failed_owner = false;
-    bad_start_owner = bad_start_storage = false;
+    bad_start_owner = bad_start_storage = force_start_active = false;
     event_storage_code = SPICA_STORE_OK;
     override_event_state = false;
     forced_event_state = SPICA_OWNER_NEW;
@@ -520,6 +522,90 @@ static void terminal_state_consensus(void)
     assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_OK);
 }
 
+
+/* Conflicting startup status can follow journal creation/opening. Returning
+ * AGAIN/END/UNAVAILABLE/INVALID cannot authorize a second start. */
+static void ambiguous_start_result_contract(void)
+{
+    static const spica_result_t benign[] = {
+        SPICA_ERR_AGAIN, SPICA_ERR_END, SPICA_ERR_UNAVAILABLE,
+        SPICA_ERR_INVALID
+    };
+    spica_record_runtime_t r;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    spica_owner_result_t result;
+    unsigned i, mode, continued;
+    for (i = 0u; i < sizeof(benign) / sizeof(benign[0]); ++i) {
+        for (mode = 0u; mode < 3u; ++mode) {
+            for (continued = 0u; continued < 2u; ++continued) {
+                reset(continued ? SPICA_STARTUP_CLEAN_UNFINISHED :
+                                  SPICA_STARTUP_ABSENT,
+                      continued ? SPICA_STORE_OK : SPICA_STORE_MISSING);
+                spica_record_runtime_init(&r);
+                assert(spica_record_runtime_scan(&r, 12, "old.srl").code ==
+                       (continued ? SPICA_STORE_OK : SPICA_STORE_MISSING));
+                next_owner_code = benign[i];
+                force_start_active = mode == 0u;
+                force_failed_owner = mode == 1u;
+                bad_start_storage = mode == 2u;
+                if (continued)
+                    result = spica_record_runtime_continue(&r, "ride.gpx",
+                        "ride.summary", true, &ride, &codec, 1000u, 2000u);
+                else
+                    result = spica_record_runtime_new_ride(&r, "new.srl",
+                        "ride.gpx", "ride.summary", false, &ride, &codec,
+                        1000u, 2000u);
+                assert(result.code == SPICA_ERR_IO);
+                assert(result.storage.code == (mode == 2u ?
+                    SPICA_STORE_DURABILITY_UNKNOWN : SPICA_STORE_OK));
+                assert(result.storage.sys_errno == (mode == 2u ? 5 : 0));
+                assert(r.state == SPICA_RUNTIME_FAILED);
+                assert(r.owner.state == (mode == 0u ? SPICA_OWNER_ACTIVE :
+                                         mode == 1u ? SPICA_OWNER_FAILED :
+                                                      SPICA_OWNER_NEW));
+                assert(spica_record_runtime_tick(&r, 2100u).code ==
+                       SPICA_ERR_INVALID);
+                assert(continued ? continuations == 1u : fresh == 1u);
+            }
+        }
+    }
+}
+
+/* Storage loss/corruption must not disappear behind benign live outcomes.
+ * The pre-existing fixture keeps INVALID/INVALID GPS rejection nonterminal. */
+static void live_storage_failure_contract(void)
+{
+    static const spica_store_code_t failures[] = {
+        SPICA_STORE_MISSING, SPICA_STORE_READ_ONLY, SPICA_STORE_NO_SPACE,
+        SPICA_STORE_UNAVAILABLE, SPICA_STORE_BUSY, SPICA_STORE_IO,
+        SPICA_STORE_TORN_TAIL, SPICA_STORE_CORRUPT,
+        SPICA_STORE_DURABILITY_UNKNOWN
+    };
+    static const spica_result_t benign[] = {
+        SPICA_ERR_AGAIN, SPICA_ERR_END, SPICA_ERR_UNAVAILABLE,
+        SPICA_ERR_INVALID
+    };
+    spica_record_runtime_t r;
+    spica_owner_result_t result;
+    unsigned i, j;
+    for (i = 0u; i < sizeof(failures) / sizeof(failures[0]); ++i) {
+        for (j = 0u; j < sizeof(benign) / sizeof(benign[0]); ++j) {
+            ready_terminal_runtime(&r);
+            next_owner_code = benign[j];
+            event_storage_code = failures[i];
+            result = spica_record_runtime_tick(&r, 2100u);
+            assert(result.code == SPICA_ERR_IO);
+            assert(result.storage.code == failures[i]);
+            assert(r.owner.state == SPICA_OWNER_ACTIVE);
+            assert(r.state == SPICA_RUNTIME_FAILED);
+            assert(spica_record_runtime_tick(&r, 2100u).code ==
+                   SPICA_ERR_INVALID);
+            assert(ticks == 1u);
+        }
+    }
+}
+
 /* A mock owner supplies deterministic metrics; no file or device is read. */
 static void metrics_snapshot_contract(void)
 {
@@ -592,6 +678,8 @@ int main(void)
     live_ride_events();
     terminal_owner_result_contract();
     terminal_state_consensus();
+    ambiguous_start_result_contract();
+    live_storage_failure_contract();
     metrics_snapshot_contract();
     puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
     return 0;
