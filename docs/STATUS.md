@@ -2381,3 +2381,34 @@ container. GitHub Actions intentionally not used (quota). Physical
 GT-I5700, microSD power-cut and install/recovery remain separate MANUAL
 evidence. Next: run and repair the linked real-module test suites from a
 complete checkout, then reassess repository-side WP-1-02 completion.
+
+
+## WP-1-02 — Terminal live-result normalization (2026-10-26)
+
+**PARTIAL.** The live runtime now returns `SPICA_ERR_IO` whenever its
+delegated owner has become FAILED, the result reports uncertain storage
+durability, or the delegated call itself reports IO. This also covers
+END, UNAVAILABLE and NOT_STARTED, which previously leaked through as
+apparently harmless statuses in a failed runtime. The storage status and
+errno are preserved. No implicit retry, journal mutation or target binding
+was introduced. The existing stub-owner test was extended with those
+contradictory results and a durability-unknown/END case.
+
+**Actually executed:** an isolated C99 model of the modified terminal
+outcome function reproduced the prior leak (old implementation assertion
+failure), then passed 21 status-by-failure combinations and two clean
+terminal transitions using GCC and Clang with UBSan; Clang static analysis
+passed. These are **model** checks, not the in-repository runtime test
+or full SpicaBike integration. Reviewed the expected source/doc/test diff.
+
+**Unexecuted:** `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check` and ARM
+cross-build because the complete private checkout remains inaccessible to
+the container (github.com DNS/connectivity failure). GitHub Actions
+intentionally skipped (exhausted quota). Physical GT-I5700, microSD
+power-cut and install/recovery remain MANUAL, not passed.
+
+**Next:** obtain a complete checkout, run linked real-module recorder/GPX/
+storage/SpicaBike tests, fix any failures and reassess the repository-side
+WP-1-02 Definition of Done. Do not infer physical durability from host
+evidence.

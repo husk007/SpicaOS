@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+
+Terminal runtime result normalization (2026-10-26): a delegated ride
+owner in FAILED or an uncertain-storage outcome now forces IO for **every**
+non-IO code, including END, UNAVAILABLE and NOT_STARTED; the original
+storage status/errno remains attached. Mock-owner in-repo regression cases
+cover those statuses plus END alongside unknown durability. An isolated C99
+model reproduced the old leak (assertion failure) and passed 21 healthy/
+failure combinations plus 2 completed/interrupted transitions under GCC,
+Clang and UBSan, with Clang static analysis PASS. Actual in-repository
+test_runtime, linked integration, root make check and cross-build remain
+unexecuted while the complete private checkout is unavailable; no Actions
+or physical-phone evidence. WP-1-02 stays PARTIAL.
+
+
 Index-aware host evidence subpackage (2026-10-26): the host verification
 fingerprint now includes the staged Git index blob IDs, modes and stages
 in addition to on-disk tracked/untracked bytes and symlink targets.

@@ -301,7 +301,8 @@ static void live_ride_events(void)
     assert(interruptions == 1u && fixes == 0u);
 }
 
-/* Contradictory success/filterable statuses must not escape a failed owner.
+/* No non-IO status (including END/UNAVAILABLE/NOT_STARTED) may escape
+ * a failed owner: such values could look like an empty queue or retry hint.
  * A storage durability warning is equally terminal even with a live owner.
  * These are mock boundary failures; no on-device failure is claimed. */
 static void terminal_owner_result_contract(void)
@@ -311,7 +312,10 @@ static void terminal_owner_result_contract(void)
     spica_gpx_config_t codec = {0};
     spica_gps_fix_t fix = {0};
     spica_owner_result_t outcome;
-    const spica_result_t benign[] = {SPICA_OK, SPICA_ERR_AGAIN, SPICA_ERR_INVALID};
+    const spica_result_t benign[] = {
+        SPICA_OK, SPICA_ERR_AGAIN, SPICA_ERR_INVALID, SPICA_ERR_END,
+        SPICA_ERR_UNAVAILABLE, SPICA_ERR_NOT_STARTED
+    };
     unsigned i;
 
     for (i = 0u; i < sizeof(benign) / sizeof(benign[0]); ++i) {
@@ -341,6 +345,24 @@ static void terminal_owner_result_contract(void)
     assert(spica_record_runtime_new_ride(&runtime, "new.srl", "ride.gpx",
         "ride.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
     next_owner_code = SPICA_OK;
+    event_storage_code = SPICA_STORE_DURABILITY_UNKNOWN;
+    outcome = spica_record_runtime_tick(&runtime, 2100u);
+    assert(outcome.code == SPICA_ERR_IO);
+    assert(outcome.storage.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(runtime.owner.state == SPICA_OWNER_ACTIVE);
+    assert(runtime.state == SPICA_RUNTIME_FAILED);
+    assert(spica_record_runtime_tick(&runtime, 2100u).code == SPICA_ERR_INVALID);
+    assert(ticks == 1u);
+
+    /* Even an END response from a still-active delegated owner cannot
+     * downgrade a durable-state warning to a harmless queue exhaustion. */
+    reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
+    spica_record_runtime_init(&runtime);
+    assert(spica_record_runtime_scan(&runtime, 12, "old.srl").code ==
+           SPICA_STORE_MISSING);
+    assert(spica_record_runtime_new_ride(&runtime, "new.srl", "ride.gpx",
+        "ride.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+    next_owner_code = SPICA_ERR_END;
     event_storage_code = SPICA_STORE_DURABILITY_UNKNOWN;
     outcome = spica_record_runtime_tick(&runtime, 2100u);
     assert(outcome.code == SPICA_ERR_IO);

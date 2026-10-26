@@ -129,10 +129,11 @@ static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
         result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN ||
         runtime->owner.state == SPICA_OWNER_FAILED) {
         runtime->state = SPICA_RUNTIME_FAILED;
-        /* Do not leak a retryable OK/AGAIN or a filterable INVALID when
-         * the owner is terminal. Preserve the original storage evidence. */
-        if (result.code == SPICA_OK || result.code == SPICA_ERR_AGAIN ||
-            result.code == SPICA_ERR_INVALID)
+        /* Any terminal owner or uncertain persistence outcome is an I/O
+         * failure, including END/UNAVAILABLE. Never expose a benign queue
+         * status that could be mistaken for completed, retryable work.
+         * Preserve the original storage code and errno for diagnostics. */
+        if (result.code != SPICA_ERR_IO)
             result.code = SPICA_ERR_IO;
     } else if (runtime->owner.state == SPICA_OWNER_COMPLETE)
         runtime->state = SPICA_RUNTIME_COMPLETE;
