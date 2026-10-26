@@ -81,6 +81,26 @@ run_check() {
 run_check RECORD_INTEGRATION make -C "$ROOT/apps/bike/record" integration
 run_check REPOSITORY_CHECK make -C "$ROOT" check
 
+# Recheck after both suites: the initial SHA and clean-worktree marker are
+# evidence only if Git still names the same source tree. Tests must not be
+# credited to a commit if another actor changed HEAD or source files.
+if ! FINAL_HEAD="$(git -C "$ROOT" rev-parse --verify HEAD)" ||
+   [[ -z "$FINAL_HEAD" ]]; then
+  printf 'POSTCHECK=FAIL:git-head\n' >> "$RESULT"
+  printf 'Unable to recheck Git HEAD after tests.\n' >&2
+  FAILED=1
+elif ! FINAL_STATUS="$(git -C "$ROOT" status --porcelain=v1 --untracked-files=normal)"; then
+  printf 'POSTCHECK=FAIL:git-status\n' >> "$RESULT"
+  printf 'Unable to recheck Git worktree after tests.\n' >&2
+  FAILED=1
+elif [[ "$FINAL_HEAD" != "$HEAD_SHA" || "$FINAL_STATUS" != "$WORKTREE_STATUS" ]]; then
+  printf 'POSTCHECK=FAIL:source-changed\n' >> "$RESULT"
+  printf 'Git HEAD/worktree changed during verification; results cannot be attributed to starting source snapshot.\n' >&2
+  FAILED=1
+else
+  printf 'POSTCHECK=PASS\n' >> "$RESULT"
+fi
+
 if [[ "$FAILED" -ne 0 ]]; then
   printf 'OVERALL=FAIL\n' >> "$RESULT"
   printf 'WP-1-02 host evidence incomplete: %s\n' "$OUTPUT" >&2
