@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Index-aware host evidence subpackage (2026-10-26): the host verification
+fingerprint now includes the staged Git index blob IDs, modes and stages
+in addition to on-disk tracked/untracked bytes and symlink targets.
+Changing a staged entry of an already-dirty file during verification no
+longer leaves apparently attributable PASS evidence when HEAD and
+porcelain status remain unchanged. A hermetic mock-Git regression was
+added; an isolated real-Git fixture reproduced the prior blind spot and
+verified the revised index-aware fingerprint. The in-repository reporter
+self-test and full linked real-source `make check` remain unexecuted
+without a complete private checkout. No Actions, ARM or phone evidence.
+WP-1-02 stays PARTIAL.
+
 Runtime terminal outcome boundary (2026-10-26): when the delegated ride
 owner has FAILED or reports uncertain storage durability, runtime event
 methods now convert deceptively benign OK/AGAIN/INVALID results to IO
