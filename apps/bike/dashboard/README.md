@@ -38,6 +38,37 @@ were preserved for the same valid metric input, but NOT rerun this cycle.
 GitHub Actions were deliberately skipped due to exhausted quota; ARM,
 physical GT-I5700 display, GPS, input and microSD evidence remain MANUAL.
 
-Next: run/fix actual linked host suites on a full checkout, then attach
-the read-only view to service/display scheduling and page switching through
-logical input actions without assuming device-specific key codes.
+Next: run/fix the real linked suites on a full checkout, then wire the
+read-only page presenter into the device-neutral owning UI state machine.
+
+## Logical pages and bounded host presenter (2026-10-26)
+
+`spica_dashboard_loop` is a caller-driven, read-only RGB565 data-page
+presenter. It uses the existing runtime snapshot adapter and `display.present`
+service interface; it does not start services, poll GPS or touch the journal.
+Three speed-first secondary layouts are selected using only normalized
+PAGE_NEXT/PAGE_PREV actions. Only new pressed edges count; repeats and
+held presses do not skip pages. START/STOP, CONFIRM and BACK remain for the
+owning ride controller to handle. An explicit setting changes the sunlight
+theme without changing the recording state.
+
+The presenter compares normalized visible values and only redraws
+telemetry when it changed and at least 500 ms have elapsed since the previous
+successful frame. Page/theme changes and ride/GPS/battery availability
+warnings render immediately. Identical frames are skipped. A failed
+display.present never commits the new frame as seen, and faults the presenter
+instead of silently retrying. Clock rollback, future-dated inputs and
+inconsistent runtime snapshots fail closed. The screen continues to show
+SESSION ONLY and unknown fields according to the established adapter.
+
+`make -C apps/bike/dashboard test` now includes
+`tests/test_dashboard_loop.c` with mocked display, canvas, snapshot and
+renderer boundaries. **Actually executed** for this subpackage: its authored
+source plus the mocked host contract compiled/ran under GCC and Clang strict
+C99; separate Clang ASan and UBSan runs passed; Clang static analysis
+passed. This is bounded presenter-policy evidence only, not a linked test
+with the exact repository runtime/renderer or full `make check`. The private
+repo cannot be cloned into the test container (DNS/connectivity). Actions
+were intentionally skipped (quota); ARM cross-build, physical screen/keys,
+GPS and microSD behavior remain MANUAL. This is not yet the physical
+SpicaBike startup or service-loop integration.
