@@ -231,7 +231,25 @@ def publish_new(path: Path, content: bytes,
                 before_link()
                 # Reject a late pending-name swap or same-inode edit.
                 _assert_pending_unchanged(temp, staged)
-            os.link(temp, path, follow_symlinks=False)
+            try:
+                os.link(temp, path, follow_symlinks=False)
+            except OSError as exc:
+                # A failed link syscall does not always prove that the
+                # destination name was never installed. Inspect the name
+                # before suggesting that an export can be retried.
+                try:
+                    published = os.stat(path, follow_symlinks=False)
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    raise _unknown_publication() from exc
+                else:
+                    if (stat.S_ISREG(published.st_mode) and
+                            (published.st_dev, published.st_ino) ==
+                            (staged.st_dev, staged.st_ino)):
+                        linked = True
+                        raise _unknown_publication() from exc
+                raise
             linked = True
             directory_fd = os.open(parent, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
             try:
