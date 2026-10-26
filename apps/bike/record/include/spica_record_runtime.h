@@ -3,6 +3,8 @@
 
 #include "spica_record_startup.h"
 
+#include <stdbool.h>
+
 /* Host-testable SpicaBike startup hand-off. Caller owns directory and UI;
  * inspection never starts a ride or repairs a journal. One decision per
  * instance prevents retry after an output or durability-uncertain error. */
@@ -24,6 +26,20 @@ typedef struct {
 } spica_record_runtime_t;
 
 void spica_record_runtime_init(spica_record_runtime_t *runtime);
+
+/* Read-only, device-neutral metrics hand-off for a live or fully published
+ * ride. These are in-memory measurements, NOT storage durability evidence.
+ * After continuation full_trip_metrics is false: earlier odometry is UNKNOWN.
+ * False clears the output and forbids reuse of metrics from failed/recovered/
+ * interrupted or internally inconsistent runtime states. */
+typedef struct {
+    spica_ride_metrics_t metrics;
+    bool full_trip_metrics;
+    bool published; /* GPX + summary saved, only after successful STOP. */
+} spica_record_metrics_snapshot_t;
+
+bool spica_record_runtime_metrics_snapshot(
+    const spica_record_runtime_t *runtime, spica_record_metrics_snapshot_t *out);
 
 /* One caller-selected journal, read-only. On corruption/IO fail closed.
  * An absent journal is a valid state; existing data is never discarded. */

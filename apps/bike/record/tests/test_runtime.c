@@ -293,12 +293,76 @@ static void live_ride_events(void)
     assert(interruptions == 1u && fixes == 0u);
 }
 
+/* A mock owner supplies deterministic metrics; no file or device is read. */
+static void metrics_snapshot_contract(void)
+{
+    spica_record_runtime_t r, copy;
+    spica_record_metrics_snapshot_t s;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+
+    reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
+    spica_record_runtime_init(&r);
+    memset(&s, 0xa5, sizeof(s));
+    assert(!spica_record_runtime_metrics_snapshot(NULL, &s));
+    assert(!s.published && !s.full_trip_metrics && s.metrics.distance_m == 0.0);
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(!spica_record_runtime_metrics_snapshot(&r, NULL));
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_MISSING);
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(spica_record_runtime_new_ride(&r, "new.srl", "new.gpx",
+        "new.summary", false, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+    r.owner.ride.metrics.state = SPICA_RIDE_RECORDING;
+    r.owner.ride.metrics.gps_fresh = true;
+    r.owner.ride.metrics.distance_m = 123.4;
+    r.owner.full_trip_metrics = true;
+    copy = r;
+    assert(spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(memcmp(&r, &copy, sizeof(r)) == 0); /* Observer only. */
+    assert(s.metrics.distance_m == 123.4 && s.metrics.gps_fresh);
+    assert(s.full_trip_metrics && !s.published);
+    r.owner.ride.metrics.state = SPICA_RIDE_PAUSED;
+    assert(spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(s.metrics.state == SPICA_RIDE_PAUSED && !s.published);
+    r.owner.ride.metrics.state = SPICA_RIDE_STOPPED; /* Inconsistent owner. */
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(s.metrics.distance_m == 0.0 && !s.full_trip_metrics);
+    r.owner.ride.metrics.state = SPICA_RIDE_RECORDING;
+    assert(spica_record_runtime_stop(&r, 3000u).code == SPICA_OK);
+    r.owner.ride.metrics.state = SPICA_RIDE_STOPPED; /* Mock owner STOP. */
+    assert(spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(s.published && s.full_trip_metrics && s.metrics.distance_m == 123.4);
+    r.owner.ride.metrics.state = SPICA_RIDE_RECORDING;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    r.state = SPICA_RUNTIME_FAILED;
+    r.owner.state = SPICA_OWNER_FAILED;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(s.metrics.distance_m == 0.0 && !s.published);
+
+    reset(SPICA_STARTUP_CLEAN_UNFINISHED, SPICA_STORE_OK);
+    spica_record_runtime_init(&r);
+    assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_OK);
+    assert(spica_record_runtime_continue(&r, "new.gpx", "new.summary",
+        true, &ride, &codec, 1000u, 2000u).code == SPICA_OK);
+    r.owner.ride.metrics.state = SPICA_RIDE_RECORDING;
+    r.owner.ride.metrics.distance_m = 12.0;
+    r.owner.full_trip_metrics = false; /* Real resumed owner provenance. */
+    assert(spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(s.metrics.distance_m == 12.0 && !s.full_trip_metrics && !s.published);
+    assert(spica_record_runtime_interrupt(&r).code == SPICA_OK);
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(s.metrics.distance_m == 0.0 && !s.published);
+    r.state = SPICA_RUNTIME_RECOVERED;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+}
+
 int main(void)
 {
     startup_matrix();
     recovered_and_torn();
     fresh_and_failures();
     live_ride_events();
+    metrics_snapshot_contract();
     puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
     return 0;
 }
