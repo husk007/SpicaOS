@@ -71,6 +71,8 @@ static const char *state_label(spica_dash_state_t state)
     case SPICA_DASH_PAUSED: return "PAUSE";
     case SPICA_DASH_STOPPED: return "STOP";
     case SPICA_DASH_FAILED: return "ERROR";
+    case SPICA_DASH_RECOVERED: return "SAVED";
+    case SPICA_DASH_INTERRUPTED: return "HALT";
     default: return "INVALID";
     }
 }
@@ -107,6 +109,10 @@ static void draw_metric(spica_canvas_t *c, int top, spica_dash_field_t field,
     default:
         return; /* Validated before drawing. */
     }
+    if (!data->metrics_available)
+        (void)snprintf(value, sizeof(value), "%s",
+                       field == SPICA_DASH_MOVING_TIME ||
+                       field == SPICA_DASH_ELAPSED_TIME ? "--:--" : "--.-");
     label(c, 22, top + 8, title, 2u, accent);
     label(c, 22, top + 35, value, 3u, fg);
 }
@@ -129,7 +135,7 @@ bool spica_dashboard_render(spica_canvas_t *canvas,
     uint16_t background, foreground, accent, warning;
     if (!canvas || !data || !cfg || !field_valid(cfg->upper_field) ||
         !field_valid(cfg->lower_field) ||
-        data->state < SPICA_DASH_READY || data->state > SPICA_DASH_FAILED)
+        data->state < SPICA_DASH_READY || data->state > SPICA_DASH_INTERRUPTED)
         return false;
     frame = spica_canvas_frame(canvas);
     if (!frame.pixels || frame.width != 320u || frame.height != 480u ||
@@ -155,7 +161,7 @@ bool spica_dashboard_render(spica_canvas_t *canvas,
     label(canvas, 224, 87, battery, 1u, foreground);
     if (data->charging) label(canvas, 224, 102, "CHG", 1u, foreground);
     label(canvas, 14, 111, "SPEED", 2u, accent);
-    if (data->gps_fix_available && !data->gps_stale)
+    if (data->metrics_available && data->gps_fix_available && !data->gps_stale)
         fmt_speed(data->current_speed_mps, speed);
     else
         (void)snprintf(speed, sizeof(speed), "--.-");
@@ -166,12 +172,16 @@ bool spica_dashboard_render(spica_canvas_t *canvas,
                 cfg->sunlight_mode, foreground, accent);
     draw_metric(canvas, 306, cfg->lower_field, data,
                 cfg->sunlight_mode, foreground, accent);
-    label(canvas, 15, 411, data->full_trip_metrics ?
-          "TRIP METRICS" : "SESSION ONLY", 2u,
-          data->full_trip_metrics ? foreground : warning);
-    label(canvas, 15, 454, data->state == SPICA_DASH_FAILED ?
-          "CHECK RIDE FILES" : "OFFLINE RIDE DATA", 1u,
+    label(canvas, 15, 411, !data->metrics_available ? "NO RIDE METRICS" :
+          (data->full_trip_metrics ? "TRIP METRICS" : "SESSION ONLY"), 2u,
+          data->metrics_available && data->full_trip_metrics ? foreground : warning);
+    label(canvas, 15, 454,
+          data->state == SPICA_DASH_FAILED ? "CHECK RIDE FILES" :
+          data->state == SPICA_DASH_RECOVERED ? "GPX RECOVERED" :
+          data->state == SPICA_DASH_INTERRUPTED ? "JOURNAL KEPT" :
+          data->state == SPICA_DASH_STOPPED ? "RIDE SAVED" :
+          "OFFLINE RIDE DATA", 1u,
           data->state == SPICA_DASH_FAILED ? (cfg->sunlight_mode ? DARK : RED) :
-                                           foreground);
+                                            foreground);
     return true;
 }

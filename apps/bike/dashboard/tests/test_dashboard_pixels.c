@@ -26,6 +26,7 @@ int main(void)
     uint64_t normal_hash, sunlight_hash;
     assert(spica_canvas_bind(&c, framebuffer, 320u * 480u, 320u, 480u, 320u));
     sample.state = SPICA_DASH_RECORDING;
+    sample.metrics_available = true;
     sample.gps_fix_available = true;
     sample.battery_percent_available = true;
     sample.battery_percent = 83u;

@@ -21,11 +21,14 @@ typedef enum {
     SPICA_DASH_RECORDING,
     SPICA_DASH_PAUSED,
     SPICA_DASH_STOPPED,
-    SPICA_DASH_FAILED
+    SPICA_DASH_FAILED,
+    SPICA_DASH_RECOVERED,
+    SPICA_DASH_INTERRUPTED
 } spica_dash_state_t;
 
 typedef struct {
     spica_dash_state_t state;
+    bool metrics_available; /* False for ready, recovered, interrupted and failed. */
     bool gps_fix_available;
     bool gps_stale;
     bool battery_percent_available;

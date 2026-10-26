@@ -2272,3 +2272,32 @@ because `github.com` DNS resolution fails. GitHub Actions intentionally
 unused (exhausted quota). Next: run and repair actual real-source suites and
 connect the validated read-only snapshot to WP-1-03 display presentation
 without guessing target-side hardware paths.
+
+
+## WP-1-03 — Read-only live ride dashboard hand-off (2026-10-26)
+
+**PARTIAL.** Added a bounded allocation-free adapter from the existing
+`spica_record_runtime_metrics_snapshot` to the RGB565 ride dashboard. It
+presents only genuine live or successfully saved ride-engine measurements,
+preserves SESSION ONLY when a journal was continued after reboot, and never
+passes recovered/interrupted/failed results off as valid odometry. An
+uninitialized/ready, recovered, interrupted or failed session displays
+unknown fields; inconsistent runtime snapshots fail closed. Stale/unavailable
+battery readings stay unknown. The dashboard labels recovered GPX and retained
+interrupted journals explicitly; no physical adapter is introduced.
+Mock-contract adapter fixture and renderer text regressions are in the
+dashboard package, with existing pixel golden fixtures retained.
+
+**Executed:** isolated locally authored C99 adapter and a copied
+renderer using equivalent project API declarations/test doubles; GCC and
+Clang strict builds, Clang ASan, UBSan and static analysis all PASS. This
+is isolated host-level evidence, **not** an in-repository linked test.
+
+**Not executed:** full `make -C apps/bike/dashboard test`, the stored
+320x480 pixel fixtures, `make -C apps/bike/record integration`, root
+`make check`, ARM cross-build, physical phone/GPS/key/display, microSD
+or recovery tests. Private checkout DNS was unavailable; GitHub Actions
+intentionally skipped (quota). WP-1-02 remains independently PARTIAL
+pending full real-source tests. Next: link/run the in-repository suites,
+then connect dashboard scheduling to the existing logical input/display
+service without inventing hardware paths.
