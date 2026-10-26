@@ -31,6 +31,46 @@ class PendingOutputIdentityTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), self.data)
         self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
 
+    def test_link_created_name_but_reported_failure_is_uncertain(self):
+        """A failed link wrapper can still have installed the GPX name."""
+        real_link = os.link
+
+        def link_then_fail(*args, **kwargs):
+            real_link(*args, **kwargs)
+            raise OSError(errno.EIO, "injected error after link")
+
+        with mock.patch("gpx_journal.os.link", side_effect=link_then_fail):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown") as caught:
+                publish_new(self.output, self.data)
+        self.assertIsInstance(caught.exception.__cause__, OSError)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+        with self.assertRaises(FileExistsError):
+            publish_new(self.output, b"different")
+        self.assertEqual(self.output.read_bytes(), self.data)
+
+    def test_failed_link_without_new_name_preserves_errno(self):
+        with mock.patch("gpx_journal.os.link",
+                        side_effect=OSError(errno.EIO, "pre-link failure")):
+            with self.assertRaises(OSError) as caught:
+                publish_new(self.output, self.data)
+        self.assertNotIsInstance(caught.exception, PublicationUncertain)
+        self.assertEqual(caught.exception.errno, errno.EIO)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
+    def test_failed_link_with_foreign_output_preserves_original(self):
+        self.output.write_bytes(b"unrelated existing output")
+        with mock.patch("gpx_journal.os.link",
+                        side_effect=OSError(errno.EIO, "link refused")):
+            with self.assertRaises(OSError) as caught:
+                publish_new(self.output, self.data)
+        self.assertNotIsInstance(caught.exception, PublicationUncertain)
+        self.assertEqual(caught.exception.errno, errno.EIO)
+        self.assertEqual(self.output.read_bytes(), b"unrelated existing output")
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
     def _swap_on_staged_fsync(self, symlink):
         victim = self.parent / "unrelated"
         victim.write_bytes(b"do not touch")
