@@ -973,6 +973,21 @@ WP-1-02 remains PARTIAL; next: full real-source `make test`/
 
 ### 🟡 WP-1-03 — 320x480 ride data pages
 
+Read-only runtime dashboard adapter subpackage (2026-10-26): a portable
+C99 view bridge uses the recorder's copy-out metrics snapshot, rejects
+inconsistent states and preserves session-only odometry after restart.
+Recovered/interrupted/error/ready states expose no fabricated metrics;
+stale power and GPS availability have explicit unknown presentation.
+Deterministic mock-boundary adapter and renderer contract fixtures were
+added to dashboard `make test`; old 320x480 pixel expected hashes are
+preserved for the same available metrics. Isolated GCC/Clang C99,
+Clang ASan/UBSan and static analysis PASS using locally equivalent API
+stubs; complete in-repository linked dashboard test, root `make check`,
+record integration and pixel goldens were NOT run because the container
+cannot clone the private repo (GitHub DNS). GitHub Actions skipped
+(quota). No ARM, phone or physical-storage evidence; WP-1-03 PARTIAL.
+WP-1-02 remains PARTIAL pending its own linked host suite.
+
 Host dashboard subpackage (2026-10-26): portable allocation-free C99 RGB565
 320x480 ride screen with prominent km/h, configurable distance/time/speed
 secondary panels, explicit GPS/battery/charging/ride indicators and a
