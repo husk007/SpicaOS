@@ -1,2 +1,4 @@
 tests/.spica-dashboard-contract-test
 tests/.spica-dashboard-pixel-test
+tests/.spica-dashboard-record-test
+tests/.spica-dashboard-loop-test
