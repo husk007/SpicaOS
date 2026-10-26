@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Runtime terminal outcome boundary (2026-10-26): when the delegated ride
+owner has FAILED or reports uncertain storage durability, runtime event
+methods now convert deceptively benign OK/AGAIN/INVALID results to IO
+while preserving the original storage diagnostics. A deterministic mock-owner
+fixture tests fail-closed behavior, no repeat dispatch and durability warnings.
+An isolated contract-equivalent C99 reproduction confirmed the previous bug;
+fixed policy passed GCC/Clang, ASan/UBSan and Clang analysis. The committed
+in-repository test and linked/full `make check` remain unexecuted because a
+complete private checkout is unavailable (github.com DNS). No Actions,
+ARM, GT-I5700, microSD power-cut or recovery evidence is claimed.
+WP-1-02 stays PARTIAL.
+
+
 Read-only runtime metrics snapshot subpackage (2026-10-26): a bounded
 copy-out accessor now exposes live RECORDING/PAUSED and successfully finalized
 STOPPED ride-engine data without reading hardware or touching storage. It

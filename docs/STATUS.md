@@ -2301,3 +2301,32 @@ intentionally skipped (quota). WP-1-02 remains independently PARTIAL
 pending full real-source tests. Next: link/run the in-repository suites,
 then connect dashboard scheduling to the existing logical input/display
 service without inventing hardware paths.
+
+## WP-1-02 — Terminal runtime result normalization (2026-10-26)
+
+Status: **PARTIAL**. The `spica_record_runtime_*` live-event facade
+now returns `SPICA_ERR_IO` when an owner enters FAILED, or publication
+durability is unknown, but the delegated result misleadingly says
+`SPICA_OK`, `SPICA_ERR_AGAIN` or `SPICA_ERR_INVALID`. The original
+`spica_store_status_t` is kept unchanged so callers can inspect
+`SPICA_STORE_DURABILITY_UNKNOWN` / errno without retrying. Actual
+nonterminal rejected GPS fixes remain INVALID and the live session remains
+recording. The repository mock-runtime fixture was extended with terminal
+success, retryable, invalid and durability-warning cases, plus protection
+against redispatch after the terminal result.
+
+**Actually executed:** an isolated C99 contract-policy reproduction failed
+against the prior transition logic, then passed after normalization under
+GCC, Clang, Clang AddressSanitizer, Clang UndefinedBehaviorSanitizer and
+Clang static analysis. This harness models the delegated owner statuses;
+the in-repo runtime translation unit and new committed test have NOT been
+compiled or executed against all real headers. Full `make test`,
+`make integration`, root `make check` and ARM cross-build remain
+unexecuted because the container cannot resolve `github.com` to clone
+the private repository. GitHub Actions intentionally skipped (quota).
+Physical GT-I5700, microSD power-loss and install/recovery are MANUAL;
+no destructive device operations were performed.
+
+Next agent-actionable WP-1-02 work: obtain a complete checkout,
+run and repair the linked recorder + SpicaBike suites and reassess the
+repository-side Definition of Done. Physical proofs remain separate.
