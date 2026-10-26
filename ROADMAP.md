@@ -1927,3 +1927,26 @@ actual microSD durability and install/recovery. The container cannot resolve
 `github.com` to fetch the private repository. GitHub Actions deliberately
 not invoked (quota). Next agent scope: complete checkout, linked host tests,
 fix failures and reassess WP-1-02 DoD. Physical acceptance remains MANUAL.
+
+
+## WP-1-02 — Host source-content verification guard (2026-10-26)
+
+**PARTIAL.** The WP-1-02 host evidence script now fingerprints Git-tracked and
+non-ignored untracked file contents, paths, missing entries and symlink
+targets before and after its checks. Identical HEAD and `git status --porcelain`
+output did not prevent bytes in an already-dirty file from changing midway.
+Such changes now fail POSTCHECK/OVERALL. The fingerprint does not follow
+symlinks or claim any hardware/storage durability evidence.
+
+**Actually executed:** a standalone real-Git regression reproduced an
+unchanged porcelain status despite changed tracked contents; the proposed
+fingerprint was exercised against stable sources, tracked and untracked
+content edits and symlink target changes (PASS). The committed mock-verifier
+fixture has two new same-status rewrite cases but was **not executed here**
+against a complete repository checkout. Real linked record/SpicaBike suites,
+root `make check`, cross-build and physical GT-I5700/microSD power-cut remain
+unexecuted or MANUAL as applicable. Container networking still prevents
+a private GitHub checkout. GitHub Actions were intentionally not run (quota).
+
+Next: run and fix linked host integration/check suites from a complete
+checkout before considering WP-1-02 DONE; physical evidence is separate.
