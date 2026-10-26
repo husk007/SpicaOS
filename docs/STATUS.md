@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-26
+Last updated: 2026-10-27
 
 ## Project state
 
@@ -2561,3 +2561,43 @@ integration, ARM cross-build and physical GT-I5700/microSD power-loss
 evidence are not claimed. GitHub Actions intentionally skipped (quota).
 Next agent task: obtain complete checkout, execute and repair real-source
 record integration and root checks, then reassess WP-1-02 DoD.
+
+## WP-1-02 — Offline exact-source host bundle (2026-10-27)
+
+**PARTIAL.** Added `scripts/export-wp-1-02-source-bundle.sh` as a
+non-destructive workaround for the isolated test runner's inability to
+download the complete private repository. On an owner-controlled clean
+checkout, run `bash scripts/export-wp-1-02-source-bundle.sh /path/to/output`.
+It produces `SpicaOS-<commit>.tar.gz` plus `.sha256` alongside it.
+The Git archive is tied to committed HEAD, compressed reproducibly, and
+rejects uncommitted changes to tracked sources or an existing output name.
+The archive excludes .git metadata, secrets kept outside Git, ignored
+generated files and untracked inputs. It does not fetch anything, run
+Actions, flash a phone, or include proprietary firmware.
+
+On a separate trusted Linux host, check the SHA-256 sidecar, extract the
+archive and run `make -C apps/bike/record integration`,
+`make -C apps/bike/record test`, and `make check`. Archive creation is
+not evidence that any of those commands pass; preserve full command
+output, exit status, toolchain versions and commit SHA when they are
+actually executed.
+
+**Actually executed in this run:** `bash -n` for the exporter and its
+regression test: PASS; `bash tests/test_export_wp_1_02_source_bundle.sh`:
+PASS against a disposable real local Git repository. Scenarios cover
+tracked versus untracked/ignored paths, .git exclusion, embedded HEAD
+commit ID, SHA-256 verification, deterministic repeat export to different
+output folders, refusal to overwrite and refusal of staged or unstaged
+source changes. The tested script/test bytes were matched against GitHub
+blob SHAs on the working branch.
+
+**Not executed:** repository-wide `make check`, in-repository linked
+recorder/GPX/storage/SpicaBike suites, full fresh-checkout validation,
+ARM cross-build, device testing, microSD power-loss, flashing or recovery.
+The container still cannot fetch the full private checkout through GitHub
+DNS. GitHub Actions were deliberately not used due to exhausted quota.
+Physical and destructive evidence remain MANUAL, never inferred from
+host tooling. WP-1-02 is still PARTIAL. Next: run and fix the linked
+record suite from a complete matching source snapshot; when impossible
+in this environment, continue only safe, scoped agent work while retaining
+the outstanding verification evidence explicitly.
