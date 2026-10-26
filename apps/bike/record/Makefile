@@ -14,6 +14,7 @@ PUBLISH_BIN := tests/.spica-publish-test
 PUBLISH_PROBE_SWAP_BIN := tests/.spica-publish-probe-swap-test
 SUMMARY_BIN := tests/.spica-summary-test
 SUMMARY_SOURCE_CHANGE_BIN := tests/.spica-summary-source-change-test
+POSTLINK_CLOSE_FAULT_BIN := tests/.spica-postlink-close-fault-test
 OWNER_BIN := tests/.spica-owner-test
 RECOVERY_BIN := tests/.spica-recovery-test
 STARTUP_BIN := tests/.spica-startup-test
@@ -43,6 +44,10 @@ PUBLISH_PROBE_SWAP_SOURCES := src/spica_record_publish.c src/spica_record_probe.
 SUMMARY_SOURCES := src/spica_record_summary.c ../storage/src/spica_storage.c tests/test_summary.c
 # GNU/Linux linker wrapper deterministically rewrites GPX during sidecar validation.
 SUMMARY_SOURCE_CHANGE_SOURCES := src/spica_record_summary.c ../storage/src/spica_storage.c tests/test_summary_source_change.c
+# Host-only GNU linker fault: output link succeeds, then temp/source close reports EIO.
+POSTLINK_CLOSE_FAULT_SOURCES := src/spica_record_publish.c src/spica_record_summary.c \
+	src/spica_record_probe.c ../storage/src/spica_storage.c \
+	tests/test_postlink_close_fault.c
 OWNER_SOURCES := src/spica_record_owner.c tests/test_owner.c
 RECOVERY_SOURCES := src/spica_record_recovery.c tests/test_recovery.c
 STARTUP_SOURCES := src/spica_record_startup.c tests/test_startup.c
@@ -89,6 +94,7 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PUBLISH_PROBE_SWAP_SOURCES) -Wl,--wrap=spica_record_probe $(LDLIBS) -o $(PUBLISH_PROBE_SWAP_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(SUMMARY_SOURCES) $(LDLIBS) -o $(SUMMARY_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(SUMMARY_SOURCE_CHANGE_SOURCES) -Wl,--wrap=fstatat $(LDLIBS) -o $(SUMMARY_SOURCE_CHANGE_BIN)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(POSTLINK_CLOSE_FAULT_SOURCES) -Wl,--wrap=linkat -Wl,--wrap=close $(LDLIBS) -o $(POSTLINK_CLOSE_FAULT_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(OWNER_SOURCES) $(LDLIBS) -o $(OWNER_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(RECOVERY_SOURCES) $(LDLIBS) -o $(RECOVERY_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(STARTUP_SOURCES) $(LDLIBS) -o $(STARTUP_BIN)
@@ -98,7 +104,7 @@ test: clean
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SCREEN_SOURCES) $(LDLIBS) -o $(SCREEN_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SERVICE_LOOP_SOURCES) $(LDLIBS) -o $(SERVICE_LOOP_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIVE_INTEGRATION_CPPFLAGS) $(LIVE_INTEGRATION_SOURCES) $(LDLIBS) -o $(LIVE_INTEGRATION_BIN)
-	@set -e; trap 'rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(PROBE_CLOSE_FAULT_BIN) $(RESUME_BIN) $(RESUME_SNAPSHOT_RACE_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(REPAIR_SNAPSHOT_RACE_BIN) $(PUBLISH_BIN) $(PUBLISH_PROBE_SWAP_BIN) $(SUMMARY_BIN) $(SUMMARY_SOURCE_CHANGE_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(PROBE_CLOSE_FAULT_BIN); ./$(RESUME_BIN); ./$(RESUME_SNAPSHOT_RACE_BIN); ./$(REPAIR_BIN); ./$(REPAIR_FIFO_RACE_BIN); ./$(REPAIR_SNAPSHOT_RACE_BIN); ./$(PUBLISH_BIN); ./$(PUBLISH_PROBE_SWAP_BIN); ./$(SUMMARY_BIN); ./$(SUMMARY_SOURCE_CHANGE_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(LIVE_INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); ./$(SERVICE_LOOP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
+	@set -e; trap 'rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(PROBE_CLOSE_FAULT_BIN) $(RESUME_BIN) $(RESUME_SNAPSHOT_RACE_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(REPAIR_SNAPSHOT_RACE_BIN) $(PUBLISH_BIN) $(PUBLISH_PROBE_SWAP_BIN) $(SUMMARY_BIN) $(SUMMARY_SOURCE_CHANGE_BIN) $(POSTLINK_CLOSE_FAULT_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(PROBE_CLOSE_FAULT_BIN); ./$(RESUME_BIN); ./$(RESUME_SNAPSHOT_RACE_BIN); ./$(REPAIR_BIN); ./$(REPAIR_FIFO_RACE_BIN); ./$(REPAIR_SNAPSHOT_RACE_BIN); ./$(PUBLISH_BIN); ./$(PUBLISH_PROBE_SWAP_BIN); ./$(SUMMARY_BIN); ./$(SUMMARY_SOURCE_CHANGE_BIN); ./$(POSTLINK_CLOSE_FAULT_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(LIVE_INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); ./$(SERVICE_LOOP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
 
 clean:
-	rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(FLOW_BIN) $(RUNTIME_BIN) $(INTEGRATION_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(PROBE_CLOSE_FAULT_BIN) $(RESUME_BIN) $(RESUME_SNAPSHOT_RACE_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(REPAIR_SNAPSHOT_RACE_BIN) $(PUBLISH_BIN) $(PUBLISH_PROBE_SWAP_BIN) $(SUMMARY_BIN) $(SUMMARY_SOURCE_CHANGE_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
+	rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(FLOW_BIN) $(RUNTIME_BIN) $(INTEGRATION_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(PROBE_CLOSE_FAULT_BIN) $(RESUME_BIN) $(RESUME_SNAPSHOT_RACE_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(REPAIR_SNAPSHOT_RACE_BIN) $(PUBLISH_BIN) $(PUBLISH_PROBE_SWAP_BIN) $(SUMMARY_BIN) $(SUMMARY_SOURCE_CHANGE_BIN) $(POSTLINK_CLOSE_FAULT_BIN) $(OWNER_BIN) $(RECOVERY_BIN)
