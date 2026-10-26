@@ -289,7 +289,10 @@ spica_store_status_t spica_record_probe(int dirfd, const char *name,
         *out = found;
     }
 done:
-    if (close(fd) < 0 && r.code == SPICA_STORE_OK)
+    /* Neither a complete scan nor a verified torn prefix is usable when
+     * closing the read-only journal descriptor reports an I/O failure. */
+    if (close(fd) < 0 &&
+        (r.code == SPICA_STORE_OK || r.code == SPICA_STORE_TORN_TAIL))
         r = spica_store_from_errno(errno);
     if (r.code != SPICA_STORE_OK && r.code != SPICA_STORE_TORN_TAIL)
         memset(out, 0, sizeof(*out));
