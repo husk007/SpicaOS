@@ -131,7 +131,7 @@ elif ! FINAL_FINGERPRINT="$(source_fingerprint)" || [[ -z "$FINAL_FINGERPRINT" ]
 elif [[ "$FINAL_HEAD" != "$HEAD_SHA" || "$FINAL_STATUS" != "$WORKTREE_STATUS" ||
         "$FINAL_FINGERPRINT" != "$SOURCE_FINGERPRINT" ]]; then
   printf 'POSTCHECK=FAIL:source-changed\n' >> "$RESULT"
-  printf 'Git HEAD/worktree content changed during verification; results cannot be attributed to starting source snapshot.\n' >&2
+  printf 'Git HEAD/worktree changed during verification (including source bytes); results cannot be attributed to starting source snapshot.\n' >&2
   FAILED=1
 else
   printf 'POSTCHECK=PASS\n' >> "$RESULT"
