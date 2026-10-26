@@ -46,9 +46,11 @@ bool spica_record_runtime_metrics_snapshot(
 spica_store_status_t spica_record_runtime_scan(spica_record_runtime_t *runtime,
                                                  int dirfd, const char *journal);
 
-/* Both launch actions produce a live owner for ordinary owner_fix/tick/
- * pause/resume/stop handling. Old trip metrics after continuation are unknown.
- * Any failed delegated mutation ends this decision instance. */
+/* Both launch actions expose a live owner for fix/tick/pause/resume/stop
+ * only after code OK, owner ACTIVE and storage OK agree. A contradictory
+ * apparent success becomes IO and latches FAILED with the original storage
+ * details preserved. Never auto-retry a possibly mutated journal.
+ * Old trip metrics after continuation remain unknown. */
 spica_owner_result_t spica_record_runtime_new_ride(
     spica_record_runtime_t *runtime, const char *new_journal,
     const char *gpx, const char *summary, bool approved_leave_previous,

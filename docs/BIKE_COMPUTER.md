@@ -316,6 +316,14 @@ implemented. Device input, screen and microSD paths remain unverified.
 
 ## Host startup decision hand-off (WP-1-02 partial)
 
+Even if a delegated NEW/CONTINUE call reports success, the public runtime
+must see an ACTIVE ride owner and an unambiguously OK storage outcome before
+advertising a running ride. Contradictory responses fail closed as I/O faults,
+preserving storage diagnostics and refusing blind re-dispatch; the caller
+inspects any potentially created journal before restarting. This check is a
+host-tested contract guard, not proof of persistence on GT-I5700.
+
+
 The one-shot `spica_record_runtime` API now lets a host simulation or a
 future 320x480 chooser display the scanned journal category and dispatch
 exactly one explicitly approved action. Successful continuation hands back a

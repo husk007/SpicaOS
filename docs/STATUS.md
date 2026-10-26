@@ -2490,3 +2490,27 @@ to exhausted quota. No device operation occurred. Next: run the actual
 `make -C apps/bike/record integration`, `test` and root `make check`
 on a complete checkout, fix any real-source failures, and then reassess
 repository-side WP-1-02 completion. Device/recovery acceptance stays MANUAL.
+
+## WP-1-02 — Startup owner/storage consistency (2026-10-26)
+
+**PARTIAL.** The device-neutral runtime previously trusted a delegated
+NEW/CONTINUE result code of OK without checking whether the ride owner had
+actually entered ACTIVE or the returned storage outcome was unequivocally
+OK. An inconsistent response could make the public runtime appear RECORDING
+despite a nonactive owner or uncertain journal write. Both startup paths
+now normalize such a result to IO, preserve the original storage status and
+errno, and latch FAILED before any fix/tick/re-dispatch. The runtime does not
+guess whether journal files were created and does not automatically retry or
+delete them.
+
+Added four mock-owner regression cases (NEW/CONTINUE × inactive-owner or
+durability-unknown status) to the existing runtime test file; the *committed*
+test was **not** run because a complete private checkout is unavailable.
+A separate policy-equivalent eight-combination C99 test ran successfully with
+GCC and Clang under UBSan; Clang static analysis passed. This is **isolated
+host evidence**, not linked runtime/GPX/storage evidence. Full
+`make -C apps/bike/record test`, `make integration`, `make check` and
+cross-build remain unavailable. GitHub Actions intentionally skipped (quota).
+Physical GT-I5700, microSD power-loss, install and recovery evidence remain
+MANUAL. Next agent-actionable WP-1-02 work: obtain full source checkout,
+run the real linked suites and fix any regressions before considering DONE.

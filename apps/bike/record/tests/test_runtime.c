@@ -9,6 +9,7 @@ static spica_store_code_t next_scan_code;
 static spica_store_code_t next_recovery_code;
 static spica_result_t next_owner_code;
 static bool force_failed_owner;
+static bool bad_start_owner, bad_start_storage;
 static spica_store_code_t event_storage_code;
 static unsigned scans, fresh, continuations, recoveries;
 static unsigned ticks, fixes, pauses, resumes, stops, interruptions;
@@ -22,6 +23,20 @@ static spica_store_status_t stored(spica_store_code_t code)
 static spica_owner_result_t owned(spica_result_t code)
 {
     spica_owner_result_t result = {code, {SPICA_STORE_OK, 0}};
+    return result;
+}
+
+/* Mock a delegated start with conflicting signals, e.g. success plus a
+ * durability warning or success without an active recording owner. */
+static spica_owner_result_t start_owned(spica_ride_owner_t *owner)
+{
+    spica_owner_result_t result = owned(next_owner_code);
+    if (next_owner_code == SPICA_OK && !bad_start_owner)
+        owner->state = SPICA_OWNER_ACTIVE;
+    if (bad_start_storage) {
+        result.storage.code = SPICA_STORE_DURABILITY_UNKNOWN;
+        result.storage.sys_errno = 5;
+    }
     return result;
 }
 
@@ -112,8 +127,7 @@ spica_owner_result_t spica_record_startup_new_ride(
     if (startup->kind == SPICA_STARTUP_CLEAN_UNFINISHED ||
         startup->kind == SPICA_STARTUP_TORN_UNFINISHED) assert(approved);
     ++fresh;
-    if (next_owner_code == SPICA_OK) owner->state = SPICA_OWNER_ACTIVE;
-    return owned(next_owner_code);
+    return start_owned(owner);
 }
 
 spica_owner_result_t spica_record_startup_continue(
@@ -125,8 +139,7 @@ spica_owner_result_t spica_record_startup_continue(
     assert(startup->scanned && owner && gpx && summary && approved);
     assert(ride && codec && interval == 1000u && now == 2000u);
     ++continuations;
-    if (next_owner_code == SPICA_OK) owner->state = SPICA_OWNER_ACTIVE;
-    return owned(next_owner_code);
+    return start_owned(owner);
 }
 
 spica_store_status_t spica_record_startup_recover(
@@ -147,6 +160,7 @@ static void reset(spica_record_startup_kind_t kind, spica_store_code_t code)
     next_owner_code = SPICA_OK;
     next_recovery_code = SPICA_STORE_OK;
     force_failed_owner = false;
+    bad_start_owner = bad_start_storage = false;
     event_storage_code = SPICA_STORE_OK;
     scans = fresh = continuations = recoveries = 0u;
     ticks = fixes = pauses = resumes = stops = interruptions = 0u;
@@ -249,6 +263,58 @@ static void fresh_and_failures(void)
     assert(r.state == SPICA_RUNTIME_FAILED);
     assert(spica_record_runtime_recover(&r, "x.gpx", "x.summary", true).code == SPICA_STORE_INVALID);
     assert(recoveries == 1u);
+}
+
+
+/* An internally inconsistent start may already have created/opened a ride
+ * journal. Even with code OK, neither new-ride nor continuation may
+ * advertise a live session or permit blind retry. No real storage is used. */
+static void startup_owner_storage_contract(void)
+{
+    spica_record_runtime_t runtime;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    spica_owner_result_t outcome;
+    unsigned i;
+    for (i = 0u; i < 4u; ++i) {
+        bool continuing = i >= 2u;
+        bool bad_owner = (i % 2u) == 0u;
+        reset(continuing ? SPICA_STARTUP_CLEAN_UNFINISHED :
+                           SPICA_STARTUP_ABSENT,
+              continuing ? SPICA_STORE_OK : SPICA_STORE_MISSING);
+        spica_record_runtime_init(&runtime);
+        assert(spica_record_runtime_scan(&runtime, 12, "old.srl").code ==
+               (continuing ? SPICA_STORE_OK : SPICA_STORE_MISSING));
+        bad_start_owner = bad_owner;
+        bad_start_storage = !bad_owner;
+        if (continuing)
+            outcome = spica_record_runtime_continue(&runtime, "ride.gpx",
+                "ride.summary", true, &ride, &codec, 1000u, 2000u);
+        else
+            outcome = spica_record_runtime_new_ride(&runtime, "new.srl",
+                "ride.gpx", "ride.summary", false, &ride, &codec,
+                1000u, 2000u);
+        assert(outcome.code == SPICA_ERR_IO);
+        assert(outcome.storage.code == (bad_owner ? SPICA_STORE_OK :
+                                                  SPICA_STORE_DURABILITY_UNKNOWN));
+        assert(outcome.storage.sys_errno == (bad_owner ? 0 : 5));
+        assert(runtime.state == SPICA_RUNTIME_FAILED);
+        assert(runtime.owner.state == (bad_owner ? SPICA_OWNER_NEW :
+                                                  SPICA_OWNER_ACTIVE));
+        assert(spica_record_runtime_tick(&runtime, 2100u).code ==
+               SPICA_ERR_INVALID);
+        if (continuing)
+            assert(spica_record_runtime_continue(&runtime, "ride.gpx",
+                "ride.summary", true, &ride, &codec, 1000u, 2000u).code ==
+                   SPICA_ERR_INVALID);
+        else
+            assert(spica_record_runtime_new_ride(&runtime, "another.srl",
+                "ride.gpx", "ride.summary", false, &ride, &codec,
+                1000u, 2000u).code == SPICA_ERR_INVALID);
+        assert(continuing ? (continuations == 1u && fresh == 0u) :
+                            (fresh == 1u && continuations == 0u));
+        assert(ticks == 0u);
+    }
 }
 
 static void live_ride_events(void)
@@ -441,6 +507,7 @@ int main(void)
     startup_matrix();
     recovered_and_torn();
     fresh_and_failures();
+    startup_owner_storage_contract();
     live_ride_events();
     terminal_owner_result_contract();
     metrics_snapshot_contract();
