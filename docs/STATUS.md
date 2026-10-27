@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Host-only SRL1 journal export resource guard (2026-10-27,
+WP-1-02): the Python read-only exporter now caps journal snapshots at
+64 MiB and one million records before materializing them in memory.
+A size check precedes reads, and a separate in-stream budget covers
+concurrent growth. An incomplete header exactly at the size boundary
+remains recoverable only with explicit --recover-tail approval.
+This changes no target-side recording limits, existing journals or
+device paths. Exact Git blob matches were established for the predecessor
+module/test and for the patched module/test used locally. Python 3.13
+compilation PASS; actual patched-module unittest suite 17/17 PASS,
+including all 12 original regression tests plus five new resource/boundary
+cases (sparse oversize, record cap, exact torn-tail boundary, one-byte
+overrun, normal finished export). Full repository make check, linked
+GPX/storage/ride C integration, ARM build and physical GT-I5700/microSD
+power-loss evidence were NOT RUN because a complete private checkout is
+not accessible from this host. GitHub Actions skipped (quota). WP-1-02
+stays PARTIAL; next agent action is full linked host testing and repair
+on a complete trusted checkout, while physical evidence remains MANUAL.
+
 GPX journal probe premature EOF (2026-10-27, WP-1-02): `read()` returning
 zero before the initially observed file length is reached has no reliable
 `errno`. Previously the probe could report an unrelated stale ENOENT/ENOSPC

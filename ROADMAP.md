@@ -216,6 +216,23 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host-only journal export allocation bounds (2026-10-27): the read-only
+Python SRL1->GPX exporter now refuses journals larger than 64 MiB and more
+than 1,000,000 verified records before unbounded record/XML allocation.
+It checks the initial fstat size and in-stream byte/record budgets while
+preserving an explicitly approved torn-header recovery at the exact size
+boundary. Oversize files fail without writing a GPX or changing the SRL1
+source; the C target-side journal writer is **not** restricted by these
+host export safeguards. The exact committed predecessor source and
+original test fixture were reconstructed locally with matching Git blob
+SHAs. The modified exact source and fixture passed Python 3.13 syntax
+compilation and 17/17 actual-module host tests (12 existing + 5 new
+size/count/boundary/normal-publication cases). Root make check, linked
+recorder/GPX/storage/SpicaBike C integration, ARM cross-build and physical
+GT-I5700/microSD evidence were NOT RUN; Actions deliberately skipped due
+to exhausted quota. WP-1-02 remains PARTIAL; next: complete-checkout
+real-source linked host suite, fixes and review of repository DoD.
+
 Lost live-owner consistency (2026-10-27): the runtime previously
 allowed delegated tick/fix/pause/resume/stop/interrupt calls to return
 benign statuses while unexpectedly reverting the owner to NEW, leaving
