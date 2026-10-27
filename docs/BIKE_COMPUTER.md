@@ -156,6 +156,17 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The live recorder runtime now applies the same in-memory journal
+lifecycle invariant to startup and event dispatch as the read-only metrics
+snapshot: ACTIVE must have an open unfinished healthy writer; COMPLETE
+must have a closed finalized writer; INTERRUPTED must have a closed
+unfinished writer. It refuses a new event when those states disagree, and
+also detects a delegated operation that leaves contradictory state.
+The resulting IO failure latches the runtime rather than issuing a second
+journal action or claiming a successful ride. An already inconsistent
+state requires explicit inspection; it is not automatically closed or
+repaired. These protections do not establish physical microSD durability.
+
 The read-only ride dashboard metrics snapshot also checks recorder lifecycle,
 not merely the public runtime state. A live session requires a healthy, open,
 unfinished journal; a completed/published session requires a healthy, closed,

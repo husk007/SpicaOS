@@ -216,6 +216,27 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Live GPX recorder lifecycle fail-closed (2026-10-27): a RECORDING
+runtime with ACTIVE ownership could still dispatch tick/fix/pause/resume/
+stop/interrupt to a closed, already finalized or failed recorder, despite
+the dashboard snapshot rejecting those same states. The runtime now checks
+writer lifecycle before dispatch, after delegated operations, and after
+successful startup. Terminal COMPLETE and INTERRUPTED also require a
+closed writer with the appropriate finalization flag. Contradictions
+latch FAILED/IO and forbid repeat dispatch; a pre-dispatch mismatch reports
+DURABILITY_UNKNOWN and does not mutate or close the journal. A checked-in
+mock-owner fixture adds 36 deterministic scenarios (18 pre-dispatch,
+one lost owner, 12 post-dispatch, two terminal, three startup); this
+in-repository fixture is NOT RUN without a full private checkout. An
+independent 36-case C99 policy model reproduced the old acceptance bug
+(assertion failure) and passed GCC, Clang, ASan, UBSan and Clang static
+analysis after the guard. This standalone model is NOT linked GPX,
+storage, ride or SpicaBike integration; root make check and ARM cross-build
+remain NOT RUN (GitHub DNS unavailable in host container). GitHub Actions
+deliberately skipped (quota). Physical GT-I5700, microSD/power-loss and
+installation remain MANUAL. WP-1-02 stays PARTIAL: next is complete-source
+linked host integration, regressions and DoD reassessment.
+
 Offline tar type/path agreement (2026-10-27): the source bundle member
 checker previously accepted a type-0 regular file whose name ended in
 a slash. Python tarfile interpreted it as a file, while GNU tar treated
