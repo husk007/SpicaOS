@@ -45,10 +45,32 @@ class PendingOutputIdentityTests(unittest.TestCase):
                 publish_new(self.output, self.data)
         self.assertIsInstance(caught.exception.__cause__, OSError)
         self.assertEqual(self.output.read_bytes(), self.data)
-        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+        pending = list(self.parent.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(os.path.samefile(pending[0], self.output))
+        self.assertEqual(pending[0].read_bytes(), self.data)
         with self.assertRaises(FileExistsError):
             publish_new(self.output, b"different")
         self.assertEqual(self.output.read_bytes(), self.data)
+
+    def test_failed_link_with_unreadable_destination_keeps_pending(self):
+        """If destination lookup fails, retain the fsynced GPX staging name."""
+        real_stat = os.stat
+
+        def fail_output_stat(path, *args, **kwargs):
+            if os.fspath(path) == os.fspath(self.output):
+                raise OSError(errno.EIO, "injected destination stat failure")
+            return real_stat(path, *args, **kwargs)
+
+        with mock.patch("gpx_journal.os.link",
+                        side_effect=OSError(errno.EIO, "link result unknown")):
+            with mock.patch("gpx_journal.os.stat", side_effect=fail_output_stat):
+                with self.assertRaises(PublicationUncertain):
+                    publish_new(self.output, self.data)
+        pending = list(self.parent.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), 1)
+        self.assertEqual(pending[0].read_bytes(), self.data)
+        self.assertFalse(self.output.exists())
 
     def test_failed_link_without_new_name_preserves_errno(self):
         with mock.patch("gpx_journal.os.link",
@@ -167,7 +189,10 @@ class PendingOutputIdentityTests(unittest.TestCase):
                 publish_new(self.output, self.data)
         self.assertIsInstance(caught.exception.__cause__, OSError)
         self.assertEqual(self.output.read_bytes(), self.data)
-        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+        pending = list(self.parent.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(os.path.samefile(pending[0], self.output))
+        self.assertEqual(pending[0].read_bytes(), self.data)
         with self.assertRaises(FileExistsError):
             publish_new(self.output, b"different")
         self.assertEqual(self.output.read_bytes(), self.data)

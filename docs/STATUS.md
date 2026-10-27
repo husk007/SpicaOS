@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Host GPX exporter preserves evidence after uncertain publication (2026-10-27,
+WP-1-02): the fsynced pending file now remains available after a link error
+that may already have created the destination, a failed destination stat,
+or an initial directory fsync error after a successful link. Confirmed
+pre-link failures still remove the owned staging name; fully successful
+publication still unlinks staging and syncs the directory again.
+A post-cleanup directory-sync failure can occur after staging removal,
+so even then the output must be inspected before retry.
+Fault-regression expectations were updated and an unreadable-destination
+case was added. A standalone six-scenario Python/POSIX copy-out harness
+passed, NOT the committed repo tests. Full make check, linked real-source
+integration and ARM cross-build remain NOT RUN (github.com DNS prevents
+checkout); Actions skipped (quota). Physical GT-I5700/microSD evidence
+remains MANUAL. WP-1-02 is PARTIAL.
+
+
 Ambiguous GPX and summary hardlink outcome (2026-10-27,
 WP-1-02): a reported `linkat` error no longer automatically implies that
 nothing was published. Both C99/POSIX publishers compare the named
