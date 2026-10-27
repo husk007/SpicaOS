@@ -11,6 +11,7 @@ static spica_result_t next_owner_code;
 static bool force_failed_owner;
 static bool bad_start_owner, bad_start_storage, force_start_active;
 static spica_store_code_t event_storage_code;
+static unsigned bad_start_recorder, bad_event_recorder;
 static bool override_event_state;
 static spica_owner_state_t forced_event_state;
 static unsigned scans, fresh, continuations, recoveries;
@@ -26,6 +27,15 @@ static spica_owner_result_t owned(spica_result_t code)
 {
     spica_owner_result_t result = {code, {SPICA_STORE_OK, 0}};
     return result;
+}
+
+/* Simulate a contradictory journal lifecycle without touching a file. */
+static void corrupt_recorder(spica_ride_owner_t *owner, unsigned mode)
+{
+    if (mode == 1u) owner->recorder.open = false;
+    else if (mode == 2u) owner->recorder.finished = true;
+    else if (mode == 3u) owner->recorder.failed = true;
+    else if (mode == 4u) owner->recorder.open = true;
 }
 
 /* Mock a delegated start with conflicting signals, e.g. success plus a
@@ -45,6 +55,7 @@ static spica_owner_result_t start_owned(spica_ride_owner_t *owner)
     }
     if (force_start_active) owner->state = SPICA_OWNER_ACTIVE;
     if (force_failed_owner) owner->state = SPICA_OWNER_FAILED;
+    corrupt_recorder(owner, bad_start_recorder);
     return result;
 }
 
@@ -71,6 +82,7 @@ static spica_owner_result_t event_result(spica_ride_owner_t *owner,
     if (next_owner_code == SPICA_ERR_IO || force_failed_owner)
         owner->state = SPICA_OWNER_FAILED;
     if (override_event_state) owner->state = forced_event_state;
+    corrupt_recorder(owner, bad_event_recorder);
     result = owned(next_owner_code);
     result.storage.code = event_storage_code;
     return result;
@@ -179,6 +191,7 @@ static void reset(spica_record_startup_kind_t kind, spica_store_code_t code)
     force_failed_owner = false;
     bad_start_owner = bad_start_storage = force_start_active = false;
     event_storage_code = SPICA_STORE_OK;
+    bad_start_recorder = bad_event_recorder = 0u;
     override_event_state = false;
     forced_event_state = SPICA_OWNER_NEW;
     scans = fresh = continuations = recoveries = 0u;
@@ -817,6 +830,111 @@ static void non_fix_noop_result_contract(void)
     }
 }
 
+/* A live public runtime cannot delegate to a closed, already finalized,
+ * failed, or no-longer-active owner. Even a delegated OK is not healthy if
+ * the writer becomes inconsistent during the operation. These mock tests
+ * assert no retry or further journal dispatch, not device durability. */
+static spica_owner_result_t call_live_event(spica_record_runtime_t *r,
+                                             unsigned action)
+{
+    spica_gps_fix_t fix = {0};
+    switch (action) {
+    case 0u: return spica_record_runtime_tick(r, 2100u);
+    case 1u: return spica_record_runtime_fix(r, &fix, 2100u);
+    case 2u: return spica_record_runtime_pause(r, 2100u);
+    case 3u: return spica_record_runtime_resume(r, 2100u);
+    case 4u: return spica_record_runtime_stop(r, 3000u);
+    default: return spica_record_runtime_interrupt(r);
+    }
+}
+
+static unsigned delegated_event_count(void)
+{
+    return ticks + fixes + pauses + resumes + stops + interruptions;
+}
+
+static void recorder_lifecycle_dispatch_contract(void)
+{
+    spica_record_runtime_t r;
+    spica_record_metrics_snapshot_t snapshot;
+    spica_ride_config_t ride = {0};
+    spica_gpx_config_t codec = {0};
+    spica_owner_result_t outcome;
+    unsigned mode, action;
+
+    /* On every six-event entrypoint, reject an already inconsistent writer
+     * before the mock owner can read, append, sync or finalize anything. */
+    for (mode = 1u; mode <= 3u; ++mode) {
+        for (action = 0u; action < 6u; ++action) {
+            ready_terminal_runtime(&r);
+            corrupt_recorder(&r.owner, mode);
+            outcome = call_live_event(&r, action);
+            assert(outcome.code == SPICA_ERR_IO);
+            assert(outcome.storage.code == SPICA_STORE_DURABILITY_UNKNOWN);
+            assert(outcome.storage.sys_errno == 0);
+            assert(r.state == SPICA_RUNTIME_FAILED);
+            assert(r.owner.state == SPICA_OWNER_ACTIVE);
+            assert(delegated_event_count() == 0u);
+            assert(!spica_record_runtime_metrics_snapshot(&r, &snapshot));
+            assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_ERR_INVALID);
+            assert(delegated_event_count() == 0u);
+        }
+    }
+
+    ready_terminal_runtime(&r);
+    r.owner.state = SPICA_OWNER_NEW;
+    outcome = spica_record_runtime_tick(&r, 2100u);
+    assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+    assert(delegated_event_count() == 0u);
+
+    /* Mock a successful live call that unexpectedly closes, finalizes or
+     * fails the journal before returning. This is not a safe OK/AGAIN. */
+    for (mode = 1u; mode <= 3u; ++mode) {
+        for (action = 0u; action < 4u; ++action) {
+            ready_terminal_runtime(&r);
+            bad_event_recorder = mode;
+            outcome = call_live_event(&r, action);
+            assert(outcome.code == SPICA_ERR_IO);
+            assert(outcome.storage.code == SPICA_STORE_OK);
+            assert(r.state == SPICA_RUNTIME_FAILED);
+            assert(r.owner.state == SPICA_OWNER_ACTIVE);
+            assert(delegated_event_count() == 1u);
+            assert(!spica_record_runtime_metrics_snapshot(&r, &snapshot));
+            assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_ERR_INVALID);
+            assert(delegated_event_count() == 1u);
+        }
+    }
+
+    /* STOP must leave a closed, finished journal; INTERRUPT must leave a
+     * closed, unfinished one. Both reject contradictory successful owners. */
+    ready_terminal_runtime(&r);
+    bad_event_recorder = 4u; /* STOP reports COMPLETE with an open writer. */
+    outcome = spica_record_runtime_stop(&r, 3000u);
+    assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+    assert(r.owner.state == SPICA_OWNER_COMPLETE && stops == 1u);
+
+    ready_terminal_runtime(&r);
+    bad_event_recorder = 2u; /* INTERRUPT falsely reports finalization. */
+    outcome = spica_record_runtime_interrupt(&r);
+    assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+    assert(r.owner.state == SPICA_OWNER_INTERRUPTED && interruptions == 1u);
+
+    /* Even a nominally successful startup must not expose RECORDING when
+     * its first journal is already missing, finalized or failed. */
+    for (mode = 1u; mode <= 3u; ++mode) {
+        reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
+        spica_record_runtime_init(&r);
+        assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_MISSING);
+        bad_start_recorder = mode;
+        outcome = spica_record_runtime_new_ride(&r, "new.srl", "new.gpx",
+            "new.summary", false, &ride, &codec, 1000u, 2000u);
+        assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+        assert(r.owner.state == SPICA_OWNER_ACTIVE && fresh == 1u);
+        assert(spica_record_runtime_tick(&r, 2100u).code == SPICA_ERR_INVALID);
+        assert(delegated_event_count() == 0u);
+    }
+}
+
 /* A mock owner supplies deterministic metrics; no file or device is read. */
 static void metrics_snapshot_contract(void)
 {
@@ -918,6 +1036,7 @@ int main(void)
     lost_owner_benign_result_contract();
     active_owner_unexpected_code_contract();
     non_fix_noop_result_contract();
+    recorder_lifecycle_dispatch_contract();
     metrics_snapshot_contract();
     puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
     return 0;
