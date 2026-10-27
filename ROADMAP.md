@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Ambiguous hardlink publication safeguard (2026-10-27): both the GPX
+publisher and versioned ride-summary publisher now inspect their destination
+after `linkat` reports failure. If the destination aliases the staged inode,
+or the destination cannot be inspected, the result is
+DURABILITY_UNKNOWN, and the pending name is retained for manual inspection
+rather than removed as a supposedly safe pre-link failure. A confirmed
+missing or different destination preserves the original error and safe
+owned-pending cleanup. Existing GNU linker fixtures were extended with
+post-link and pre-link synthetic EIO for both outputs. An isolated four-case
+C99 classification harness passed GCC/Clang with UBSan and Clang static
+analysis; committed full-source fixtures, linked recorder integration and
+root make check remain NOT RUN without a complete checkout. GitHub Actions
+intentionally skipped (quota); ARM and physical GT-I5700 microSD/power-loss
+evidence remain MANUAL. WP-1-02 stays PARTIAL.
+
 Host-only journal export allocation bounds (2026-10-27): the read-only
 Python SRL1->GPX exporter now refuses journals larger than 64 MiB and more
 than 1,000,000 verified records before unbounded record/XML allocation.

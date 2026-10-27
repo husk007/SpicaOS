@@ -39,6 +39,23 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Ambiguous GPX and summary hardlink outcome (2026-10-27,
+WP-1-02): a reported `linkat` error no longer automatically implies that
+nothing was published. Both C99/POSIX publishers compare the named
+destination with the fsynced pending inode after failure. When that name
+aliases our pending inode, or cannot be inspected, the result is
+SPICA_STORE_DURABILITY_UNKNOWN and pending evidence is preserved for
+inspection before retry. A confirmed absent or different output retains the
+original error with normal owned-pending cleanup. Four GNU --wrap=linkat
+cases (post-link EIO and genuine pre-link EIO for GPX and summary) were
+added to an existing fixture. An isolated C99 classification harness,
+NOT the linked repository implementation, passed four cases using GCC and
+Clang with UBSan and Clang analysis. The committed fixture, record
+`make test`/`integration`, root `make check`, ARM cross-build and physical
+GT-I5700/microSD tests were NOT RUN because the complete private checkout
+is unavailable in this container. GitHub Actions skipped (quota).
+WP-1-02 remains PARTIAL; next: full trusted source host integration.
+
 Host-only SRL1 journal export resource guard (2026-10-27,
 WP-1-02): the Python read-only exporter now caps journal snapshots at
 64 MiB and one million records before materializing them in memory.
