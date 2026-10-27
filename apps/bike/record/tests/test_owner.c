@@ -6,6 +6,7 @@
 static int began, resumed, appended, paused_samples, checkpoints, finished, closed, published, summarized, summary_unknown, gaps;
 static bool fail_begin, fail_resume, fail_append, fail_checkpoint, fail_finish, fail_close;
 static bool fail_publish, fail_summary, filter_sample, invalid_utc, auto_pause;
+static bool published_recovered, published_unfinished;
 static int summary_state;
 
 static void reset_fake(void)
@@ -13,6 +14,7 @@ static void reset_fake(void)
     began = resumed = appended = paused_samples = checkpoints = finished = closed = published = summarized = summary_unknown = gaps = 0;
     fail_begin = fail_resume = fail_append = fail_checkpoint = fail_finish = fail_close = false;
     fail_publish = fail_summary = filter_sample = invalid_utc = auto_pause = false;
+    published_recovered = published_unfinished = false;
     summary_state = -1;
 }
 static spica_record_result_t rec(spica_result_t code)
@@ -89,7 +91,8 @@ spica_record_result_t spica_record_close(spica_recorder_t *r)
 spica_store_status_t spica_record_publish(int d,const char *journal,const char *gpx,bool recovery,spica_record_publish_info_t *p)
 {(void)d; assert(strcmp(journal,"ride.srl")==0 && strcmp(gpx,"ride.gpx")==0 && !recovery); published++;
  if(fail_publish)return store(true);
- memset(p,0,sizeof(*p));p->source.finished=true;return store(false);}
+ memset(p,0,sizeof(*p));p->source.finished=!published_unfinished;
+ p->recovered=published_recovered;return store(false);}
 spica_store_status_t spica_record_summary_save(int d,const char *gpx,const char *name,const spica_record_publish_info_t *p,const spica_ride_metrics_t *metrics)
 {(void)d; assert(strcmp(gpx,"ride.gpx")==0 && strcmp(name,"ride.summary")==0);
  assert(p->source.finished && !p->recovered && metrics); summarized++;summary_state=(int)metrics->state;
@@ -151,6 +154,23 @@ int main(void)
     outcome=spica_ride_owner_stop(&owner,200);assert(outcome.code==SPICA_ERR_IO && outcome.storage.code==SPICA_STORE_BUSY && owner.state==SPICA_OWNER_FAILED && summarized==0);
     reset_fake();assert(start(&owner).code==SPICA_OK);fail_summary=true;
     outcome=spica_ride_owner_stop(&owner,200);assert(outcome.code==SPICA_ERR_IO && owner.state==SPICA_OWNER_FAILED && published==1 && summarized==1);
+
+    /* Publication has already succeeded; bad publisher metadata is not a
+     * harmless INVALID or a storage-OK result. Never write a sidecar or
+     * attempt to publish the same GPX again. */
+    reset_fake();assert(start(&owner).code==SPICA_OK);published_recovered=true;
+    outcome=spica_ride_owner_stop(&owner,200);
+    assert(outcome.code==SPICA_ERR_IO &&
+           outcome.storage.code==SPICA_STORE_DURABILITY_UNKNOWN &&
+           owner.state==SPICA_OWNER_FAILED && published==1 && summarized==0);
+    assert(spica_ride_owner_stop(&owner,300).code==SPICA_ERR_INVALID && published==1);
+
+    reset_fake();assert(start(&owner).code==SPICA_OK);published_unfinished=true;
+    outcome=spica_ride_owner_stop(&owner,200);
+    assert(outcome.code==SPICA_ERR_IO &&
+           outcome.storage.code==SPICA_STORE_DURABILITY_UNKNOWN &&
+           owner.state==SPICA_OWNER_FAILED && published==1 && summarized==0);
+    assert(spica_ride_owner_stop(&owner,300).code==SPICA_ERR_INVALID && published==1);
 
     reset_fake();spica_ride_owner_init(&owner);
     outcome=spica_ride_owner_begin(&owner,3,"../evil","ride.gpx","ride.summary",&rc,&gc,1000,100);

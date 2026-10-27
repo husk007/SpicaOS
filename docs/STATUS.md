@@ -2734,3 +2734,35 @@ power-loss tests or install/recovery. GitHub Actions intentionally skipped
 complete private checkout. Next agent scope remains the actual linked host
 suite from a complete source snapshot and fixing any failures; physical
 hardware evidence remains MANUAL.
+
+## WP-1-02 — Post-publication metadata mismatch classification (2026-10-27)
+
+Status: **PARTIAL**. Two successful-GPX-publication call paths previously
+reported misleading errors when the publisher's returned metadata contradicted
+the validated source or expected final/recovered state. The recovery coordinator
+returned BUSY (usually a pre-publication conflict), despite possible GPX
+creation. The normal ride owner returned INVALID with storage status OK.
+Now the recovery path reports DURABILITY_UNKNOWN, and the owner reports IO
+with DURABILITY_UNKNOWN while latching FAILED. Neither path writes a summary
+or retries a GPX name automatically. Existing in-repository stub fixtures
+now assert these cases, preservation of publication metadata and no repeat
+publication. Relevant C header comments describe inspection-required outcomes.
+
+**Actually executed:** the changed `spica_record_recovery.c` was copied
+byte-for-byte from its GitHub branch blob (matching SHA
+`f976ca7f64dc794be300efdb9a13bb374bdf6dda`) and compiled against
+contract-equivalent test types with mocked GPX probe/publisher/summary.
+Seven deterministic cases passed with strict GCC C99, Clang C99, separate
+Clang ASan and UBSan, and Clang static analysis. A baseline variant restoring
+the old BUSY return failed the mismatch assertion (expected regression).
+This is a real recovery implementation with **mock dependencies**, not the
+complete linked GPX/storage/ride stack. The changed in-repository owner and
+recovery test fixtures were **not executed** in the complete repository.
+
+**Not executed:** `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check`, ARM cross-build,
+GT-I5700 microSD power-loss or installation/recovery. The isolated container
+still cannot obtain the complete private checkout (github.com DNS/network).
+GitHub Actions intentionally not started due to exhausted quota. Physical
+and destructive evidence remain MANUAL. Next: linked host test execution
+on a complete checkout, repair any failures, then reassess WP-1-02 DoD.

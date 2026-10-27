@@ -173,8 +173,11 @@ spica_store_status_t spica_record_recovery_publish(
     if (s.code != SPICA_STORE_OK) return s;
     *publication = published; /* Important if summary fails after GPX publish. */
     if (!published.recovered || published.source.finished ||
-        !same_source(&current.source, &published.source))
-        return status(SPICA_STORE_BUSY, 0);
+        !same_source(&current.source, &published.source)) {
+        /* The GPX name may already be linked. A mismatch discovered only
+         * AFTER publication is not a preflight BUSY/retry outcome. */
+        return status(SPICA_STORE_DURABILITY_UNKNOWN, 0);
+    }
 
     return spica_record_summary_save(dirfd, gpx_name, summary_name,
                                      &published, NULL);

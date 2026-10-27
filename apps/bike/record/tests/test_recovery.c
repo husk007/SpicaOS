@@ -275,15 +275,16 @@ int main(void)
     change_publication = true;
     s = spica_record_recovery_publish(fd, "ride.srl", "ride.gpx",
         "ride.summary", &observed, true, &publication);
-    assert(s.code == SPICA_STORE_BUSY && summaries == 0u);
-    assert(publication.recovered);
+    assert(s.code == SPICA_STORE_DURABILITY_UNKNOWN && summaries == 0u);
+    assert(publication.recovered && publications == 1u);
 
     reset();
     (void)spica_record_recovery_inspect(fd, "ride.srl", &observed);
     publish_recovered = false;
     s = spica_record_recovery_publish(fd, "ride.srl", "ride.gpx",
         "ride.summary", &observed, true, &publication);
-    assert(s.code == SPICA_STORE_BUSY && summaries == 0u);
+    assert(s.code == SPICA_STORE_DURABILITY_UNKNOWN && summaries == 0u);
+    assert(!publication.recovered && publications == 1u);
 
     assert(unlinkat(fd, "ride.srl", 0) == 0);
     assert(close(fd) == 0 && rmdir(dir) == 0);

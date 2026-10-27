@@ -254,8 +254,14 @@ spica_owner_result_t spica_ride_owner_stop(spica_ride_owner_t *owner,
                                  owner->gpx_name, false, &publication);
     if (store.code != SPICA_STORE_OK)
         return failed(owner, from_store(store));
-    if (publication.recovered || !publication.source.finished)
-        return failed(owner, plain(SPICA_ERR_INVALID));
+    if (publication.recovered || !publication.source.finished) {
+        /* The GPX may already be visible. Inconsistent publisher metadata
+         * is a terminal, inspection-required post-publication outcome,
+         * never an INVALID argument with apparently successful storage. */
+        store.code = SPICA_STORE_DURABILITY_UNKNOWN;
+        store.sys_errno = 0;
+        return failed(owner, from_store(store));
+    }
     if (owner->full_trip_metrics)
         store = spica_record_summary_save(owner->dirfd, owner->gpx_name,
                                           owner->summary_name, &publication,

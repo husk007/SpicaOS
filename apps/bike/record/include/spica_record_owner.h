@@ -63,7 +63,9 @@ spica_owner_result_t spica_ride_owner_resume(spica_ride_owner_t *owner,
                                               uint64_t now_ms);
 
 /* Stop closes the writer, publishes a new GPX, then a new summary. Failure
- * is fail-closed and NEVER retries potentially published files. */
+ * is fail-closed and NEVER retries potentially published files. A successful
+ * GPX publication with contradictory metadata is reported as IO plus
+ * DURABILITY_UNKNOWN: inspect existing output; do not write its sidecar. */
 spica_owner_result_t spica_ride_owner_stop(spica_ride_owner_t *owner,
                                             uint64_t now_ms);
 
