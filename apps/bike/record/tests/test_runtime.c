@@ -724,6 +724,87 @@ static void active_owner_unexpected_code_contract(void)
     }
 }
 
+/* GPS may reject a sample, and pause/resume may reject an invalid mode.
+ * AGAIN is never valid for controls, while INVALID from tick/terminal
+ * operations is not a safe live-ride retry. No unexpected redispatch. */
+static void non_fix_noop_result_contract(void)
+{
+    static const spica_result_t unexpected[] = {
+        SPICA_ERR_AGAIN, SPICA_ERR_INVALID
+    };
+    spica_record_runtime_t runtime;
+    spica_record_metrics_snapshot_t snapshot;
+    spica_owner_result_t result;
+    spica_gps_fix_t fix = {0};
+    unsigned event, code;
+    for (event = 0u; event < 5u; ++event) {
+        for (code = 0u; code < sizeof(unexpected) / sizeof(unexpected[0]); ++code) {
+            ready_terminal_runtime(&runtime);
+            next_owner_code = unexpected[code];
+            event_storage_code = unexpected[code] == SPICA_ERR_INVALID ?
+                                 SPICA_STORE_INVALID : SPICA_STORE_OK;
+            switch (event) {
+            case 0u:
+                result = spica_record_runtime_tick(&runtime, 2100u);
+                break;
+            case 1u:
+                result = spica_record_runtime_pause(&runtime, 2100u);
+                break;
+            case 2u:
+                result = spica_record_runtime_resume(&runtime, 2100u);
+                break;
+            case 3u:
+                result = spica_record_runtime_stop(&runtime, 3000u);
+                break;
+            default:
+                result = spica_record_runtime_interrupt(&runtime);
+                break;
+            }
+            /* A second PAUSE or RESUME may harmlessly report INVALID. */
+            bool allowed_invalid = unexpected[code] == SPICA_ERR_INVALID &&
+                                   (event == 1u || event == 2u);
+            assert(result.code == (allowed_invalid ? SPICA_ERR_INVALID :
+                                                      SPICA_ERR_IO));
+            assert(result.storage.code == event_storage_code);
+            assert(result.storage.sys_errno == 0);
+            assert(runtime.owner.state == SPICA_OWNER_ACTIVE);
+            assert(ticks == (event == 0u ? 1u : 0u));
+            assert(fixes == 0u);
+            assert(pauses == (event == 1u ? 1u : 0u));
+            assert(resumes == (event == 2u ? 1u : 0u));
+            assert(stops == (event == 3u ? 1u : 0u));
+            assert(interruptions == (event == 4u ? 1u : 0u));
+            if (allowed_invalid) {
+                assert(runtime.state == SPICA_RUNTIME_RECORDING);
+                next_owner_code = SPICA_OK;
+                event_storage_code = SPICA_STORE_OK;
+                assert(spica_record_runtime_tick(&runtime, 2100u).code ==
+                       SPICA_OK); /* A harmless bad mode still allows riding. */
+            } else {
+                assert(runtime.state == SPICA_RUNTIME_FAILED);
+                assert(!spica_record_runtime_metrics_snapshot(&runtime, &snapshot));
+                assert(spica_record_runtime_tick(&runtime, 2100u).code ==
+                       SPICA_ERR_INVALID); /* No retry or second dispatch. */
+            }
+        }
+    }
+
+    /* Keep actual GPS rejection and queue-empty FIX results nonterminal. */
+    for (code = 0u; code < sizeof(unexpected) / sizeof(unexpected[0]); ++code) {
+        ready_terminal_runtime(&runtime);
+        next_owner_code = unexpected[code];
+        event_storage_code = unexpected[code] == SPICA_ERR_INVALID ?
+                             SPICA_STORE_INVALID : SPICA_STORE_OK;
+        result = spica_record_runtime_fix(&runtime, &fix, 2100u);
+        assert(result.code == unexpected[code]);
+        assert(runtime.state == SPICA_RUNTIME_RECORDING);
+        assert(runtime.owner.state == SPICA_OWNER_ACTIVE);
+        next_owner_code = SPICA_OK;
+        event_storage_code = SPICA_STORE_OK;
+        assert(spica_record_runtime_tick(&runtime, 2100u).code == SPICA_OK);
+    }
+}
+
 /* A mock owner supplies deterministic metrics; no file or device is read. */
 static void metrics_snapshot_contract(void)
 {
@@ -800,6 +881,7 @@ int main(void)
     live_storage_failure_contract();
     lost_owner_benign_result_contract();
     active_owner_unexpected_code_contract();
+    non_fix_noop_result_contract();
     metrics_snapshot_contract();
     puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
     return 0;

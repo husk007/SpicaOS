@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Non-GPS delegated no-op results (2026-10-27, WP-1-02):
+the runtime now allows AGAIN only for GPS FIX, and INVALID for GPS FIX or
+legitimately rejected PAUSE/RESUME mode. Unexpected AGAIN/INVALID from clock,
+stop or interrupt, and AGAIN from PAUSE/RESUME, latch FAILED/IO without
+redispatch, preserving storage code/errno. Ten mock-owner cases (eight
+fail-closed, two benign invalid-mode) plus two GPS controls were added.
+An independently modeled 12-case C99 harness reproduced the old defect
+(baseline abort) and passed strict GCC/Clang, UBSan and Clang static
+analysis. The committed fixture, linked C modules, root make check and
+ARM cross-build were NOT run (complete private checkout unavailable:
+github.com DNS); Actions deliberately skipped (quota). This is model
+verification, not a host integration or physical GT-I5700 result.
+WP-1-02 remains PARTIAL; run real-source linked tests next. microSD power
+loss, installation and recovery evidence remain MANUAL.
+
+
 Startup rollback with unresolved journal (2026-10-27, WP-1-02):
 service-start and failed-first-frame paths now retain a faulted loop if
 runtime RECORDING, owner ACTIVE or recorder.open indicates an unresolved

@@ -216,6 +216,23 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Non-GPS live-event outcome classification (2026-10-27):
+clock ticks, stop and interrupt no longer tolerate unexpected AGAIN/INVALID
+with ACTIVE ownership; PAUSE/RESUME reject AGAIN but keep INVALID as a
+harmless invalid-mode response. GPS FIX alone permits benign AGAIN and
+invalid GPS samples. Unexpected outcomes latch FAILED/IO without retries,
+while original storage diagnostics survive. The mocked-owner fixture adds
+ten control cases (eight errors, two invalid-mode no-ops) and two GPS
+controls. An independent 12-case C99 policy harness reproduced the previous
+defect (baseline abort) and passed with GCC, Clang, UBSan and Clang static
+analysis. The committed fixture and linked real-source tests have NOT run
+because the complete private checkout is inaccessible (GitHub DNS);
+root make check and ARM cross-build remain unavailable. Actions skipped
+(quota). Physical GT-I5700/microSD and power-loss evidence remains MANUAL.
+WP-1-02 stays PARTIAL; next: run actual linked host suites on complete
+sources, fix failures, then reassess DoD.
+
+
 Startup error cannot orphan inconsistent live owner (2026-10-27):
 service-start rollback and first-frame failure now use the same
 runtime RECORDING / owner ACTIVE / recorder.open liveness predicate
