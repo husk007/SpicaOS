@@ -216,6 +216,31 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline bundle execution with a synthetic host Git snapshot (2026-10-27):
+`scripts/verify-wp-1-02-offline-bundle.sh` consumes the previously
+exported `SpicaOS-<40-hex-commit>.tar.gz` plus its SHA-256 sidecar on
+an offline Linux host. It validates the archive hash and embedded Git commit
+ID before unpacking into a fresh private run directory, initializes a
+*local synthetic Git commit* for the existing source-fingerprint verifier,
+then runs the real recorder integration and repository `make check`
+(the latter includes recorder unit tests). It retains separate source and
+synthetic snapshot commit IDs, verifier logs, and explicit not-run evidence
+for Actions, cross-build and physical device. The synthetic Git commit is
+**not** the original source commit, and the checksum file alone is not a
+cryptographic authenticity guarantee. A hermetic fixture added to root
+checks covers successful handoff, propagated integration failure,
+source mutation rejection, checksum tampering and mismatched archive
+commit. **Actually run this cycle:** Bash syntax and a standalone
+fixture against simulated Make targets and a local substitute verifier
+(PASS); the committed fixture with the actual full-source verifier,
+recorder host integration and root `make check` remain NOT RUN because
+the private checkout is unavailable in the execution container.
+WP-1-02 stays PARTIAL pending a full offline host suite and any fixes;
+ARM/GT-I5700/microSD physical acceptance remains MANUAL.
+Usage from a trusted checkout: `bash scripts/verify-wp-1-02-offline-bundle.sh
+/path/to/SpicaOS-COMMIT.tar.gz /private/output-directory`.
+
+
 Offline, committed-source verification hand-off (2026-10-27): added
 `scripts/export-wp-1-02-source-bundle.sh` to package only tracked HEAD
 contents via deterministic Git archive/gzip, embed the Git commit ID and

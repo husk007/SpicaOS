@@ -2601,3 +2601,32 @@ host tooling. WP-1-02 is still PARTIAL. Next: run and fix the linked
 record suite from a complete matching source snapshot; when impossible
 in this environment, continue only safe, scoped agent work while retaining
 the outstanding verification evidence explicitly.
+
+## WP-1-02 — Offline source-bundle execution (2026-10-27)
+
+Status: **PARTIAL**. The exported source archive deliberately omits
+`.git`, but the existing host verification reporter requires a Git
+checkout for reliable before/after fingerprints. Added
+`scripts/verify-wp-1-02-offline-bundle.sh` to validate the archive
+SHA-256 sidecar and embedded original commit, extract to a new private
+directory and reconstruct an isolated *synthetic local Git snapshot*
+without network access. The original GitHub source SHA and the synthetic
+snapshot SHA are recorded separately in `bundle.env`. The wrapper runs
+the existing host reporter, which executes actual recorder integration
+and root `make check` (including recorder tests), and retains individual
+logs. Source mutations and failing suites cannot produce PASS evidence.
+
+The standalone handoff fixture was written for root `make check` and
+covers successful and failing simulated make runs, changes to tracked
+source contents, checksum corruption, and mismatched Git archive commit.
+**Actually executed in this cycle:** `bash -n` on the new runner and
+fixture (PASS); local fixture using a disposable real Git repository,
+real Git archive and mocked make commands/substitute verification script
+(PASS). The in-repository fixture with the actual source verification
+script, recorder `make test`/`integration`, full `make check` and ARM
+cross-build were **not run**: direct GitHub checkout still failed DNS
+resolution. GitHub Actions were not used (quota). No GT-I5700, microSD
+power-cut, flashing or install/recovery evidence is claimed; those remain
+MANUAL. Next: execute the offline archive suite from a trusted exported
+complete main checkout, inspect logs, repair real failures, and reassess
+repository-side WP-1-02 Definition of Done.
