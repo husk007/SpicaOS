@@ -35,13 +35,14 @@ typedef struct {
  * or the recorder is still open even after runtime FAILED. The caller must
  * explicitly inspect/close the journal before shutdown; FAILED does not
  * authorize a retry. Stop never closes, repairs, publishes or discards it.
- * A first-frame failure when a ride is already RECORDING returns the
- * display error but leaves started=true, faulted=true and services running
- * for an explicit one-shot journal interruption. If service startup itself
- * fails with an existing live ride, adapters have already rolled back but
- * started=true and faulted=true retain a one-shot interrupt path; no display
- * redraw or second service-stop occurs. Other startup failures leave
- * started=false so a non-recording caller can retry. */
+ * A first-frame failure with runtime RECORDING, owner ACTIVE or recorder
+ * still open preserves started=true and faulted=true, with services running
+ * until explicit inspected closure. On service-start rollback, adapters are
+ * already stopped but the started/faulted latch is retained in those states
+ * to prevent a retry that forgets a live writer. The runtime RECORDING state
+ * supports one explicit interruption; an inconsistent FAILED runtime with
+ * live owner/fd instead requires external inspection (no blind retry).
+ * Failures with no live-journal evidence remain retryable. */
 spica_result_t spica_record_service_loop_start(
     spica_record_service_loop_t *loop, spica_services_t *services,
     spica_record_flow_t *flow, spica_canvas_t *canvas,

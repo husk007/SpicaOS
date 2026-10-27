@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Startup rollback with unresolved journal (2026-10-27, WP-1-02):
+service-start and failed-first-frame paths now retain a faulted loop if
+runtime RECORDING, owner ACTIVE or recorder.open indicates an unresolved
+writer. This matches the independent service-stop liveness guard and
+prevents resetting/restarting an inconsistent FAILED owner or stopping
+adapters before inspected journal closure. Explicit interrupt still requires
+runtime RECORDING; a contradictory FAILED owner/fd requires external
+inspection, not an automatic close. In-repository mocked lifecycle
+regressions cover four state combinations and no redispatch. An isolated
+eight-case C99 policy harness passed GCC/Clang strict C99, Clang ASan,
+UBSan and static analysis; this is NOT execution of the committed C test.
+Complete linked host integration, root make check and ARM cross-build
+remain NOT RUN because github.com DNS blocks the private checkout.
+Actions not run (quota). GT-I5700/microSD and power-loss evidence MANUAL.
+WP remains PARTIAL; next run must prioritize full real-source host tests.
+
 Failed-runtime open-journal teardown guard (2026-10-27, WP-1-02):
 a delegated event can latch the public runtime FAILED while leaving the
 underlying ride owner ACTIVE and its journal descriptor open. The service

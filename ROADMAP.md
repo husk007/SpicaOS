@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Startup error cannot orphan inconsistent live owner (2026-10-27):
+service-start rollback and first-frame failure now use the same
+runtime RECORDING / owner ACTIVE / recorder.open liveness predicate
+as guarded stop. Previously a FAILED public runtime could cause a
+retryable start or adapter teardown despite a still-open GPX journal.
+Four in-repository mocked lifecycle scenarios assert the start latch,
+no retry and no stop until externally inspected owner/fd closure.
+An isolated eight-case C99 policy harness (not the linked module)
+passed GCC, Clang, ASan, UBSan and Clang static analysis.
+The modified in-repo test, complete record integration, root make check
+and ARM cross-build were NOT executed: private source checkout remains
+unavailable in the host container (github.com DNS). GitHub Actions skipped
+(quota); physical GT-I5700/microSD and durability evidence remain MANUAL.
+WP-1-02 stays PARTIAL. Next: full trusted-source host integration and fixes.
+
 Failed-runtime service teardown must preserve an open journal (2026-10-27):
 `spica_record_service_loop_stop` now refuses shutdown not only for runtime
 RECORDING but also for owner ACTIVE or recorder.open even if runtime is

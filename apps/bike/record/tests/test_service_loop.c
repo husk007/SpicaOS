@@ -703,6 +703,79 @@ static void test_failed_runtime_keeps_open_recorder_services(void)
     assert(service_stops == 1u);
 }
 
+/* Startup failures must not orphan an open journal simply because the
+ * public runtime is already FAILED/COMPLETE. No mock case closes a real fd:
+ * the external-owner changes below simulate independent inspected closure. */
+static void test_unresolved_owner_survives_startup_failures(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_FAILED;
+    flow.runtime.owner.state = SPICA_OWNER_ACTIVE;
+    flow.runtime.owner.recorder.open = true;
+    startup_fails = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && loop.faulted && !loop.services_started);
+    assert(service_starts == 1u && service_stops == 0u && frames == 0u);
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(service_starts == 1u);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(interruptions == 0u);
+    flow.runtime.owner.state = SPICA_OWNER_FAILED;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    flow.runtime.owner.recorder.open = false;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 0u);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_FAILED;
+    flow.runtime.owner.state = SPICA_OWNER_ACTIVE;
+    flow.runtime.owner.recorder.open = true;
+    display_works = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_IO);
+    assert(loop.started && loop.faulted && loop.services_started);
+    assert(service_starts == 1u && service_stops == 0u);
+    display_works = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(service_starts == 1u);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    flow.runtime.owner.state = SPICA_OWNER_FAILED;
+    flow.runtime.owner.recorder.open = false;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 1u);
+
+    /* Owner ACTIVE alone is evidence, even without a live runtime/fd. */
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_COMPLETE;
+    flow.runtime.owner.state = SPICA_OWNER_ACTIVE;
+    startup_fails = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && loop.faulted && !loop.services_started);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    flow.runtime.owner.state = SPICA_OWNER_COMPLETE;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 0u);
+
+    /* An open writer remains evidence even after owner changes to FAILED. */
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_FAILED;
+    flow.runtime.owner.state = SPICA_OWNER_FAILED;
+    flow.runtime.owner.recorder.open = true;
+    display_works = false;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_ERR_IO);
+    assert(loop.started && loop.faulted && loop.services_started);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    flow.runtime.owner.recorder.open = false;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 1u);
+}
+
 int main(void)
 {
     test_choice_and_ride();
@@ -719,6 +792,7 @@ int main(void)
     test_reentrant_start_preserves_owner();
     test_live_failed_service_start_retains_close_path();
     test_failed_runtime_keeps_open_recorder_services();
+    test_unresolved_owner_survives_startup_failures();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }
