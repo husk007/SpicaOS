@@ -216,6 +216,16 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline archive resource bounds (2026-10-27): the external member checker
+now fails before unpacking when a bundle exceeds 64 MiB compressed,
+64 MiB for a regular member, 256 MiB aggregate regular payload, 20,000
+members, or includes a directory carrying file payload. Six deterministic
+actual-parser regressions passed locally; a real minimal Git archive passed.
+The six checks are included in root `make check` but the full private
+checkout and linked record/GPX/storage tests have **not** run. The source
+bundle limits are host-side only, not ARM/device evidence. WP-1-02 remains
+PARTIAL; continue with real-source host integration when available.
+
 Archive member safety preflight (2026-10-27): the offline WP-1-02
 bundle runner now checks the complete tar member layout with an external
 Python host-only parser before extraction. It refuses symlink/hardlink entries,
