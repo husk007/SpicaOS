@@ -224,11 +224,18 @@ regular-file, size-bounded (64 MiB) snapshot, then hashes, checks the Git
 commit, validates member layout and extracts ONLY that snapshot. A new
 deterministic tar-shim fixture swaps the original pathname at extraction;
 it must still extract the validated first commit, and reject oversized
-copies without running tests. A local isolated real-Git/POSIX harness
-reproduced the old runner's wrong-source extraction (expected failure)
-and passed the snapshot, swap, checksum and size-limit scenarios. This
-is not execution of the in-repository full fixture or any linked
-record/SpicaBike suite. Full `make check`, real-source integration
+copies without running tests. An initial isolated real-Git/POSIX harness reproduced the old runner's
+wrong-source extraction (expected failure) and passed the snapshot,
+swap, checksum and size-limit scenarios. Follow-up validation ran the
+exact Git-blob-matching committed
+`tests/test_verify_wp_1_02_offline_bundle.sh` (PASS) against the exact
+candidate runner, exporter, host verifier, Git-header reader and
+archive checker, each independently matched to its GitHub blob SHA.
+The fixture exercised normal hand-off, simulated integration failure,
+source mutation, checksum tampering, wrong commit, extraction-time swap
+and oversized input. Bash syntax and Python syntax checks also passed.
+These are actual offline hand-off fixture tests with synthetic Make
+targets, NOT the real linked record/SpicaBike suites. Full `make check`, real-source integration
 and ARM cross-build remain NOT RUN (private checkout unavailable through
 container DNS); Actions omitted (quota). GT-I5700/microSD/power-loss and
 install/recovery evidence remain MANUAL. WP-1-02 stays PARTIAL; next:
