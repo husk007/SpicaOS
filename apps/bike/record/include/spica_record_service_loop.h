@@ -31,9 +31,10 @@ typedef struct {
  * returns UNAVAILABLE with no changes to the existing loop, recorder or
  * services. A stopped loop may be started again after explicit close.
  * Starts the supplied services, not the ride recorder. The guarded stop
- * refuses to tear down services while runtime is RECORDING: the caller must
- * explicitly finish or interrupt the ride first, including after a sticky
- * service fault. Stop never closes, repairs, publishes or discards a journal.
+ * refuses service teardown while runtime is RECORDING, the owner is ACTIVE,
+ * or the recorder is still open even after runtime FAILED. The caller must
+ * explicitly inspect/close the journal before shutdown; FAILED does not
+ * authorize a retry. Stop never closes, repairs, publishes or discards it.
  * A first-frame failure when a ride is already RECORDING returns the
  * display error but leaves started=true, faulted=true and services running
  * for an explicit one-shot journal interruption. If service startup itself
@@ -66,10 +67,11 @@ spica_result_t spica_record_service_loop_step(
 spica_result_t spica_record_service_loop_interrupt(
     spica_record_service_loop_t *loop);
 
-/* Returns UNAVAILABLE without side effects while the journal is live;
- * OK after stopping running services (or releasing a start-failure latch
- * whose adapters already rolled back), NOT_STARTED if already stopped,
- * INVALID for invalid input. A FAILED runtime requires manual inspection. */
+/* Returns UNAVAILABLE without side effects while runtime is RECORDING,
+ * owner is ACTIVE, or recorder.open is true (including FAILED runtime).
+ * OK after stopping services or releasing a rolled-back start latch;
+ * NOT_STARTED if already stopped, INVALID for invalid input. A FAILED
+ * runtime with live evidence requires external inspection and closure. */
 spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop);
 
 #endif
