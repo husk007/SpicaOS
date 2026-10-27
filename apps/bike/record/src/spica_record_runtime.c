@@ -153,7 +153,11 @@ static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
 {
     bool terminal = runtime->owner.state == SPICA_OWNER_COMPLETE ||
                     runtime->owner.state == SPICA_OWNER_INTERRUPTED;
-    if (result.code == SPICA_ERR_IO ||
+    /* END/UNAVAILABLE/NOT_STARTED are not valid results from a live
+     * owner, even while it still reports ACTIVE. Do not treat these as
+     * queue exhaustion or permission to dispatch another journal action. */
+    if ((result.code != SPICA_OK && result.code != SPICA_ERR_AGAIN &&
+         result.code != SPICA_ERR_INVALID) ||
         storage_fault(result) ||
         runtime->owner.state == SPICA_OWNER_FAILED ||
         /* A delegated operation cannot silently reset ownership. A benign
