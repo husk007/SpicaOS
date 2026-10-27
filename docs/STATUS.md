@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Low-level journal descriptor consensus (2026-10-27, WP-1-02):
+the runtime now checks both recorder state flags and the underlying SRL1
+storage handle. An ACTIVE owner must hold nonnegative journal fd/dirfd and
+must not report a storage-log failure; COMPLETE/INTERRUPTED require fd/dirfd
+to be -1 and a healthy, closed log. Contradictions before dispatch fail
+closed with IO and unknown durability without delegating a storage action;
+post-dispatch inconsistencies also latch FAILED. The same gate protects
+read-only metrics/published snapshots. The in-repository mock test now
+models opening/closing the inner log and adds missing fd/dirfd and
+log-failure regressions across startup, six event entrypoints, terminal
+events and telemetry; the committed test was NOT RUN on the complete
+repository in this environment. An independent nine-negative-case C99
+predicate model reproduced prior acceptance and passed GCC, Clang,
+Clang ASan, Clang UBSan and Clang static analysis; it is not linked-module
+evidence. Full record unit/integration, root make check, ARM cross-build
+and physical GT-I5700/microSD power-loss/recovery are NOT RUN; device
+acceptance remains MANUAL. GitHub Actions intentionally skipped (quota).
+WP-1-02 remains PARTIAL; next: full trusted-source host tests and fixes.
+
 Recorder runtime lifecycle consistency (2026-10-27, WP-1-02):
 successful startup and live dispatch now require the GPX writer's state
 to match its owner. RECORDING requires ACTIVE, open, unfinished and healthy;
