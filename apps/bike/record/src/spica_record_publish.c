@@ -281,7 +281,28 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
         r = status(SPICA_STORE_BUSY, 0); goto done;
     }
     if (linkat(dirfd, pending, dirfd, gpx_name, 0) < 0) {
-        r = spica_store_from_errno(errno); goto done;
+        /* A failed syscall does not prove that the destination name was
+         * never installed (e.g. a post-link I/O failure). Inspect the
+         * destination against the fsynced pending inode before cleanup. */
+        int link_errno = errno;
+        struct stat observed;
+        if (fstatat(dirfd, gpx_name, &observed, AT_SYMLINK_NOFOLLOW) == 0) {
+            if (S_ISREG(observed.st_mode) &&
+                observed.st_dev == staged.st_dev &&
+                observed.st_ino == staged.st_ino) {
+                linked = true;
+                r = status(SPICA_STORE_DURABILITY_UNKNOWN, link_errno);
+            } else {
+                r = spica_store_from_errno(link_errno);
+            }
+        } else if (errno == ENOENT) {
+            r = spica_store_from_errno(link_errno);
+        } else {
+            /* Even inspection failed. Keep pending evidence; no blind retry. */
+            linked = true;
+            r = status(SPICA_STORE_DURABILITY_UNKNOWN, link_errno);
+        }
+        goto done;
     }
     linked = true;
     if (fsync(dirfd) < 0) {

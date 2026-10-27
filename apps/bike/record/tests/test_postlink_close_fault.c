@@ -18,13 +18,27 @@ static unsigned fail_close_number;
 static unsigned closes_since_link;
 static bool linked;
 static bool injected;
+static bool fault_before_link;
+static bool fault_after_link;
+static bool link_fault_injected;
 
 int __real_linkat(int olddirfd, const char *oldpath,
                   int newdirfd, const char *newpath, int flags);
 int __wrap_linkat(int olddirfd, const char *oldpath,
                   int newdirfd, const char *newpath, int flags)
 {
-    int rc = __real_linkat(olddirfd, oldpath, newdirfd, newpath, flags);
+    int rc;
+    if (fault_before_link) {
+        link_fault_injected = true;
+        errno = EIO;
+        return -1;
+    }
+    rc = __real_linkat(olddirfd, oldpath, newdirfd, newpath, flags);
+    if (rc == 0 && fault_after_link) {
+        link_fault_injected = true;
+        errno = EIO;
+        return -1;
+    }
     if (rc == 0 && fail_close_number != 0u) linked = true;
     return rc;
 }
@@ -56,6 +70,20 @@ static void disarm(void)
 {
     fail_close_number = 0u;
     linked = false;
+}
+
+static void arm_link_fault(bool after_success)
+{
+    assert(!fault_before_link && !fault_after_link);
+    fault_before_link = !after_success;
+    fault_after_link = after_success;
+    link_fault_injected = false;
+}
+
+static void disarm_link_fault(void)
+{
+    fault_before_link = false;
+    fault_after_link = false;
 }
 
 #define HEAD "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" \
@@ -112,6 +140,25 @@ static void check_published(int dirfd, const char *filename,
     struct stat st;
     assert(fstatat(dirfd, filename, &st, AT_SYMLINK_NOFOLLOW) == 0);
     assert(S_ISREG(st.st_mode) && st.st_size > 0);
+    assert(fstatat(dirfd, pending, &st, AT_SYMLINK_NOFOLLOW) < 0);
+    assert(errno == ENOENT);
+}
+
+static void check_ambiguous_name(int dirfd, const char *output,
+                                 const char *pending)
+{
+    struct stat dst, staged;
+    assert(fstatat(dirfd, output, &dst, AT_SYMLINK_NOFOLLOW) == 0);
+    assert(fstatat(dirfd, pending, &staged, AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(dst.st_mode) && S_ISREG(staged.st_mode));
+    assert(dst.st_dev == staged.st_dev && dst.st_ino == staged.st_ino);
+}
+
+static void check_no_name(int dirfd, const char *output, const char *pending)
+{
+    struct stat st;
+    assert(fstatat(dirfd, output, &st, AT_SYMLINK_NOFOLLOW) < 0);
+    assert(errno == ENOENT);
     assert(fstatat(dirfd, pending, &st, AT_SYMLINK_NOFOLLOW) < 0);
     assert(errno == ENOENT);
 }
@@ -178,7 +225,54 @@ int main(void)
                SPICA_STORE_BUSY);
     }
 
+    /* A failed linkat may have created the sidecar. Preserve its
+     * pending inode, surface uncertainty, and prevent a blind retry. */
+    arm_link_fault(true);
+    result = spica_record_summary_save(dirfd, "base.gpx", "ambiguous.summary",
+                                       &publication, &metrics);
+    assert(link_fault_injected);
+    disarm_link_fault();
+    assert(result.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(result.sys_errno == EIO);
+    check_ambiguous_name(dirfd, "ambiguous.summary",
+                         ".ambiguous.summary.pending");
+    assert(spica_record_summary_save(dirfd, "base.gpx", "ambiguous.summary",
+                                     &publication, &metrics).code ==
+           SPICA_STORE_BUSY);
+
+    /* A link fault before creation is ordinary IO: both output and
+     * exclusively-owned pending name must be absent after cleanup. */
+    arm_link_fault(false);
+    result = spica_record_summary_save(dirfd, "base.gpx", "link-denied.summary",
+                                       &publication, &metrics);
+    assert(link_fault_injected);
+    disarm_link_fault();
+    assert(result.code == SPICA_STORE_IO && result.sys_errno == EIO);
+    check_no_name(dirfd, "link-denied.summary",
+                  ".link-denied.summary.pending");
+
+    /* Repeat both scenarios for GPX. GPX publication resets the returned
+     * metadata on failure, so sidecar tests deliberately come first. */
+    arm_link_fault(true);
+    result = spica_record_publish(dirfd, "ride.srl", "ambiguous.gpx",
+                                  false, &publication);
+    assert(link_fault_injected);
+    disarm_link_fault();
+    assert(result.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(result.sys_errno == EIO);
+    check_ambiguous_name(dirfd, "ambiguous.gpx", ".ambiguous.gpx.pending");
+    assert(spica_record_publish(dirfd, "ride.srl", "ambiguous.gpx",
+                                false, &publication).code == SPICA_STORE_BUSY);
+
+    arm_link_fault(false);
+    result = spica_record_publish(dirfd, "ride.srl", "link-denied.gpx",
+                                  false, &publication);
+    assert(link_fault_injected);
+    disarm_link_fault();
+    assert(result.code == SPICA_STORE_IO && result.sys_errno == EIO);
+    check_no_name(dirfd, "link-denied.gpx", ".link-denied.gpx.pending");
+
     assert(close(dirfd) == 0);
-    puts("GPX/summary post-link close fault: PASS");
+    puts("GPX/summary post-link close and ambiguous-link faults: PASS");
     return 0;
 }

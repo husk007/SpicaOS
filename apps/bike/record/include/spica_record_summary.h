@@ -8,8 +8,9 @@
  * have stopped. A recovered recording has no trustworthy ride-engine metrics:
  * pass NULL, which writes explicit unavailable values instead of inventing
  * distance/speeds/times from sparse GPX points.
- * Once the sidecar filename is published, a later close failure returns
- * DURABILITY_UNKNOWN (not retry-safe IO); inspect before another attempt. */
+ * An ambiguous link failure or later close error after possible sidecar
+ * publication returns DURABILITY_UNKNOWN (not retry-safe IO); inspect the
+ * sidecar and pending file before another attempt. */
 spica_store_status_t spica_record_summary_save(
     int dirfd, const char *gpx_name, const char *summary_name,
     const spica_record_publish_info_t *publication,

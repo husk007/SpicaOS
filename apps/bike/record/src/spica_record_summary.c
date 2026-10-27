@@ -255,7 +255,27 @@ static spica_store_status_t save_summary(
         r = result(SPICA_STORE_BUSY, 0); goto done;
     }
     if (linkat(dirfd, pending, dirfd, summary_name, 0) < 0) {
-        r = spica_store_from_errno(errno); goto done;
+        /* A reported link failure may follow successful name creation.
+         * Keep our pending inode and require inspection when the output
+         * already aliases it or the destination cannot be inspected. */
+        int link_errno = errno;
+        struct stat observed;
+        if (fstatat(dirfd, summary_name, &observed, AT_SYMLINK_NOFOLLOW) == 0) {
+            if (S_ISREG(observed.st_mode) &&
+                observed.st_dev == staged.st_dev &&
+                observed.st_ino == staged.st_ino) {
+                linked = true;
+                r = result(SPICA_STORE_DURABILITY_UNKNOWN, link_errno);
+            } else {
+                r = spica_store_from_errno(link_errno);
+            }
+        } else if (errno == ENOENT) {
+            r = spica_store_from_errno(link_errno);
+        } else {
+            linked = true;
+            r = result(SPICA_STORE_DURABILITY_UNKNOWN, link_errno);
+        }
+        goto done;
     }
     linked = true;
     if (fsync(dirfd) < 0) {
