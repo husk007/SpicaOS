@@ -222,7 +222,10 @@ Python host-only parser before extraction. It refuses symlink/hardlink entries,
 special files, traversal/outside-root paths, Git metadata, duplicate names and
 file-as-parent collisions; basename+SHA-256+embedded Git commit validation is
 unchanged. A hermetic 12-case suite includes a genuine Git archive with a
-tracked symlink. The Python suite passed locally; repository make check and
+tracked symlink. The Python suite passed locally; two isolated end-to-end smoke cases of
+the exact checked-in runner and checker using genuine Git archives and a
+mock verifier also passed (valid bundle, Git-tracked escaping symlink refused
+before evidence allocation). Repository make check and
 linked GPX/record/storage execution remain NOT RUN because a full private
 checkout is unavailable in the DNS-blocked test container. No CI/ARM/physical
 device evidence is implied. WP-1-02 remains PARTIAL.

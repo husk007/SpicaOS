@@ -2642,7 +2642,10 @@ without creating an evidence run. Existing archive integrity checks remain.
 
 **Actually executed:** 12 standalone Python 3 host regression tests PASS,
 including genuine local Git archive accept/reject cases, and Python syntax
-parsing PASS. The available GitHub tree was checked for symlinks (none).
+parsing PASS. Two additional isolated end-to-end smoke cases PASS with
+byte-identical checked-in runner/checker, a real local Git archive and a
+mocked host verifier (valid bundle accepted, tracked symlink refused before
+allocating evidence). Bash syntax of the checked-in runner PASS. The available GitHub tree was checked for symlinks (none).
 **Not executed:** repository root `make check`, in-repo shell hand-off
 fixture, linked C recorder/GPX/storage integration, ARM cross-build, physical
 GT-I5700/microSD or install/recovery checks. The container cannot resolve
