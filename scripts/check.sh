@@ -36,6 +36,7 @@ make -C "$ROOT/apps/bike/gpx" test
 bash "$ROOT/tests/test_record_make_cleanup.sh"
 bash "$ROOT/tests/test_export_wp_1_02_source_bundle.sh"
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_check_wp_1_02_archive.py"
+PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_resource_limits.py"
 bash "$ROOT/tests/test_verify_wp_1_02_offline_bundle.sh"
 make -C "$ROOT/apps/bike/record" test
 PYTHONDONTWRITEBYTECODE=1 python3 "$ROOT/tests/test_gpx_journal.py"

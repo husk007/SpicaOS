@@ -4,14 +4,30 @@
 No files are extracted by this script. It rejects entries that could write
 outside the intended source directory or cause extraction-time surprises.
 """
+import os
 import sys
 import tarfile
 
+# Host-only guardrails for a small source repository. These are intentionally
+# much larger than the present SpicaOS source tree, yet bound disk exhaustion
+# from truncated, accidental or self-consistently rehashed hostile bundles.
+MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
+MAX_MEMBER_BYTES = 64 * 1024 * 1024
+MAX_UNPACKED_BYTES = 256 * 1024 * 1024
+MAX_MEMBERS = 20000
+
 
 def validate(path):
+    if os.stat(path).st_size > MAX_ARCHIVE_BYTES:
+        raise ValueError("compressed source archive exceeds size limit")
     seen = {}
+    total = 0
+    count = 0
     with tarfile.open(path, mode="r:gz") as archive:
         for item in archive:
+            count += 1
+            if count > MAX_MEMBERS:
+                raise ValueError("too many source archive members")
             name = item.name.rstrip("/")
             parts = name.split("/")
             if not parts or parts[0] != "SpicaOS" or any(
@@ -24,6 +40,14 @@ def validate(path):
                 raise ValueError("Git metadata path in archive: {!r}".format(name))
             if not (item.isfile() or item.isdir()):
                 raise ValueError("nonregular archive entry: {!r}".format(name))
+            if item.isdir() and item.size:
+                raise ValueError("directory with unexpected payload: {!r}".format(name))
+            if item.isfile():
+                if item.size > MAX_MEMBER_BYTES:
+                    raise ValueError("oversized source archive member: {!r}".format(name))
+                total += item.size
+                if total > MAX_UNPACKED_BYTES:
+                    raise ValueError("unpacked source archive exceeds size limit")
             if name in seen:
                 raise ValueError("duplicate archive entry: {!r}".format(name))
             seen[name] = "directory" if item.isdir() else "file"

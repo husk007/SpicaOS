@@ -2652,3 +2652,29 @@ GT-I5700/microSD or install/recovery checks. The container cannot resolve
 github.com for a complete private checkout; Actions skipped (quota).
 Next: execute the full host test suite from a complete, verified source bundle
 and repair failures; physical evidence remains MANUAL.
+
+## WP-1-02 — Offline source archive resource limits (2026-10-27)
+
+Status: **PARTIAL**. The host-only archive member validator now rejects
+source bundles larger than 64 MiB compressed, regular members larger than
+64 MiB, a cumulative regular-file payload above 256 MiB, more than 20,000
+entries, and directories with nonzero payload. These deliberately generous
+limits protect the offline verification host from accidental or malicious
+resource exhaustion **before extraction**. The existing path/link/duplicate
+checks remain in place; no device-specific assumptions were added.
+
+**Actually executed:** six new, deterministic tests using the actual Python
+validator and real tar.gz fixtures PASS (compressed, per-member, aggregate,
+entry-count and directory-payload rejection plus a valid boundary case).
+A separate local Git-archive smoke check passed, as did Python compilation.
+The exact modified validator and new test fixture were SHA-matched to the
+GitHub blobs before commit. Root `make check` and the existing 12 archive
+regressions were not run in the complete private checkout, which cannot be
+fetched into the container (DNS). The new six tests are wired into root
+`make check` but execution in the target repository is still pending.
+
+**Not executed:** actual recorder/GPX/storage/SpicaBike linked suites,
+ARM cross-build, physical GT-I5700/microSD power-loss or installation/recovery.
+GitHub Actions remain intentionally unused (quota). Next agent-actionable
+step: run the real host integration suite from a verified complete source
+snapshot, diagnose failures and reassess WP-1-02 repository DoD.
