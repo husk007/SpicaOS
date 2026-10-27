@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Read-only GPX probe short-read classification (2026-10-27): an unexpected
+`read()` EOF while consuming the initially `fstat`-bounded journal could
+inherit a stale `errno` (e.g. ENOSPC or ENOENT) and misreport a missing file
+or exhausted storage rather than a changed/truncated source. The bounded
+read helper now sets EIO on premature EOF, while preserving genuine read
+errors and EINTR retry. Two deterministic GNU-linker `--wrap=read` regressions
+cover header/payload EOF with unrelated stale errno; output is cleared and
+no journal mutation occurs. Isolated GCC/Clang control-flow tests pass;
+full linked source `make test`, `integration`, root `make check`, and ARM
+cross-build remain NOT RUN without a complete checkout. Physical GT-I5700
+and microSD durability evidence remain MANUAL. WP-1-02 stays PARTIAL.
+
 Archive provenance pipefail fix (2026-10-27): the former
 `gzip -dc | git get-tar-commit-id` command in both source exporter and
 offline verifier returned exit 141 (SIGPIPE) for valid large Git archives:

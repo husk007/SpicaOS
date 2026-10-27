@@ -206,7 +206,13 @@ static bool read_exact(int fd, unsigned char *out, size_t n)
     while (n) {
         ssize_t got = read(fd, out, n);
         if (got < 0 && errno == EINTR) continue;
-        if (got <= 0) return false;
+        if (got == 0) {
+            /* EOF before the stat-verified length is I/O failure. read(2)
+             * does not set errno on EOF: never reuse a stale ENOENT/ENOSPC. */
+            errno = EIO;
+            return false;
+        }
+        if (got < 0) return false;
         out += (size_t)got;
         n -= (size_t)got;
     }
