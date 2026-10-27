@@ -216,6 +216,25 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Post-publication metadata consensus (2026-10-27): a reported successful
+recovered GPX publication could previously return BUSY if the returned
+source/finished/recovered metadata contradicted the last verified snapshot,
+even though the GPX output name might already have been linked. Likewise,
+normal ride stop previously returned INVALID with an apparently OK storage
+result after a publisher metadata mismatch. Both terminal paths now report
+inspection-required failure: recovery returns SPICA_STORE_DURABILITY_UNKNOWN;
+the ride owner fails with SPICA_ERR_IO and that same storage code. No summary
+is written and no automatic retry is allowed. The two existing stub fixtures
+now cover these mismatches and no-retry behavior. An exact Git-blob-matching
+recovery source built with contract stubs passed 7 host scenarios on GCC and
+Clang, separate ASan and UBSan, plus Clang static analysis; the old BUSY
+classification failed the new local assertion. This is only partial host
+evidence: in-repository linked tests, full make check, ARM cross-build and
+physical GT-I5700/microSD acceptance were NOT RUN. Actions skipped (quota).
+WP-1-02 stays PARTIAL; next: execute actual linked host suites from a full
+checkout, address failures and reassess DoD. Hardware evidence remains MANUAL.
+
+
 Read-only GPX probe short-read classification (2026-10-27): an unexpected
 `read()` EOF while consuming the initially `fstat`-bounded journal could
 inherit a stale `errno` (e.g. ENOSPC or ENOENT) and misreport a missing file
