@@ -59,7 +59,7 @@ class PublicationUncertain(JournalError):
 def _unknown_publication() -> PublicationUncertain:
     return PublicationUncertain(
         "GPX publication outcome unknown after link; inspect output and "
-        "pending file before retry")
+        "any pending file before retry")
 
 
 def fnv1a(data: bytes) -> int:
@@ -232,12 +232,13 @@ def publish_new(path: Path, content: bytes,
     Refuse to link a pending name replaced after its descriptor was opened.
     This is a conservative check, not protection against an untrusted parent
     directory's adversarial check-to-link race. A post-link I/O failure
-    reports uncertain publication rather than an apparently safe retry.
+    preserves pending evidence and reports an uncertain outcome.
     """
     parent = path.parent
     temp: str | None = None
     owned = None
     linked = False
+    preserve_pending = False
     try:
         try:
             with tempfile.NamedTemporaryFile(dir=parent, prefix=".spica-gpx-", delete=False) as out:
@@ -265,12 +266,15 @@ def publish_new(path: Path, content: bytes,
                 except FileNotFoundError:
                     pass
                 except OSError:
+                    # Keep staging if destination inspection itself is uncertain.
+                    preserve_pending = True
                     raise _unknown_publication() from exc
                 else:
                     if (stat.S_ISREG(published.st_mode) and
                             (published.st_dev, published.st_ino) ==
                             (staged.st_dev, staged.st_ino)):
                         linked = True
+                        preserve_pending = True
                         raise _unknown_publication() from exc
                 raise
             linked = True
@@ -283,10 +287,13 @@ def publish_new(path: Path, content: bytes,
             # A name may already be visible even if its directory fsync or
             # close failed. Do not imply that a new export can be retried.
             if linked:
+                preserve_pending = True
                 raise _unknown_publication() from exc
             raise
     finally:
-        if temp is not None and owned is not None:
+        # Preserve the fsynced staging inode when publication is uncertain.
+        # Confirmed success still removes staging and syncs the directory.
+        if temp is not None and owned is not None and not preserve_pending:
             try:
                 current = os.stat(temp, follow_symlinks=False)
             except FileNotFoundError:

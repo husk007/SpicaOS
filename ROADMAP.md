@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host GPX pending evidence on uncertain publication (2026-10-27):
+the host-only SRL1 exporter now retains its fsynced pending GPX when a
+reported link failure may have installed the destination, destination
+inspection is itself uncertain, or directory sync fails after link.
+Confirmed pre-link failures and normal two-sync success still clean
+owned pending names. Host fault fixtures now assert the pending inode is
+retained, including an unreadable destination lookup. A standalone
+six-case Python/POSIX copy-out harness passed; committed repository tests,
+linked C integration and full make check were NOT RUN without the
+private checkout (github.com DNS). Actions skipped (quota); ARM and
+GT-I5700/microSD evidence remain MANUAL. WP-1-02 stays PARTIAL.
+
+
 Ambiguous hardlink publication safeguard (2026-10-27): both the GPX
 publisher and versioned ride-summary publisher now inspect their destination
 after `linkat` reports failure. If the destination aliases the staged inode,
