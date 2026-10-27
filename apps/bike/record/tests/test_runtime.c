@@ -33,8 +33,12 @@ static spica_owner_result_t owned(spica_result_t code)
 static spica_owner_result_t start_owned(spica_ride_owner_t *owner)
 {
     spica_owner_result_t result = owned(next_owner_code);
-    if (next_owner_code == SPICA_OK && !bad_start_owner)
+    if (next_owner_code == SPICA_OK && !bad_start_owner) {
         owner->state = SPICA_OWNER_ACTIVE;
+        owner->recorder.open = true; /* Mock successful journal creation. */
+        owner->recorder.finished = false;
+        owner->recorder.failed = false;
+    }
     if (bad_start_storage) {
         result.storage.code = SPICA_STORE_DURABILITY_UNKNOWN;
         result.storage.sys_errno = 5;
@@ -55,7 +59,15 @@ static spica_owner_result_t event_result(spica_ride_owner_t *owner,
 {
     assert(owner && owner->state == SPICA_OWNER_ACTIVE);
     spica_owner_result_t result;
-    if (next_owner_code == SPICA_OK) owner->state = successful_state;
+    if (next_owner_code == SPICA_OK) {
+        owner->state = successful_state;
+        if (successful_state == SPICA_OWNER_COMPLETE ||
+            successful_state == SPICA_OWNER_INTERRUPTED) {
+            /* A real terminal owner closes the journal before returning. */
+            owner->recorder.open = false;
+            owner->recorder.finished = successful_state == SPICA_OWNER_COMPLETE;
+        }
+    }
     if (next_owner_code == SPICA_ERR_IO || force_failed_owner)
         owner->state = SPICA_OWNER_FAILED;
     if (override_event_state) owner->state = forced_event_state;
@@ -833,6 +845,18 @@ static void metrics_snapshot_contract(void)
     assert(memcmp(&r, &copy, sizeof(r)) == 0); /* Observer only. */
     assert(s.metrics.distance_m == 123.4 && s.metrics.gps_fresh);
     assert(s.full_trip_metrics && !s.published);
+    /* A live owner with no open journal, a failed writer or an already
+     * finalized file must not produce a healthy telemetry snapshot. */
+    r.owner.recorder.open = false;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    assert(!s.published && s.metrics.distance_m == 0.0);
+    r.owner.recorder.open = true;
+    r.owner.recorder.failed = true;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    r.owner.recorder.failed = false;
+    r.owner.recorder.finished = true;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    r.owner.recorder.finished = false;
     r.owner.ride.metrics.state = SPICA_RIDE_PAUSED;
     assert(spica_record_runtime_metrics_snapshot(&r, &s));
     assert(s.metrics.state == SPICA_RIDE_PAUSED && !s.published);
@@ -844,6 +868,18 @@ static void metrics_snapshot_contract(void)
     r.owner.ride.metrics.state = SPICA_RIDE_STOPPED; /* Mock owner STOP. */
     assert(spica_record_runtime_metrics_snapshot(&r, &s));
     assert(s.published && s.full_trip_metrics && s.metrics.distance_m == 123.4);
+    /* COMPLETE must be consistent with a finished, closed, healthy writer.
+     * Never claim the summary is published while the handle remains open. */
+    r.owner.recorder.open = true;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
+    r.owner.recorder.open = false;
+    r.owner.recorder.finished = false;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
+    r.owner.recorder.finished = true;
+    r.owner.recorder.failed = true;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
+    r.owner.recorder.failed = false;
+    assert(spica_record_runtime_metrics_snapshot(&r, &s) && s.published);
     r.owner.ride.metrics.state = SPICA_RIDE_RECORDING;
     assert(!spica_record_runtime_metrics_snapshot(&r, &s));
     r.state = SPICA_RUNTIME_FAILED;

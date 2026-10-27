@@ -2913,3 +2913,28 @@ The container cannot resolve github.com to obtain the complete private
 checkout. GitHub Actions intentionally not run (quota). Physical evidence
 remains MANUAL. Next agent-actionable WP-1-02 work: run and repair the
 actual all-real-source host suites on an accessible complete checkout.
+
+## WP-1-02 — Recorder-lifecycle consistency of the read-only metrics snapshot (2026-10-27)
+
+Status: **PARTIAL**. A RECORDING/ACTIVE runtime was previously able to
+advertise live odometry even with a closed, failed or already finished GPX
+writer. Likewise COMPLETE/COMPLETE with stopped ride metrics could advertise
+`published=true` while the recorder remained open, unfinalized or failed.
+The device-neutral copy-out observer now requires a live open/unfinished/
+healthy recorder, or a complete closed/finished/healthy recorder. Rejected
+snapshots clear the output; no journal mutation, retries or hardware paths
+were introduced. Existing mocked owner startup/stop/interrupt transitions
+were updated to model the recorder handle lifecycle, and six deterministic
+failure checks were added to the in-repository runtime fixture.
+
+**Executed:** standalone 12-case C99 contract-equivalent harness (not linked
+repository sources): GCC C99 PASS, Clang C99 PASS, Clang AddressSanitizer
+PASS, Clang UndefinedBehaviorSanitizer PASS and Clang static analysis PASS.
+Reverting the new guard in this standalone harness triggered the expected
+assertion failure. **Not executed:** modified in-repository runtime fixture,
+record-package test/integration, root `make check`, ARM cross-build and
+physical GT-I5700/microSD or power-loss tests. Private source checkout
+remains inaccessible to the isolated host due to github.com DNS; GitHub
+Actions intentionally skipped because the quota is exhausted. No device or
+destructive operation occurred. Next: run real linked host suites from a
+complete trusted snapshot, fix any failures and reassess WP-1-02 DoD.

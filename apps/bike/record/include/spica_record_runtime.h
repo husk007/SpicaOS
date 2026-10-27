@@ -31,7 +31,10 @@ void spica_record_runtime_init(spica_record_runtime_t *runtime);
  * ride. These are in-memory measurements, NOT storage durability evidence.
  * After continuation full_trip_metrics is false: earlier odometry is UNKNOWN.
  * False clears the output and forbids reuse of metrics from failed/recovered/
- * interrupted or internally inconsistent runtime states. */
+ * interrupted or internally inconsistent runtime states. A live snapshot
+ * requires an open, unfinished, healthy recorder; a published COMPLETE
+ * snapshot requires a finished, closed, healthy recorder. No filesystem
+ * operation or device durability claim is made by this observer. */
 typedef struct {
     spica_ride_metrics_t metrics;
     bool full_trip_metrics;

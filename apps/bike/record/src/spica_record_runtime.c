@@ -70,6 +70,16 @@ bool spica_record_runtime_metrics_snapshot(
                runtime->owner.state != SPICA_OWNER_ACTIVE) {
         return false;
     }
+    /* A public state alone cannot prove journal liveness or publication.
+     * A live ride needs its unfinished open writer; a completed ride needs
+     * its finished, closed writer. Never hand out odometry from an internally
+     * contradictory or failed recorder as a healthy dashboard snapshot. */
+    if (runtime->owner.recorder.failed ||
+        (complete ? (runtime->owner.recorder.open ||
+                     !runtime->owner.recorder.finished) :
+                    (!runtime->owner.recorder.open ||
+                     runtime->owner.recorder.finished)))
+        return false;
     metrics = &runtime->owner.ride.metrics;
     if (complete ? metrics->state != SPICA_RIDE_STOPPED :
                    (metrics->state != SPICA_RIDE_RECORDING &&
