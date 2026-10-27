@@ -14,20 +14,27 @@ static spica_owner_result_t invalid_owner(void)
     return r;
 }
 
-/* Match the recorder to the logical owner, not just to the public runtime.
- * A stale OPEN/FAILED/FINISHED flag must never authorize another write.
- * Terminal owners must have released their descriptor. This is in-memory
- * consistency, NOT proof that the microSD has persisted the journal. */
+/* Match logical owner, recorder flags, and the actual storage handle.
+ * An outer OPEN flag cannot authorize writes with a missing/failed journal;
+ * a terminal owner cannot claim a released writer while its handle remains.
+ * These are in-memory checks, NOT proof of microSD persistence. */
 static bool recorder_matches_owner(const spica_ride_owner_t *owner)
 {
-    if (owner->recorder.failed) return false;
+    if (owner->recorder.failed || owner->recorder.journal.failed)
+        return false;
     switch (owner->state) {
     case SPICA_OWNER_ACTIVE:
-        return owner->recorder.open && !owner->recorder.finished;
+        return owner->recorder.open && !owner->recorder.finished &&
+               owner->recorder.journal.fd >= 0 &&
+               owner->recorder.journal.dirfd >= 0;
     case SPICA_OWNER_COMPLETE:
-        return !owner->recorder.open && owner->recorder.finished;
+        return !owner->recorder.open && owner->recorder.finished &&
+               owner->recorder.journal.fd == -1 &&
+               owner->recorder.journal.dirfd == -1;
     case SPICA_OWNER_INTERRUPTED:
-        return !owner->recorder.open && !owner->recorder.finished;
+        return !owner->recorder.open && !owner->recorder.finished &&
+               owner->recorder.journal.fd == -1 &&
+               owner->recorder.journal.dirfd == -1;
     default:
         return false;
     }
