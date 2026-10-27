@@ -39,6 +39,27 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Offline tar directory-suffix type mismatch (2026-10-27, WP-1-02):
+the archived-source guard previously accepted a regular type-0 tar
+member named with a trailing slash. Python tarfile classified it as a
+file, but GNU tar interpreted the trailing slash as directory syntax
+and failed extraction after creating a directory. The guard now rejects
+any regular-file member ending in a slash, without changing valid Git
+source archives or genuine directory entries. Both single and repeated
+trailing-slash cases have deterministic regression coverage. For this
+change, exact GitHub blob source and fixture were reconstructed locally;
+the old code passed its original 16/16 tests but failed the new
+regression as expected. The revised exact-file suite passed 17/17;
+Python syntax compilation passed; malformed GNU tar extraction exited
+2 as expected. No complete repository checkout was available in the
+container (github.com DNS failure), so linked GPX/storage/SpicaBike C
+integration, root `make check` and ARM cross-build are NOT RUN.
+Actions deliberately not invoked due to exhausted quota. Physical
+GT-I5700, microSD power-loss and install/recovery evidence is MANUAL.
+WP-1-02 stays PARTIAL; next: run full-source host suites and repair
+any regressions.
+
+
 Recorder control clock-order guard (2026-10-27, WP-1-02):
 the last accepted GPS point may be later than the last file checkpoint.
 Checkpoint and finish now reject earlier monotonic timestamps before any
