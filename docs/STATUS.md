@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Failed-runtime open-journal teardown guard (2026-10-27, WP-1-02):
+a delegated event can latch the public runtime FAILED while leaving the
+underlying ride owner ACTIVE and its journal descriptor open. The service
+loop no longer treats a non-RECORDING runtime alone as permission to stop
+adapters: it also checks owner ACTIVE and recorder.open independently.
+A mocked service-loop regression covers contradictory FAILED/ACTIVE/open
+state, the separate still-open check, and an inconsistent COMPLETE/ACTIVE
+state. The old predicate failed an independent C99 regression as expected;
+the corrected isolated contract passed GCC, Clang, ASan, UBSan and Clang
+static analysis. This is **not** execution of the committed in-repository
+service-loop test or actual linked GPX/storage integration. Complete
+checkout make test, make integration, make check and ARM cross-build remain
+NOT RUN (github.com DNS). GitHub Actions intentionally skipped due to
+exhausted quota; GT-I5700/microSD durability and safe manual closure are
+not verified. No automatic retry, flash, journal delete or mutation was
+added. WP-1-02 stays PARTIAL. Next: trusted complete-source host integration
+and regression fixes; physical acceptance remains MANUAL.
+
+
 Active-owner unexpected result normalization (2026-10-27, WP-1-02):
 the runtime now rejects END, UNAVAILABLE and NOT_STARTED returned by a
 delegated live operation even when the owner still claims ACTIVE and the

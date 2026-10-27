@@ -659,6 +659,50 @@ static void test_live_failed_service_start_retains_close_path(void)
     assert(service_stops == 1u);
 }
 
+/* An apparent terminal runtime failure does not prove that the writer
+ * closed: mocked delegated failures may leave the owner and fd live. */
+static void test_failed_runtime_keeps_open_recorder_services(void)
+{
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_RECORDING;
+    flow.runtime.owner.state = SPICA_OWNER_ACTIVE;
+    flow.runtime.owner.recorder.open = true;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    gps_ready = true;
+    runtime_fail_on_fix = true;
+    next_fix_result = SPICA_ERR_IO;
+    assert(spica_record_service_loop_step(&loop) == SPICA_ERR_IO);
+    assert(loop.faulted && flow.runtime.state == SPICA_RUNTIME_FAILED);
+    assert(flow.runtime.owner.state == SPICA_OWNER_ACTIVE &&
+           flow.runtime.owner.recorder.open);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && service_stops == 0u);
+    /* A FAILED runtime cannot blindly retry the normal interrupt API. */
+    assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+    assert(interruptions == 0u);
+
+    /* The mock simulates independent post-inspection closure. The stop
+     * contract checks BOTH flags; no real journal is modified here. */
+    flow.runtime.owner.state = SPICA_OWNER_FAILED;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(loop.started && service_stops == 0u);
+    flow.runtime.owner.recorder.open = false;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(!loop.started && service_stops == 1u);
+
+    initialize();
+    flow.runtime.state = SPICA_RUNTIME_COMPLETE;
+    flow.runtime.owner.state = SPICA_OWNER_ACTIVE;
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+    assert(service_stops == 0u);
+    flow.runtime.owner.state = SPICA_OWNER_COMPLETE;
+    assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+    assert(service_stops == 1u);
+}
+
 int main(void)
 {
     test_choice_and_ride();
@@ -674,6 +718,7 @@ int main(void)
     test_guarded_service_teardown();
     test_reentrant_start_preserves_owner();
     test_live_failed_service_start_retains_close_path();
+    test_failed_runtime_keeps_open_recorder_services();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }

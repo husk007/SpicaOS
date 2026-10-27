@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Failed-runtime service teardown must preserve an open journal (2026-10-27):
+`spica_record_service_loop_stop` now refuses shutdown not only for runtime
+RECORDING but also for owner ACTIVE or recorder.open even if runtime is
+FAILED after a contradictory event. An in-repo mocked service-loop
+regression covers these independent liveness flags and the normal fully
+closed case; it is committed but NOT RUN without a complete checkout.
+An independently built C99 function-contract reproduction failed the old
+predicate and passed the corrected one on GCC/Clang, Clang ASan, UBSan and
+static analysis. Full linked real-source record integration and root make
+check remain NOT RUN (github.com DNS); Actions skipped (quota). No automatic
+close/retry or phone write. WP stays PARTIAL; next linked host tests and
+repair, physical GT-I5700/microSD evidence MANUAL.
+
+
 Live-owner invalid status fail-closed (2026-10-27): delegated
 tick/fix/pause/resume/stop/interrupt calls returning END, UNAVAILABLE or
 NOT_STARTED with an ACTIVE owner and OK storage now force runtime FAILED/IO

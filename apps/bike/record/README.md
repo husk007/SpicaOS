@@ -598,8 +598,15 @@ unfinished journal; it can then stop the services. A repeated stop returns
 `SPICA_ERR_NOT_STARTED`. Invalid pointers return `SPICA_ERR_INVALID`.
 Startup display failure still rolls back the services started by that failed
 startup; this does not close or finalize the journal. A FAILED recorder
-requires manual file inspection, not blind retry. Mock-service regressions
-exercise normal and faulted shutdown refusal; there is no GT-I5700 binding.
+requires manual file inspection, not blind retry. A FAILED runtime alone is
+not evidence that the journal closed: its owner may remain ACTIVE or its
+recorder may still hold an open fd following an inconsistent delegated
+result. Teardown now checks all three conditions independently and returns
+UNAVAILABLE rather than orphaning a writer. The normal interrupt entrypoint
+does not accept an already FAILED runtime, so an external owner must inspect
+and close the journal before services can stop; no automatic retry or
+mutation is introduced. Mock-service regressions exercise normal and
+faulted shutdown refusal; there is no GT-I5700 binding.
 
 ## Reentrant startup safety for the host service loop (WP-1-02 partial)
 

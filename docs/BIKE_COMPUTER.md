@@ -169,6 +169,11 @@ storage status is OK; only OK, AGAIN and a genuinely rejected INVALID sample
 remain nonterminal. This rule is independent of physical-device evidence. This is
 host-policy behavior, not physical GT-I5700 microSD power-loss evidence.
 
+A terminal FAILED runtime is not proof that an unfinished GPX writer has
+closed. Service shutdown must also refuse an ACTIVE ride owner or any still-open
+recorder, leaving explicit inspection and safe closure to the operator rather
+than silently orphaning journal state.
+
 Initial format: GPX.
 
 Requirements:

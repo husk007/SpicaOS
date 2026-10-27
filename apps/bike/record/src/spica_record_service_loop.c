@@ -270,9 +270,11 @@ spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop)
     if (!loop->started) return SPICA_ERR_NOT_STARTED;
     if (loop->services == NULL || loop->flow == NULL)
         return SPICA_ERR_INVALID;
-    /* Never tear down a service that may still be needed to close a live
-     * journal. The caller must choose stop or explicit interruption first. */
-    if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING)
+    /* A FAILED runtime may still have an ACTIVE owner or an open journal
+     * after an inconsistent delegated result. Do not orphan its services. */
+    if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING ||
+        loop->flow->runtime.owner.state == SPICA_OWNER_ACTIVE ||
+        loop->flow->runtime.owner.recorder.open)
         return SPICA_ERR_UNAVAILABLE;
     if (loop->services_started)
         spica_services_stop_all(loop->services);
