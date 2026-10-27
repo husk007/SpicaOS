@@ -2766,3 +2766,28 @@ still cannot obtain the complete private checkout (github.com DNS/network).
 GitHub Actions intentionally not started due to exhausted quota. Physical
 and destructive evidence remain MANUAL. Next: linked host test execution
 on a complete checkout, repair any failures, then reassess WP-1-02 DoD.
+
+## WP-1-02 — Unexpected live-owner reset cannot masquerade as benign (2026-10-27)
+
+Status: **PARTIAL**. A delegated event returning AGAIN, INVALID, END,
+UNAVAILABLE or NOT_STARTED after unexpectedly resetting an active owner to NEW
+previously left the public runtime RECORDING. A consistency guard now treats
+any post-dispatch owner that is neither ACTIVE nor the operation's expected
+terminal state as an IO failure, latches FAILED and forbids re-dispatch. It
+preserves storage code and errno, and does not alter the journal or device.
+The mock-owner test adds 30 deterministic cases over six events, including
+benign INVALID/INVALID and failed snapshot/no-retry assertions.
+
+**Actually executed:** a separate nine-case C99 control-flow model reproduced
+the previous false-benign result (baseline assertion failed) and passed with
+the changed guard under strict GCC, strict Clang, Clang ASan, UBSan and Clang
+static analysis. This standalone model uses contract-equivalent types, not
+real linked record/ride/GPX/storage C sources; the new in-repository fixture
+was **not executed** in this environment.
+
+**Not executed:** full record-package tests/integration, root `make check`,
+ARM cross-build, GT-I5700, microSD electrical power-loss or install/recovery.
+The container cannot resolve github.com to obtain the complete private
+checkout. GitHub Actions intentionally not run (quota). Physical evidence
+remains MANUAL. Next agent-actionable WP-1-02 work: run and repair the
+actual all-real-source host suites on an accessible complete checkout.

@@ -606,6 +606,67 @@ static void live_storage_failure_contract(void)
     }
 }
 
+/* A delegated event can unexpectedly lose its live owner, yet reply
+ * AGAIN/INVALID/END/etc. with no storage fault. Such replies cannot keep
+ * the runtime RECORDING or authorize another event on an orphaned journal.
+ * This fixture injects an inconsistent mock owner; no phone IO is used. */
+static void lost_owner_benign_result_contract(void)
+{
+    static const spica_result_t benign[] = {
+        SPICA_ERR_AGAIN, SPICA_ERR_INVALID, SPICA_ERR_END,
+        SPICA_ERR_UNAVAILABLE, SPICA_ERR_NOT_STARTED
+    };
+    spica_record_runtime_t runtime;
+    spica_record_metrics_snapshot_t snapshot;
+    spica_owner_result_t result;
+    spica_gps_fix_t fix = {0};
+    unsigned event, code;
+    for (event = 0u; event < 6u; ++event) {
+        for (code = 0u; code < sizeof(benign) / sizeof(benign[0]); ++code) {
+            ready_terminal_runtime(&runtime);
+            next_owner_code = benign[code];
+            override_event_state = true;
+            forced_event_state = SPICA_OWNER_NEW;
+            event_storage_code = benign[code] == SPICA_ERR_INVALID ?
+                                 SPICA_STORE_INVALID : SPICA_STORE_OK;
+            switch (event) {
+                case 0u:
+                    result = spica_record_runtime_tick(&runtime, 2100u);
+                    break;
+                case 1u:
+                    result = spica_record_runtime_fix(&runtime, &fix, 2100u);
+                    break;
+                case 2u:
+                    result = spica_record_runtime_pause(&runtime, 2100u);
+                    break;
+                case 3u:
+                    result = spica_record_runtime_resume(&runtime, 2100u);
+                    break;
+                case 4u:
+                    result = spica_record_runtime_stop(&runtime, 3000u);
+                    break;
+                default:
+                    result = spica_record_runtime_interrupt(&runtime);
+                    break;
+            }
+            assert(result.code == SPICA_ERR_IO);
+            assert(result.storage.code == event_storage_code);
+            assert(result.storage.sys_errno == 0);
+            assert(runtime.owner.state == SPICA_OWNER_NEW);
+            assert(runtime.state == SPICA_RUNTIME_FAILED);
+            assert(!spica_record_runtime_metrics_snapshot(&runtime, &snapshot));
+            assert(spica_record_runtime_tick(&runtime, 2100u).code ==
+                   SPICA_ERR_INVALID); /* Never re-dispatch. */
+            assert(ticks == (event == 0u ? 1u : 0u));
+            assert(fixes == (event == 1u ? 1u : 0u));
+            assert(pauses == (event == 2u ? 1u : 0u));
+            assert(resumes == (event == 3u ? 1u : 0u));
+            assert(stops == (event == 4u ? 1u : 0u));
+            assert(interruptions == (event == 5u ? 1u : 0u));
+        }
+    }
+}
+
 /* A mock owner supplies deterministic metrics; no file or device is read. */
 static void metrics_snapshot_contract(void)
 {
@@ -680,6 +741,7 @@ int main(void)
     terminal_state_consensus();
     ambiguous_start_result_contract();
     live_storage_failure_contract();
+    lost_owner_benign_result_contract();
     metrics_snapshot_contract();
     puts("SpicaBike runtime startup hand-off: PASS (mock dependencies)");
     return 0;
