@@ -222,7 +222,8 @@ with ACTIVE ownership; PAUSE/RESUME reject AGAIN but keep INVALID as a
 harmless invalid-mode response. GPS FIX alone permits benign AGAIN and
 invalid GPS samples. Unexpected outcomes latch FAILED/IO without retries,
 while original storage diagnostics survive. The mocked-owner fixture adds
-ten control cases (eight errors, two invalid-mode no-ops) and two GPS controls. An independent 12-case C99 policy harness reproduced the previous
+ten control cases (eight errors, two invalid-mode no-ops) and two GPS
+controls. An independent 12-case C99 policy harness reproduced the previous
 defect (baseline abort) and passed with GCC, Clang, UBSan and Clang static
 analysis. The committed fixture and linked real-source tests have NOT run
 because the complete private checkout is inaccessible (GitHub DNS);
