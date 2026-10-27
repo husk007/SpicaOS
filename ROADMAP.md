@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Live-owner invalid status fail-closed (2026-10-27): delegated
+tick/fix/pause/resume/stop/interrupt calls returning END, UNAVAILABLE or
+NOT_STARTED with an ACTIVE owner and OK storage now force runtime FAILED/IO
+instead of allowing a retry. An 18-case mocked-owner regression was
+added to the repository. A separate C99 contract reproduction failed with
+the old predicate and passed with the corrected rule on GCC, Clang, UBSan
+and static analysis, but the committed test and full record/GPX/storage
+integration were NOT RUN: the test container cannot clone the private
+source checkout (GitHub DNS). Actions intentionally skipped (quota).
+WP-1-02 remains PARTIAL; next: full trusted source host integration and
+root make check. ARM cross-build and physical GT-I5700/microSD evidence
+remain separate MANUAL work.
+
 Host GPX pending evidence on uncertain publication (2026-10-27):
 the host-only SRL1 exporter now retains its fsynced pending GPX when a
 reported link failure may have installed the destination, destination
