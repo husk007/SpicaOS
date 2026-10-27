@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline bundle tar-member whitelist (2026-10-27): the host archive
+checker previously accepted GNU sparse (type S) and contiguous (type 7)
+entries because Python tarfile.isfile() calls both regular files.
+Only ordinary regular-file (0/NUL) and directory (5) member types are
+now accepted before GNU tar extraction; PAX metadata remains stream-bounded
+and normal Git archives stay valid. Two deterministic actual-parser
+regressions failed against the old checker and pass after the change;
+the complete checked-in structural suite passed 14/14 on the exact
+updated Python source and tests, including a genuine Git archive.
+Python syntax compile passed. This is host tooling evidence only:
+full private-repository make check, linked GPX/storage/SpicaBike
+integration and ARM cross-build were NOT RUN (GitHub DNS restriction).
+Actions skipped (quota); GT-I5700/microSD power-loss and installation
+remain MANUAL. WP-1-02 remains PARTIAL; next is a complete-source
+host integration run and regression repair.
+
 Read-only recorder-lifecycle telemetry contract (2026-10-27): the existing
 ride metrics snapshot now rejects contradictory journal state. RECORDING
 requires an open, unfinished, non-failed recorder; COMPLETE requires a
