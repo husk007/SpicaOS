@@ -42,7 +42,9 @@ trap 'rm -f -- "$TMP"' EXIT
 # Git archive includes only committed paths. A fixed gzip header ensures
 # repeatable source-bundle bytes for a given Git commit.
 git -C "$ROOT" archive --format=tar --prefix=SpicaOS/ "$HEAD_SHA" | gzip -n > "$TMP"
-# Extract only Git\x27s provenance header: a full gzip pipeline gets SIGPIPE\n# when get-tar-commit-id finishes reading the first 1024 tar bytes.\nARCHIVED_SHA="$(bash "$ROOT/scripts/read-git-archive-commit.sh" "$TMP")"
+# Extract only Git's provenance header: a full gzip pipeline gets SIGPIPE
+# when get-tar-commit-id finishes reading the first 1024 tar bytes.
+ARCHIVED_SHA="$(bash "$ROOT/scripts/read-git-archive-commit.sh" "$TMP")"
 if [[ "$ARCHIVED_SHA" != "$HEAD_SHA" ]] ||
    [[ "$(git -C "$ROOT" rev-parse --verify HEAD^{commit})" != "$HEAD_SHA" ]] ||
    ! git -C "$ROOT" diff --quiet HEAD --; then

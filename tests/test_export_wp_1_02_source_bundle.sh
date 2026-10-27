@@ -33,7 +33,8 @@ printf 'ignored generated data\n' > "$REPO/out/generated.bin"
 # Ignored build outputs and private untracked files may not appear in bundle.
 bash "$REPO/scripts/export-wp-1-02-source-bundle.sh" "$TMP/a" > "$TMP/export.log"
 FILE="$TMP/a/SpicaOS-${SHA}.tar.gz"
-[[ -f "$FILE" && -f "$FILE.sha256" ]]\n[[ "$(stat -c %s "$FILE")" -gt 131072 ]]
+[[ -f "$FILE" && -f "$FILE.sha256" ]]
+[[ "$(stat -c %s "$FILE")" -gt 131072 ]]
 (cd "$TMP/a" && sha256sum -c "${FILE##*/}.sha256" > /dev/null)
 [[ "$(bash "$REPO/scripts/read-git-archive-commit.sh" "$FILE")" == "$SHA" ]]
 [[ "$(tar -xzOf "$FILE" SpicaOS/tracked.txt)" == 'tracked v1' ]]

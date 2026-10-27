@@ -38,7 +38,10 @@ if [[ "${EXPECTED_HASH,,}" != "$ACTUAL_HASH" ]]; then
   printf 'Source archive checksum mismatch. No tests were run.\n' >&2
   exit 2
 fi
-# Read a bounded header instead of piping the entire gzip stream into a\n# reader that stops early (SIGPIPE with pipefail for real source archives).\nCHECKER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"\nif ! ARCHIVED_COMMIT="$(bash "$CHECKER_DIR/read-git-archive-commit.sh" "$BUNDLE")" ||
+# Read a bounded header instead of piping the entire gzip stream into a
+# reader that stops early (SIGPIPE with pipefail for real source archives).
+CHECKER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if ! ARCHIVED_COMMIT="$(bash "$CHECKER_DIR/read-git-archive-commit.sh" "$BUNDLE")" ||
    [[ "$ARCHIVED_COMMIT" != "$EXPECTED_COMMIT" ]]; then
   printf 'Archive commit does not match its filename. No tests were run.\n' >&2
   exit 2

@@ -43,7 +43,8 @@ git -C "$REPO" -c user.name=SpicaTest -c user.email=spica@test.invalid commit -q
 SHA="$(git -C "$REPO" rev-parse HEAD)"
 bash "$REPO/scripts/export-wp-1-02-source-bundle.sh" "$TMP/bundles" >/dev/null
 BUNDLE="$TMP/bundles/SpicaOS-$SHA.tar.gz"
-[[ -s "$BUNDLE" && -s "$BUNDLE.sha256" ]]\n[[ "$(stat -c %s "$BUNDLE")" -gt 131072 ]]
+[[ -s "$BUNDLE" && -s "$BUNDLE.sha256" ]]
+[[ "$(stat -c %s "$BUNDLE")" -gt 131072 ]]
 RUNNER="$ROOT/scripts/verify-wp-1-02-offline-bundle.sh"
 bash "$RUNNER" "$BUNDLE" "$TMP/results" > "$TMP/pass.log"
 PASS_DIR="$(sed -n 's/^WP-1-02 offline host suite PASS: //p' "$TMP/pass.log")"
