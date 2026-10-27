@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+GPX journal probe premature EOF (2026-10-27, WP-1-02): `read()` returning
+zero before the initially observed file length is reached has no reliable
+`errno`. Previously the probe could report an unrelated stale ENOENT/ENOSPC
+instead of a read I/O failure. Now the read helper sets EIO for unexpected
+EOF; actual negative read errors and EINTR semantics are unchanged. The
+existing probe fixture has two deterministic wrapped-read cases (header and
+payload), checking IO/EIO and cleared output. In this run an isolated C99
+control-flow model passed 7 scenarios with GCC and Clang + UBSan and Clang
+static analysis. This is NOT execution of the actual repository probe tests.
+The complete private checkout remains inaccessible from the isolated build
+host (GitHub DNS); full `make test`, `make integration`, root `make check` and
+cross-build are NOT RUN. GitHub Actions are intentionally skipped (quota).
+No physical GT-I5700, microSD or installation/recovery test is claimed.
+WP-1-02 remains PARTIAL; next agent scope: execute/fix the real linked host
+suite from a complete trusted source snapshot.
+
 Offline test hand-off correction (2026-10-27, WP-1-02): on a
 genuine large Git archive, the previous full `gzip -dc | git get-tar-commit-id`
 pipeline returned 141 under `pipefail` even with a correct commit ID.

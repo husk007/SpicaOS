@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "spica_record_probe.h"
 #include <assert.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,10 +14,19 @@
 static int snapshot_dirfd = -1;
 static int snapshot_mutation = 0;
 static unsigned snapshot_reads = 0;
+static unsigned forced_eof_after = 0;
+static int forced_eof_errno = 0;
 ssize_t __real_read(int fd, void *buffer, size_t count);
 ssize_t __wrap_read(int fd, void *buffer, size_t count)
 {
-    ssize_t n = __real_read(fd, buffer, count);
+    ssize_t n;
+    if (forced_eof_after && --forced_eof_after == 0u) {
+        /* A short read returns 0 without assigning errno. Keep a stale
+         * unrelated errno to detect accidental reuse by the probe. */
+        errno = forced_eof_errno;
+        return 0;
+    }
+    n = __real_read(fd, buffer, count);
     if (snapshot_mutation && n > 0 && ++snapshot_reads == 2u) {
         int mode = snapshot_mutation;
         snapshot_mutation = 0;
@@ -113,10 +123,27 @@ int main(void)
     int dirfd,fd;
     off_t end;
     spica_record_probe_t info;
+    spica_store_status_t probe_status;
     assert(dir);
     dirfd=open(dir,O_RDONLY|O_DIRECTORY);
     assert(dirfd>=0);
     reset(dirfd);
+    /* EOF before the first header and EOF inside its payload both mean
+     * I/O failure, not unrelated NO_SPACE/MISSING from stale errno. */
+    forced_eof_after = 1u;
+    forced_eof_errno = ENOSPC;
+    memset(&info, 0x5a, sizeof(info));
+    probe_status = spica_record_probe(dirfd, "ride.srl", &info);
+    assert(probe_status.code == SPICA_STORE_IO && probe_status.sys_errno == EIO);
+    assert(forced_eof_after == 0u);
+    assert_empty(&info);
+    forced_eof_after = 2u;
+    forced_eof_errno = ENOENT;
+    memset(&info, 0x5a, sizeof(info));
+    probe_status = spica_record_probe(dirfd, "ride.srl", &info);
+    assert(probe_status.code == SPICA_STORE_IO && probe_status.sys_errno == EIO);
+    assert(forced_eof_after == 0u);
+    assert_empty(&info);
     assert_code(dirfd,SPICA_STORE_OK);
     append(dirfd,"G1P:",P1);
     assert(spica_record_probe(dirfd,"ride.srl",&info).code==SPICA_STORE_OK);
