@@ -37,7 +37,9 @@ spica_store_status_t spica_record_recovery_inspect(
  * failure may leave GPX and/or summary published. Do NOT retry automatically
  * (particularly for DURABILITY_UNKNOWN); inspect disk and pending names.
  * 'publication' is populated if GPX publication completed, even if writing
- * its summary subsequently failed. No on-device startup hook is installed. */
+ * its summary subsequently failed. Contradictory metadata after a reported
+ * successful GPX publication returns DURABILITY_UNKNOWN, not retryable BUSY.
+ * No on-device startup hook is installed. */
 spica_store_status_t spica_record_recovery_publish(
     int dirfd, const char *journal_name, const char *gpx_name,
     const char *summary_name, const spica_record_recovery_view_t *observed,
