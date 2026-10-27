@@ -123,6 +123,17 @@ class BundleLayoutTests(unittest.TestCase):
             self.assertEqual(archive.getmember(long_name).type, tarfile.REGTYPE)
         validate(self.path)
 
+    def test_regular_file_with_directory_suffix_rejected(self):
+        # Python sees type-0 file while GNU tar treats the trailing slash
+        # as directory syntax and fails extraction after creating a directory.
+        for name in ("SpicaOS/not-a-directory/", "SpicaOS/not-a-directory///"):
+            with self.subTest(name=name):
+                self.make_tar([
+                    ("SpicaOS/", "directory"), (name, "file")
+                ])
+                with self.assertRaisesRegex(ValueError, "regular file with directory suffix"):
+                    validate(self.path)
+
     def test_duplicate_archive_member(self):
         self.make_tar([("SpicaOS/same", "file"), ("SpicaOS/same", "file")])
         with self.assertRaises(ValueError):
