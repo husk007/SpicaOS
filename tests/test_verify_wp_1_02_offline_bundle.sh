@@ -8,7 +8,8 @@ trap 'rm -rf -- "$TMP"' EXIT
 REPO="$TMP/repo"
 mkdir -p "$REPO/scripts" "$REPO/apps/bike/record" "$REPO/docs" "$TMP/bundles" "$TMP/results"
 cp "$ROOT/scripts/export-wp-1-02-source-bundle.sh" \
-   "$ROOT/scripts/verify-wp-1-02-host.sh" "$REPO/scripts/"
+   "$ROOT/scripts/verify-wp-1-02-host.sh" \
+   "$ROOT/scripts/read-git-archive-commit.sh" "$REPO/scripts/"
 printf 'agent fixture\n' > "$REPO/AGENTS.md"
 printf 'roadmap fixture\n' > "$REPO/ROADMAP.md"
 printf 'status fixture\n' > "$REPO/docs/STATUS.md"
@@ -27,13 +28,22 @@ integration:
 	@if [ "$${SIMULATE_FAIL_INTEGRATION:-0}" = 1 ]; then exit 23; fi
 	@if [ "$${SIMULATE_SOURCE_CHANGE:-0}" = 1 ]; then printf 'changed during tests\n' >> ../../../AGENTS.md; fi
 MAKE_RECORD
+# Catch the real Git archive SIGPIPE failure that tiny fixtures missed.
+# The payload is deterministic across hosts and not private input data.
+python3 - "$REPO/large-fixture.bin" <<'PY'
+import hashlib
+import sys
+with open(sys.argv[1], "wb") as stream:
+    for n in range(16384):
+        stream.write(hashlib.sha256(n.to_bytes(4, "big")).digest())
+PY
 git -C "$REPO" init -q
 git -C "$REPO" add -A
 git -C "$REPO" -c user.name=SpicaTest -c user.email=spica@test.invalid commit -qm 'fixture'
 SHA="$(git -C "$REPO" rev-parse HEAD)"
 bash "$REPO/scripts/export-wp-1-02-source-bundle.sh" "$TMP/bundles" >/dev/null
 BUNDLE="$TMP/bundles/SpicaOS-$SHA.tar.gz"
-[[ -s "$BUNDLE" && -s "$BUNDLE.sha256" ]]
+[[ -s "$BUNDLE" && -s "$BUNDLE.sha256" ]]\n[[ "$(stat -c %s "$BUNDLE")" -gt 131072 ]]
 RUNNER="$ROOT/scripts/verify-wp-1-02-offline-bundle.sh"
 bash "$RUNNER" "$BUNDLE" "$TMP/results" > "$TMP/pass.log"
 PASS_DIR="$(sed -n 's/^WP-1-02 offline host suite PASS: //p' "$TMP/pass.log")"

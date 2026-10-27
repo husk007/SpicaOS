@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Archive provenance pipefail fix (2026-10-27): the former
+`gzip -dc | git get-tar-commit-id` command in both source exporter and
+offline verifier returned exit 141 (SIGPIPE) for valid large Git archives:
+the Git command reads only the first 1024 tar bytes then closes stdin.
+Both entrypoints now share a bounded 1024-byte gzip header helper, and
+the existing export + offline runner fixtures now contain deterministic
+512 KiB hard-to-compress files to exercise both real code paths. An isolated
+genuine large Git tar archive reproduced the original failure and passed
+with the bounded helper. Full repo make check/linked C integration and ARM
+cross-build remain NOT RUN here; physical GT-I5700/microSD stays MANUAL.
+WP-1-02 remains PARTIAL.
+
 Offline archive decompression cap (2026-10-27): the existing compressed
 size and visible-member limits did not account for hidden PAX/GNU tar
 extension data. A compressed 197-byte valid fixture with 8 KiB of PAX

@@ -39,6 +39,16 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Offline test hand-off correction (2026-10-27, WP-1-02): on a
+genuine large Git archive, the previous full `gzip -dc | git get-tar-commit-id`
+pipeline returned 141 under `pipefail` even with a correct commit ID.
+The export and offline verify scripts now use one bounded 1024-byte gzip
+header reader. Deterministic 512 KiB fixtures cover both source export and
+offline verification. The bounded helper passed an isolated real Git archive
+smoke test, but repository-wide `make check` and linked recorder/GPX/storage
+integration are still NOT RUN without a complete private checkout. No
+GitHub Actions, ARM cross-build, GT-I5700, or microSD evidence is claimed.
+
 Repository-side Gate 0A packages are complete through `WP-0A-05`. Gate 0B repository work is complete through `WP-0B-06` (including storage primitives and the host battery/power state contract). `WP-1-02` is PARTIAL: the bounded GPX codec, host-only read-only journal recovery exporter, C99/POSIX journal writer/checkpoints and an explicit clean-journal restart adapter are now implemented. Authorized torn-tail recovery, no-clobber GPX publication, versioned ride summaries and explicit startup/continuation APIs are implemented. A one-shot host event bridge, logical-key chooser and service-backed simulated 320x480 UI loop are available. Full real-source execution and physical acceptance remain open. Its linked-host acceptance is still pending an accessible complete private checkout. An independent host-safe subpackage for WP-1-03 (320x480 dashboard) is now PARTIAL; full runtime integration and real-source suite are pending. Clean cross-build and remaining physical inventory stay separate MANUAL evidence packages.
 
 ## Current manual dependencies
