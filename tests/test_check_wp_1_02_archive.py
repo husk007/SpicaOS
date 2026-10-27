@@ -40,6 +40,10 @@ class BundleLayoutTests(unittest.TestCase):
                 elif kind == "fifo":
                     item.type = tarfile.FIFOTYPE
                     archive.addfile(item)
+                elif kind in ("sparse", "contiguous"):
+                    item.type = (tarfile.GNUTYPE_SPARSE if kind == "sparse"
+                                 else tarfile.CONTTYPE)
+                    archive.addfile(item)
 
     def test_normal_source_tree(self):
         self.make_tar([
@@ -78,6 +82,18 @@ class BundleLayoutTests(unittest.TestCase):
     def test_fifo_entry(self):
         self.make_tar([("SpicaOS/fifo", "fifo")])
         with self.assertRaises(ValueError):
+            validate(self.path)
+
+    def test_gnu_sparse_file_rejected(self):
+        # tarfile.isfile() returns True for GNU sparse member type S.
+        self.make_tar([("SpicaOS/ride", "sparse")])
+        with self.assertRaisesRegex(ValueError, "nonregular archive entry"):
+            validate(self.path)
+
+    def test_contiguous_file_rejected(self):
+        # Legacy contiguous type 7 is not part of a normal Git archive.
+        self.make_tar([("SpicaOS/data", "contiguous")])
+        with self.assertRaisesRegex(ValueError, "nonregular archive entry"):
             validate(self.path)
 
     def test_duplicate_archive_member(self):
