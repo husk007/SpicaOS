@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The service-loop teardown/startup guard now also checks the inner SRL1
+file and directory descriptors, not only the outer recorder OPEN flag and
+owner/runtime state. An unexpected retained descriptor prevents service
+stop or startup retry after an error; an operator must inspect the state.
+No journal is automatically closed, repaired or deleted by this guard.
+Host mocks are not proof of actual microSD power-loss behavior.
+
 The live recorder runtime now applies the same in-memory journal
 lifecycle invariant to startup and event dispatch as the read-only metrics
 snapshot: ACTIVE must have an open unfinished healthy writer; COMPLETE

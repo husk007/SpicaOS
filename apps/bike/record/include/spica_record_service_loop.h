@@ -32,7 +32,8 @@ typedef struct {
  * services. A stopped loop may be started again after explicit close.
  * Starts the supplied services, not the ride recorder. The guarded stop
  * refuses service teardown while runtime is RECORDING, the owner is ACTIVE,
- * or the recorder is still open even after runtime FAILED. The caller must
+ * recorder.open is true, or the inner SRL1 file/directory descriptor
+ * remains live even after runtime FAILED. The caller must
  * explicitly inspect/close the journal before shutdown; FAILED does not
  * authorize a retry. Stop never closes, repairs, publishes or discards it.
  * A first-frame failure with runtime RECORDING, owner ACTIVE or recorder
@@ -69,7 +70,8 @@ spica_result_t spica_record_service_loop_interrupt(
     spica_record_service_loop_t *loop);
 
 /* Returns UNAVAILABLE without side effects while runtime is RECORDING,
- * owner is ACTIVE, or recorder.open is true (including FAILED runtime).
+ * owner is ACTIVE, recorder.open is true, or SRL1 fd/dirfd is retained
+ * (including FAILED runtime with a stale outer OPEN flag).
  * OK after stopping services or releasing a rolled-back start latch;
  * NOT_STARTED if already stopped, INVALID for invalid input. A FAILED
  * runtime with live evidence requires external inspection and closure. */

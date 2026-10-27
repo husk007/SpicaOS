@@ -216,6 +216,25 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Inner SRL1 handle teardown consensus (2026-10-27): the host-backed
+service loop's startup rollback, failed-first-frame path and stop gate now
+treat a retained GPX journal fd or directory fd as unresolved journal
+ownership even if runtime and owner are FAILED and recorder.open is false.
+Previously these contradictory states could stop adapters or allow a
+fresh start despite a still-owned SRL1 handle. The mocked service-loop
+fixture initializes closed handles to -1 and adds six descriptor-only
+startup/stop/retry scenarios (file fd and dirfd, with simulated independent
+closure). No actual fd, phone storage or journal is modified by the fixture.
+An isolated seven-scenario C99 predicate reproduction failed against the
+old guard and passed strict GCC, Clang, Clang ASan, UBSan and Clang static
+analysis. In-repository fixture, linked GPX/storage/SpicaBike tests,
+root make check and ARM cross-build remain NOT RUN because private
+github.com is not resolvable in the host container; Actions intentionally
+skipped (quota). GT-I5700/microSD power-loss and install/recovery evidence
+remain MANUAL. WP-1-02 stays PARTIAL; next: trusted full-source host tests,
+fix regressions and reassess DoD.
+
+
 Journal storage-handle consensus (2026-10-27): live GPX
 runtime checks now include the actual SRL1 journal descriptor, caller
 directory handle and storage-failed latch, not just recorder.open/finished/
