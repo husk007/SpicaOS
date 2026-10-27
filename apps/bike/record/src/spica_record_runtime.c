@@ -14,6 +14,37 @@ static spica_owner_result_t invalid_owner(void)
     return r;
 }
 
+/* Match the recorder to the logical owner, not just to the public runtime.
+ * A stale OPEN/FAILED/FINISHED flag must never authorize another write.
+ * Terminal owners must have released their descriptor. This is in-memory
+ * consistency, NOT proof that the microSD has persisted the journal. */
+static bool recorder_matches_owner(const spica_ride_owner_t *owner)
+{
+    if (owner->recorder.failed) return false;
+    switch (owner->state) {
+    case SPICA_OWNER_ACTIVE:
+        return owner->recorder.open && !owner->recorder.finished;
+    case SPICA_OWNER_COMPLETE:
+        return !owner->recorder.open && owner->recorder.finished;
+    case SPICA_OWNER_INTERRUPTED:
+        return !owner->recorder.open && !owner->recorder.finished;
+    default:
+        return false;
+    }
+}
+
+/* A corrupt live lifecycle may already have touched persistence. Fail
+ * closed, leave the journal untouched, and require explicit inspection. */
+static spica_owner_result_t inconsistent_live_recorder(
+    spica_record_runtime_t *runtime)
+{
+    spica_owner_result_t result = {
+        SPICA_ERR_IO, {SPICA_STORE_DURABILITY_UNKNOWN, 0}
+    };
+    runtime->state = SPICA_RUNTIME_FAILED;
+    return result;
+}
+
 /* A real storage fault cannot be disguised as a benign event. A rejected
  * GPS sample's INVALID/INVALID pair is the sole nonterminal exception. */
 static bool storage_fault(spica_owner_result_t result)
@@ -32,6 +63,7 @@ static spica_owner_result_t startup_live_result(
 {
     if ((result.code == SPICA_OK &&
          (runtime->owner.state != SPICA_OWNER_ACTIVE ||
+          !recorder_matches_owner(&runtime->owner) ||
           result.storage.code != SPICA_STORE_OK)) ||
         (result.code != SPICA_OK && result.code != SPICA_ERR_IO &&
          (runtime->owner.state == SPICA_OWNER_ACTIVE ||
@@ -70,16 +102,8 @@ bool spica_record_runtime_metrics_snapshot(
                runtime->owner.state != SPICA_OWNER_ACTIVE) {
         return false;
     }
-    /* A public state alone cannot prove journal liveness or publication.
-     * A live ride needs its unfinished open writer; a completed ride needs
-     * its finished, closed writer. Never hand out odometry from an internally
-     * contradictory or failed recorder as a healthy dashboard snapshot. */
-    if (runtime->owner.recorder.failed ||
-        (complete ? (runtime->owner.recorder.open ||
-                     !runtime->owner.recorder.finished) :
-                    (!runtime->owner.recorder.open ||
-                     runtime->owner.recorder.finished)))
-        return false;
+    /* Observation and event dispatch enforce the same writer lifecycle. */
+    if (!recorder_matches_owner(&runtime->owner)) return false;
     metrics = &runtime->owner.ride.metrics;
     if (complete ? metrics->state != SPICA_RIDE_STOPPED :
                    (metrics->state != SPICA_RIDE_RECORDING &&
@@ -174,6 +198,9 @@ static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
          !(result.code == SPICA_ERR_AGAIN && allow_again) &&
          !(result.code == SPICA_ERR_INVALID && allow_invalid)) ||
         storage_fault(result) ||
+        /* A successful delegated call may have silently closed, failed or
+         * finalized the recorder; never accept that as a live outcome. */
+        !recorder_matches_owner(&runtime->owner) ||
         runtime->owner.state == SPICA_OWNER_FAILED ||
         /* A delegated operation cannot silently reset ownership. A benign
          * INVALID/AGAIN with owner NEW is not a live ride or safe retry. */
@@ -207,6 +234,8 @@ spica_owner_result_t spica_record_runtime_tick(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
+    if (!recorder_matches_owner(&runtime->owner))
+        return inconsistent_live_recorder(runtime);
     return live_result(runtime, spica_ride_owner_tick(&runtime->owner, now_ms),
                        SPICA_OWNER_ACTIVE, false, false);
 }
@@ -217,6 +246,8 @@ spica_owner_result_t spica_record_runtime_fix(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING || !fix)
         return invalid_owner();
+    if (!recorder_matches_owner(&runtime->owner))
+        return inconsistent_live_recorder(runtime);
     return live_result(runtime, spica_ride_owner_fix(&runtime->owner, fix,
                                                      now_ms),
                        SPICA_OWNER_ACTIVE, true, true);
@@ -227,6 +258,8 @@ spica_owner_result_t spica_record_runtime_pause(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
+    if (!recorder_matches_owner(&runtime->owner))
+        return inconsistent_live_recorder(runtime);
     return live_result(runtime, spica_ride_owner_pause(&runtime->owner, now_ms),
                        SPICA_OWNER_ACTIVE, false, true);
 }
@@ -236,6 +269,8 @@ spica_owner_result_t spica_record_runtime_resume(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
+    if (!recorder_matches_owner(&runtime->owner))
+        return inconsistent_live_recorder(runtime);
     return live_result(runtime, spica_ride_owner_resume(&runtime->owner,
                                                         now_ms),
                        SPICA_OWNER_ACTIVE, false, true);
@@ -246,6 +281,8 @@ spica_owner_result_t spica_record_runtime_stop(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
+    if (!recorder_matches_owner(&runtime->owner))
+        return inconsistent_live_recorder(runtime);
     return live_result(runtime, spica_ride_owner_stop(&runtime->owner, now_ms),
                        SPICA_OWNER_COMPLETE, false, false);
 }
@@ -255,6 +292,8 @@ spica_owner_result_t spica_record_runtime_interrupt(
 {
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
+    if (!recorder_matches_owner(&runtime->owner))
+        return inconsistent_live_recorder(runtime);
     return live_result(runtime, spica_ride_owner_interrupt(&runtime->owner),
                        SPICA_OWNER_INTERRUPTED, false, false);
 }
