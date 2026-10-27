@@ -12,12 +12,14 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 import sys
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from gpx_journal import (  # noqa: E402
     GPX_FOOTER, GPX_HEADER, JournalError, decode_gpx, fnv1a, main,
     read_journal,
 )
+import gpx_journal as gpx
 
 
 P1 = (b'<trkpt lat="52.0000000" lon="21.0000000"><ele>103.7</ele>'
@@ -186,6 +188,58 @@ class JournalTests(unittest.TestCase):
         self.assertEqual(self.run_cli(recover=True)[0], 0)
         self.assert_xml(0)
 
+
+    def test_host_export_rejects_oversized_sparse_journal(self):
+        with self.journal.open("wb") as out:
+            out.truncate(gpx.MAX_JOURNAL_BYTES + 1)
+        before = self.journal.stat().st_size
+        status, _, error = self.run_cli(recover=True)
+        self.assertEqual(status, 2)
+        self.assertIn("size limit", error)
+        self.assertEqual(self.journal.stat().st_size, before)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(list(self.folder.glob(".spica-gpx-*")), [])
+
+    def test_host_export_rejects_excessive_record_count(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1),
+                   pack(b"G1F:" + GPX_FOOTER))
+        before = self.journal.read_bytes()
+        with patch.object(gpx, "MAX_JOURNAL_RECORDS", 2):
+            status, _, error = self.run_cli()
+        self.assertEqual(status, 2)
+        self.assertIn("record limit", error)
+        self.assertEqual(self.journal.read_bytes(), before)
+        self.assertFalse(self.output.exists())
+
+    def test_host_export_accepts_torn_header_at_exact_size_budget(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1), b"SRL")
+        before = self.journal.read_bytes()
+        with patch.object(gpx, "MAX_JOURNAL_BYTES", len(before)):
+            status, out, error = self.run_cli(recover=True)
+        self.assertEqual((status, error), (0, ""))
+        self.assertEqual(json.loads(out)["torn_tail_bytes"], 3)
+        self.assert_xml(1)
+        self.assertEqual(self.journal.read_bytes(), before)
+
+    def test_host_export_rejects_even_one_byte_over_size_budget(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1), b"SRL!")
+        before = self.journal.read_bytes()
+        with patch.object(gpx, "MAX_JOURNAL_BYTES", len(before) - 1):
+            status, _, error = self.run_cli(recover=True)
+        self.assertEqual(status, 2)
+        self.assertIn("size limit", error)
+        self.assertEqual(self.journal.read_bytes(), before)
+        self.assertFalse(self.output.exists())
+
+    def test_host_export_accepts_finished_log_below_limits(self):
+        self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + P1),
+                   pack(b"G1F:" + GPX_FOOTER))
+        before = self.journal.read_bytes()
+        status, out, error = self.run_cli()
+        self.assertEqual((status, error), (0, ""))
+        self.assertEqual(json.loads(out)["status"], "complete")
+        self.assert_xml(1)
+        self.assertEqual(self.journal.read_bytes(), before)
 
 if __name__ == "__main__":
     unittest.main()

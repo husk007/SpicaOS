@@ -25,6 +25,11 @@ from typing import Callable
 MAGIC = b"SRL1"
 HEADER = struct.Struct("<4sHI")
 MAX_RECORD = 512
+# Host exporter collects verified records and GPX XML in memory. Bound
+# exceptionally large/corrupt journals before expanding their payloads.
+# The target-side writer has no such artificial ride-length limit.
+MAX_JOURNAL_BYTES = 64 * 1024 * 1024
+MAX_JOURNAL_RECORDS = 1000000
 GPX_HEADER = (
     b'<?xml version="1.0" encoding="UTF-8"?>\n'
     b'<gpx version="1.1" creator="SpicaBike" '
@@ -89,19 +94,37 @@ def read_journal_snapshot(path: Path) -> tuple[list[bytes], int, tuple[int, ...]
         start = os.fstat(fd)
         if not stat.S_ISREG(start.st_mode):
             raise JournalError("journal must be a regular file")
+        if start.st_size > MAX_JOURNAL_BYTES:
+            raise JournalError("journal exceeds host exporter size limit")
         signature = _source_signature(start)
+        consumed = 0
         with os.fdopen(fd, "rb", closefd=False) as stream:
             while True:
+                remaining = MAX_JOURNAL_BYTES - consumed
+                if remaining < HEADER.size:
+                    # At the exact budget boundary, a short torn header is
+                    # still recoverable; even one extra byte is not.
+                    tail = stream.read(remaining + 1)
+                    if len(tail) > remaining:
+                        raise JournalError("journal exceeds host exporter size limit")
+                    trailing = len(tail)
+                    break
                 head = stream.read(HEADER.size)
                 if not head:
                     break
+                consumed += len(head)
                 if len(head) < HEADER.size:
                     trailing = len(head)
                     break
                 magic, size, checksum = HEADER.unpack(head)
                 if magic != MAGIC or not 1 <= size <= MAX_RECORD:
                     raise JournalError("invalid SRL1 magic or record length")
+                if consumed + size > MAX_JOURNAL_BYTES:
+                    raise JournalError("journal exceeds host exporter size limit")
+                if len(records) >= MAX_JOURNAL_RECORDS:
+                    raise JournalError("journal exceeds host exporter record limit")
                 payload = stream.read(size)
+                consumed += len(payload)
                 if len(payload) < size:
                     trailing = HEADER.size + len(payload)
                     break
