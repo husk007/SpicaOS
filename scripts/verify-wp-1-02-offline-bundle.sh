@@ -38,7 +38,10 @@ if [[ "${EXPECTED_HASH,,}" != "$ACTUAL_HASH" ]]; then
   printf 'Source archive checksum mismatch. No tests were run.\n' >&2
   exit 2
 fi
-if ! ARCHIVED_COMMIT="$(gzip -dc -- "$BUNDLE" | git get-tar-commit-id)" ||
+# Read a bounded header instead of piping the entire gzip stream into a
+# reader that stops early (SIGPIPE with pipefail for real source archives).
+CHECKER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if ! ARCHIVED_COMMIT="$(bash "$CHECKER_DIR/read-git-archive-commit.sh" "$BUNDLE")" ||
    [[ "$ARCHIVED_COMMIT" != "$EXPECTED_COMMIT" ]]; then
   printf 'Archive commit does not match its filename. No tests were run.\n' >&2
   exit 2
@@ -47,7 +50,6 @@ fi
 # can contain tracked symlinks; a listing of filenames alone cannot detect
 # link targets, hardlinks, special files, duplicates or parent-file conflicts.
 # Keep the checker outside the untrusted archive.
-CHECKER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 if ! PYTHONDONTWRITEBYTECODE=1 python3 "$CHECKER_DIR/check_wp_1_02_archive.py" "$BUNDLE"; then
   printf 'Unsafe/invalid archive member layout. No tests were run.\n' >&2
   exit 2

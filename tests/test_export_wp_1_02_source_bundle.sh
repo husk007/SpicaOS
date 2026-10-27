@@ -6,13 +6,23 @@ TMP="$(mktemp -d)"
 trap 'rm -rf -- "$TMP"' EXIT
 REPO="$TMP/repo"
 mkdir -p "$REPO/scripts" "$REPO/apps/bike/record" "$REPO/docs" "$TMP/a" "$TMP/b"
-cp "$ROOT/scripts/export-wp-1-02-source-bundle.sh" "$REPO/scripts/"
+cp "$ROOT/scripts/export-wp-1-02-source-bundle.sh" \
+   "$ROOT/scripts/read-git-archive-commit.sh" "$REPO/scripts/"
 : > "$REPO/AGENTS.md"
 : > "$REPO/ROADMAP.md"
 : > "$REPO/docs/STATUS.md"
 : > "$REPO/apps/bike/record/Makefile"
 printf 'tracked v1\n' > "$REPO/tracked.txt"
 printf 'out/\n' > "$REPO/.gitignore"
+# Deterministic, incompressible source makes the tar.gz exceed the pipe
+# buffer. The old "gzip -dc | git get-tar-commit-id" fails with SIGPIPE 141.
+python3 - "$REPO/large-fixture.bin" <<'PY'
+import hashlib
+import sys
+with open(sys.argv[1], "wb") as stream:
+    for n in range(16384):
+        stream.write(hashlib.sha256(n.to_bytes(4, "big")).digest())
+PY
 git -C "$REPO" init -q
 git -C "$REPO" add .
 git -C "$REPO" -c user.name=SpicaTest -c user.email=spica@test.invalid commit -qm 'fixture'
@@ -24,8 +34,9 @@ printf 'ignored generated data\n' > "$REPO/out/generated.bin"
 bash "$REPO/scripts/export-wp-1-02-source-bundle.sh" "$TMP/a" > "$TMP/export.log"
 FILE="$TMP/a/SpicaOS-${SHA}.tar.gz"
 [[ -f "$FILE" && -f "$FILE.sha256" ]]
+[[ "$(stat -c %s "$FILE")" -gt 131072 ]]
 (cd "$TMP/a" && sha256sum -c "${FILE##*/}.sha256" > /dev/null)
-[[ "$(gzip -dc "$FILE" | git get-tar-commit-id)" == "$SHA" ]]
+[[ "$(bash "$REPO/scripts/read-git-archive-commit.sh" "$FILE")" == "$SHA" ]]
 [[ "$(tar -xzOf "$FILE" SpicaOS/tracked.txt)" == 'tracked v1' ]]
 if tar -tzf "$FILE" | grep -Eq '(untracked\.txt|out/generated\.bin|/\.git/)'; then
   printf 'Source bundle leaked untracked/ignored/Git metadata.\n' >&2
