@@ -44,6 +44,10 @@ the last accepted GPS point may be later than the last file checkpoint.
 Checkpoint and finish now reject earlier monotonic timestamps before any
 durability operation or G1F footer append; this prevents a STOP with
 clock rollback from creating a footer that cannot be durably committed.
+Controlled owner interruption now derives a safe checkpoint timestamp
+from the later of the prior checkpoint and latest accepted point, without
+calling a potentially failed clock service. The owner mock fixture checks
+this accepted-point anchor during a controlled interruption.
 A deterministic real-source regression is committed in test_record.c,
 but was NOT RUN against the complete private checkout (GitHub DNS
 unavailable). An isolated C99 contract reproduced the old defect

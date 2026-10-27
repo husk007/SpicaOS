@@ -220,9 +220,13 @@ Recorder control timestamp ordering (2026-10-27): the most
 recent accepted GPX point can be newer than the last fsynced checkpoint.
 The record adapter now refuses a checkpoint or STOP timestamp older than
 that point, and STOP validates the clock *before* appending the final
-G1F record. A new in-repository C regression checks both non-mutating
-rejections and later valid completion; it remains UNEXECUTED on the
-complete sources because the private checkout cannot be cloned via DNS.
+G1F record. Explicit owner interruption uses the later of the trusted
+checkpoint time and most recent accepted point, so a service fault can
+still flush pending GPX data without obtaining a new clock value. New
+in-repository recorder and owner-mock C regressions check non-mutating
+rejections, interrupted flush and later valid completion; they remain
+UNEXECUTED on the complete sources because the private checkout cannot
+be cloned via DNS.
 An isolated C99 model reproduced the old failure and passed GCC, Clang,
 UBSan and Clang static analysis with the new predicate. These checks do
 NOT establish the linked GPX/storage/SpicaBike suite, make check,
