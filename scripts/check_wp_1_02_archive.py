@@ -70,7 +70,10 @@ def validate(path):
                 raise ValueError("archive source root is not a directory")
             if ".git" in parts:
                 raise ValueError("Git metadata path in archive: {!r}".format(name))
-            if not (item.isfile() or item.isdir()):
+            # tarfile.isfile() also accepts GNU sparse (S) and contiguous (7)
+            # entries. Git source archives need only ordinary files and dirs;
+            # reject alternate layouts before GNU tar can interpret them.
+            if item.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
                 raise ValueError("nonregular archive entry: {!r}".format(name))
             if item.isdir() and item.size:
                 raise ValueError("directory with unexpected payload: {!r}".format(name))
