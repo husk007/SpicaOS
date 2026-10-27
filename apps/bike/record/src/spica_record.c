@@ -107,7 +107,9 @@ spica_record_result_t spica_record_checkpoint(spica_recorder_t *recorder,
 {
     spica_store_status_t s;
     if (!recorder || !recorder->open || recorder->finished ||
-        recorder->failed || now_ms < recorder->last_checkpoint_ms)
+        recorder->failed || now_ms < recorder->last_checkpoint_ms ||
+        (recorder->codec.have_point &&
+         now_ms < recorder->codec.last_monotonic_ms))
         return ok(SPICA_ERR_INVALID);
     s = spica_store_log_checkpoint(&recorder->journal);
     if (s.code != SPICA_STORE_OK) {
@@ -155,6 +157,8 @@ spica_record_result_t spica_record_finish(spica_recorder_t *recorder,
     size_t len;
     if (!recorder || !recorder->open || recorder->finished ||
         recorder->failed || now_ms < recorder->last_checkpoint_ms ||
+        (recorder->codec.have_point &&
+         now_ms < recorder->codec.last_monotonic_ms) ||
         spica_gpx_footer(xml, sizeof(xml), &len) != SPICA_OK)
         return ok(SPICA_ERR_INVALID);
     r = append_xml(recorder, "G1F:", xml, len);

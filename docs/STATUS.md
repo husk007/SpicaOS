@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Recorder control clock-order guard (2026-10-27, WP-1-02):
+the last accepted GPS point may be later than the last file checkpoint.
+Checkpoint and finish now reject earlier monotonic timestamps before any
+durability operation or G1F footer append; this prevents a STOP with
+clock rollback from creating a footer that cannot be durably committed.
+Controlled owner interruption now derives a safe checkpoint timestamp
+from the later of the prior checkpoint and latest accepted point, without
+calling a potentially failed clock service. The owner mock fixture checks
+this accepted-point anchor during a controlled interruption.
+A deterministic real-source regression is committed in test_record.c,
+but was NOT RUN against the complete private checkout (GitHub DNS
+unavailable). An isolated C99 contract reproduced the old defect
+(expected assertion failure) and passed strict GCC, Clang, UBSan and
+Clang static analysis with the corrected predicate. This is NOT linked
+GPX/storage/SpicaBike evidence. make check, actual linked host suites
+and ARM cross-build remain NOT RUN; physical GT-I5700, microSD power-cut
+and install/recovery remain MANUAL. Actions intentionally omitted (quota).
+WP-1-02 remains PARTIAL; next: run full-source linked host suites.
+
 GNU PAX sparse-v1 archive extension guard (2026-10-27, WP-1-02):
 a source tar member can be encoded as GNU PAX sparse while presenting a
 regular type-0 header to the Python tarfile API. The previous raw type

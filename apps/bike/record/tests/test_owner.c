@@ -74,10 +74,10 @@ spica_record_result_t spica_record_resume(spica_recorder_t *r,int d,const char *
   r->open=true;r->last_checkpoint_ms=t;r->checkpoint_interval_ms=step;
   return rec(SPICA_OK); }
 spica_record_result_t spica_record_fix(spica_recorder_t *r,const spica_gps_fix_t *f,bool recording,uint64_t t)
-{ (void)r;(void)t;if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
+{ if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
   assert(f!=NULL);appended++;if(fail_append)return rec(SPICA_ERR_IO);
   if(invalid_utc)return rec(SPICA_ERR_INVALID);
-  if(!filter_sample){r->codec.have_point=true;r->codec.segment_break=false;r->pending_checkpoint=true;}
+  if(!filter_sample){r->codec.have_point=true;r->codec.segment_break=false;r->codec.last_monotonic_ms=t;r->pending_checkpoint=true;}
   return rec(filter_sample?SPICA_ERR_AGAIN:SPICA_OK); }
 spica_record_result_t spica_record_checkpoint(spica_recorder_t *r,uint64_t t)
 { checkpoints++;
@@ -268,7 +268,8 @@ int main(void)
     assert(spica_ride_owner_interrupt(&owner).code == SPICA_OK);
     assert(owner.state == SPICA_OWNER_INTERRUPTED && checkpoints == 1 &&
            closed == 1 && !owner.recorder.pending_checkpoint &&
-           owner.recorder.last_checkpoint_ms == 100u &&
+           owner.recorder.last_checkpoint_ms == 150u &&
+           owner.recorder.codec.last_monotonic_ms == 150u &&
            finished == 0 && published == 0 && summarized == 0);
     assert(spica_ride_owner_interrupt(&owner).code == SPICA_ERR_INVALID &&
            checkpoints == 1 && closed == 1);

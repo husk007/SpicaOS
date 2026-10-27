@@ -161,6 +161,41 @@ static void test_validation_and_failed_checkpoint(void)
     assert(rmdir(name) == 0);
 }
 
+/* A fix may be appended after the last file checkpoint. Reject a clock
+ * rollback relative to that accepted point, not merely the older checkpoint.
+ * In particular, STOP must not append a G1F footer before noticing rollback. */
+static void test_control_clock_rollback_after_point(void)
+{
+    char name[] = "/tmp/spica-record-clock-XXXXXX";
+    int dirfd = temp_dir(name);
+    spica_recorder_t recorder;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "clock.srl",
+                              &config, 10000u, 1000u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, true, 4000u).code == SPICA_OK);
+    assert(recorder.codec.have_point && recorder.codec.last_monotonic_ms == 4000u);
+    assert(recorder.last_checkpoint_ms == 1000u && recorder.pending_checkpoint);
+    assert(scan_count(dirfd, "clock.srl") == 2u);
+
+    assert(spica_record_checkpoint(&recorder, 2000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_finish(&recorder, 2500u).code == SPICA_ERR_INVALID);
+    assert(!recorder.finished && !recorder.failed && recorder.pending_checkpoint);
+    assert(recorder.last_checkpoint_ms == 1000u);
+    assert(scan_count(dirfd, "clock.srl") == 2u); /* No premature footer. */
+
+    assert(spica_record_checkpoint(&recorder, 4000u).code == SPICA_OK);
+    assert(!recorder.pending_checkpoint && recorder.last_checkpoint_ms == 4000u);
+    assert(spica_record_finish(&recorder, 5000u).code == SPICA_OK);
+    assert(recorder.finished && scan_count(dirfd, "clock.srl") == 3u);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    assert(unlinkat(dirfd, "clock.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(name) == 0);
+}
+
 /* Regression for the old reserve-close-reopen gap: a fresh recorder must
  * retain the exclusively created inode under an advisory writer lock.
  * Independent opens cannot acquire a second writer lock until close. */
@@ -227,6 +262,7 @@ int main(int argc, char **argv)
     test_finished_and_filtered();
     test_torn_and_corrupt_recovery();
     test_validation_and_failed_checkpoint();
+    test_control_clock_rollback_after_point();
     test_fresh_journal_stays_locked();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
