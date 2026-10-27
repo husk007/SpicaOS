@@ -47,12 +47,18 @@ validation and extraction. This prevents a post-validation replacement of
 the original pathname from changing the extracted sources while retaining
 the old commit/hash evidence. A committed tar-shim regression swaps the
 original bundle during extraction; an additional case rejects >64 MiB
-input before test execution. A local isolated real-Git/POSIX fixture
-reproduced the predecessor's wrong-source extraction (failed as expected)
-and passed four checks after the change: ordinary archive, extraction-time
-swap, checksum mismatch, and size cap. The local fixture used a simplified
-member checker, so this is NOT a full run of the checked-in repository
-tests or linked recorder/SpicaBike integration. Full checkout `make check`,
+input before test execution. An initial isolated real-Git/POSIX fixture reproduced the predecessor's
+wrong-source extraction (failed as expected) and passed four checks after
+the change. In a subsequent verification, the exact committed test file
+`tests/test_verify_wp_1_02_offline_bundle.sh` was executed (PASS) using
+Git-blob-SHA-matched copies of the candidate runner and the real exporter,
+Git-header reader, host verifier and archive member checker. The fixture
+covered normal hand-off, propagated simulated integration failure, modified
+source detection, wrong checksum, wrong commit, extraction-time bundle
+replacement and >64 MiB input rejection. Shell syntax and Python syntax
+checks also passed. The fixture's Make targets are synthetic: **real linked
+C recorder/SpicaBike integration and repository-wide make check were not
+executed**. No physical or cross-build evidence is implied. Full checkout `make check`,
 C integration, and ARM cross-build remain NOT RUN (container DNS cannot
 reach the private repo). GitHub Actions not invoked (quota). No GT-I5700,
 microSD power-loss or install/recovery evidence; those remain MANUAL.
