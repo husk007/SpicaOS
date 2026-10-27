@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline archive snapshot race guard (2026-10-27): the transferred
+bundle pathname could change after SHA/provenance/member validation but
+before `tar -xzf`, so the host could test a different source tree than the
+one recorded in evidence. The offline verifier now captures one private,
+regular-file, size-bounded (64 MiB) snapshot, then hashes, checks the Git
+commit, validates member layout and extracts ONLY that snapshot. A new
+deterministic tar-shim fixture swaps the original pathname at extraction;
+it must still extract the validated first commit, and reject oversized
+copies without running tests. A local isolated real-Git/POSIX harness
+reproduced the old runner's wrong-source extraction (expected failure)
+and passed the snapshot, swap, checksum and size-limit scenarios. This
+is not execution of the in-repository full fixture or any linked
+record/SpicaBike suite. Full `make check`, real-source integration
+and ARM cross-build remain NOT RUN (private checkout unavailable through
+container DNS); Actions omitted (quota). GT-I5700/microSD/power-loss and
+install/recovery evidence remain MANUAL. WP-1-02 stays PARTIAL; next:
+run and fix complete-source host suites when accessible.
+
 Offline bundle tar-member whitelist (2026-10-27): the host archive
 checker previously accepted GNU sparse (type S) and contiguous (type 7)
 entries because Python tarfile.isfile() calls both regular files.
