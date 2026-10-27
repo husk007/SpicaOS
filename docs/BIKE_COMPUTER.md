@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The read-only ride dashboard metrics snapshot also checks recorder lifecycle,
+not merely the public runtime state. A live session requires a healthy, open,
+unfinished journal; a completed/published session requires a healthy, closed,
+finished journal. Inconsistent ownership and file state produces unknown
+metrics, not an apparently recorded or saved trip. This is an in-memory
+consistency check, **not** proof of a durable microSD flush or a physical ride.
+
 The device-neutral ride runtime fails closed if its recorder reaches FAILED
 or reports unknown storage durability: callers see an I/O failure rather
 than a success, retry hint, ordinary invalid GPS sample, end-of-stream or
