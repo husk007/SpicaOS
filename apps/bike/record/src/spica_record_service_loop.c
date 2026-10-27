@@ -12,6 +12,16 @@ static bool valid_canvas(const spica_canvas_t *canvas)
            frame.stride_bytes >= 640u;
 }
 
+/* A failed public runtime is not proof that the underlying writer closed.
+ * Preserve an unresolved owner/descriptor across partial service startup,
+ * failed first-frame presentation and later service teardown. */
+static bool has_unresolved_journal(const spica_record_flow_t *flow)
+{
+    return flow->runtime.state == SPICA_RUNTIME_RECORDING ||
+           flow->runtime.owner.state == SPICA_OWNER_ACTIVE ||
+           flow->runtime.owner.recorder.open;
+}
+
 static spica_result_t show(spica_record_service_loop_t *loop)
 {
     spica_frame_t frame;
@@ -60,7 +70,7 @@ spica_result_t spica_record_service_loop_start(
     loop->request = request;
     status = spica_services_start_all(services);
     if (status != SPICA_OK) {
-        if (flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+        if (has_unresolved_journal(flow)) {
             loop->started = true;
             loop->faulted = true;
         }
@@ -73,7 +83,7 @@ spica_result_t spica_record_service_loop_start(
         /* A failed first frame must not orphan a live GPX journal: keep
          * services available for explicit interruption, and latch off
          * normal input/GPS polling so no mutation is retried. */
-        if (flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+        if (has_unresolved_journal(flow)) {
             loop->faulted = true;
             return status;
         }
@@ -272,9 +282,7 @@ spica_result_t spica_record_service_loop_stop(spica_record_service_loop_t *loop)
         return SPICA_ERR_INVALID;
     /* A FAILED runtime may still have an ACTIVE owner or an open journal
      * after an inconsistent delegated result. Do not orphan its services. */
-    if (loop->flow->runtime.state == SPICA_RUNTIME_RECORDING ||
-        loop->flow->runtime.owner.state == SPICA_OWNER_ACTIVE ||
-        loop->flow->runtime.owner.recorder.open)
+    if (has_unresolved_journal(loop->flow))
         return SPICA_ERR_UNAVAILABLE;
     if (loop->services_started)
         spica_services_stop_all(loop->services);
