@@ -162,7 +162,11 @@ than a success, retry hint, ordinary invalid GPS sample, end-of-stream or
 service-unavailable status. This includes contradictory delegated results:
 the runtime cannot advertise a harmless queue outcome after its owner has
 failed. It retains the original storage code and errno for explicit
-inspection, without automatic retry or hardware assumptions. This is
+inspection, without automatic retry or hardware assumptions.
+A live owner returning END, UNAVAILABLE or NOT_STARTED is also treated as a
+terminal runtime I/O fault even if the owner still reports ACTIVE and the
+storage status is OK; only OK, AGAIN and a genuinely rejected INVALID sample
+remain nonterminal. This rule is independent of physical-device evidence. This is
 host-policy behavior, not physical GT-I5700 microSD power-loss evidence.
 
 Initial format: GPX.

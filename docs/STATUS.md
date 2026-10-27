@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Active-owner unexpected result normalization (2026-10-27, WP-1-02):
+the runtime now rejects END, UNAVAILABLE and NOT_STARTED returned by a
+delegated live operation even when the owner still claims ACTIVE and the
+storage result is OK. These statuses are not safe queue/no-op outcomes: the
+runtime latches FAILED, returns IO, preserves storage diagnostics and
+refuses redispatch. Existing OK, AGAIN and INVALID GPS-rejection policy
+remains. Eighteen in-repository mocked-owner regression cases (six event
+APIs times three invalid live statuses) were added. An independently
+reconstructed C99 policy test reproduced the predecessor defect (exit 134)
+and passed the corrected logic on GCC, Clang, Clang UBSan and Clang static
+analysis; this was NOT compilation of the modified repository source nor
+execution of the newly committed test suite. Complete private checkout
+still cannot be cloned from the test container (GitHub DNS), so real
+record integration, make check and ARM cross-build remain NOT RUN.
+GitHub Actions skipped (exhausted quota), and physical GT-I5700/microSD
+durability and recovery evidence remain MANUAL. WP-1-02 stays PARTIAL;
+next agent-actionable work: run actual linked host suites from a complete
+trusted source snapshot and repair any failures.
+
 Host GPX exporter preserves evidence after uncertain publication (2026-10-27,
 WP-1-02): the fsynced pending file now remains available after a link error
 that may already have created the destination, a failed destination stat,
