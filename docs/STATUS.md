@@ -39,6 +39,32 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Offline source snapshot TOCTOU guard (2026-10-27, WP-1-02):
+the offline verification script now opens a regular-file transfer without
+following a final symlink, copies up to 64 MiB into a private temporary
+snapshot and uses that one file for checksum, Git commit header, tar-member
+validation and extraction. This prevents a post-validation replacement of
+the original pathname from changing the extracted sources while retaining
+the old commit/hash evidence. A committed tar-shim regression swaps the
+original bundle during extraction; an additional case rejects >64 MiB
+input before test execution. An initial isolated real-Git/POSIX fixture reproduced the predecessor's
+wrong-source extraction (failed as expected) and passed four checks after
+the change. In a subsequent verification, the exact committed test file
+`tests/test_verify_wp_1_02_offline_bundle.sh` was executed (PASS) using
+Git-blob-SHA-matched copies of the candidate runner and the real exporter,
+Git-header reader, host verifier and archive member checker. The fixture
+covered normal hand-off, propagated simulated integration failure, modified
+source detection, wrong checksum, wrong commit, extraction-time bundle
+replacement and >64 MiB input rejection. Shell syntax and Python syntax
+checks also passed. The fixture's Make targets are synthetic: **real linked
+C recorder/SpicaBike integration and repository-wide make check were not
+executed**. No physical or cross-build evidence is implied. Full checkout `make check`,
+C integration, and ARM cross-build remain NOT RUN (container DNS cannot
+reach the private repo). GitHub Actions not invoked (quota). No GT-I5700,
+microSD power-loss or install/recovery evidence; those remain MANUAL.
+WP-1-02 remains PARTIAL. Next: run real-source linked suites and root
+checks, fix failures, then reevaluate repository-side completion.
+
 Offline source bundle tar-member type hardening (2026-10-27, WP-1-02):
 Python tarfile considers legacy GNU sparse (type S) and contiguous
 (type 7) entries to be files. The offline archive validator used

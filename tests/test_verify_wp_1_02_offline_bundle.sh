@@ -100,4 +100,49 @@ if bash "$RUNNER" "$TMP/bundles/SpicaOS-${OTHER}.tar.gz" "$TMP/results" > "$TMP/
 fi
 grep -q 'Archive commit does not match' "$TMP/wrong-commit.log"
 [[ "$(find "$TMP/results" -mindepth 1 -maxdepth 1 -type d | wc -l)" == "$BEFORE" ]]
+# Regression: another process can replace the transfer pathname after the
+# checksum/header/member checks but before tar -xzf opens it. A test-only tar
+# shim changes the ORIGINAL pathname at that precise point. The verifier must
+# still extract its already-validated private snapshot of the first commit.
+printf 'attacker substituted payload\n' > "$REPO/AGENTS.md"
+git -C "$REPO" add AGENTS.md
+git -C "$REPO" -c user.name=SpicaTest -c user.email=spica@test.invalid \
+  commit -qm 'swapped archive fixture'
+git -C "$REPO" archive --format=tar --prefix=SpicaOS/ HEAD | gzip -n \
+  > "$TMP/replacement.tar.gz"
+mkdir -p "$TMP/tar-shim"
+REAL_TAR="$(command -v tar)"
+cat > "$TMP/tar-shim/tar" <<'SWAP_TAR'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == '-xzf' ]]; then
+  cp -- "$SWAP_ARCHIVE" "$ORIGINAL_ARCHIVE"
+  : > "$SWAP_MARKER"
+fi
+exec "$REAL_TAR" "$@"
+SWAP_TAR
+chmod +x "$TMP/tar-shim/tar"
+export REAL_TAR SWAP_ARCHIVE="$TMP/replacement.tar.gz" \
+  ORIGINAL_ARCHIVE="$BUNDLE" SWAP_MARKER="$TMP/swapped-at-extract"
+PATH="$TMP/tar-shim:$PATH" bash "$RUNNER" "$BUNDLE" "$TMP/results" \
+  > "$TMP/swap-run.log"
+[[ -f "$SWAP_MARKER" ]]
+SWAP_RUN="$(sed -n 's/^WP-1-02 offline host suite PASS: //p' "$TMP/swap-run.log")"
+[[ -d "$SWAP_RUN" ]]
+grep -qx 'agent fixture' "$SWAP_RUN/source/SpicaOS/AGENTS.md"
+grep -qx "SOURCE_COMMIT=$SHA" "$SWAP_RUN/bundle.env"
+grep -qx 'OVERALL=PASS' "$SWAP_RUN/bundle.env"
+[[ "$(tar -xzOf "$BUNDLE" SpicaOS/AGENTS.md)" == 'attacker substituted payload' ]]
+
+# The private snapshot itself is bounded, not merely the subsequent parser:
+# reject a sparse 64 MiB + 1 byte transfer before running any test.
+BEFORE="$(find "$TMP/results" -mindepth 1 -maxdepth 1 -type d | wc -l)"
+truncate -s 67108865 "$BUNDLE"
+if bash "$RUNNER" "$BUNDLE" "$TMP/results" > "$TMP/oversize.log" 2>&1; then
+  printf 'Oversized archive snapshot was accepted.\n' >&2
+  exit 1
+fi
+grep -q '64 MiB limit' "$TMP/oversize.log"
+[[ "$(find "$TMP/results" -mindepth 1 -maxdepth 1 -type d | wc -l)" == "$BEFORE" ]]
+
 printf 'Offline WP-1-02 bundle verification hand-off fixture: PASS\n'
