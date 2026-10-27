@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Read-only recorder-lifecycle telemetry contract (2026-10-27): the existing
+ride metrics snapshot now rejects contradictory journal state. RECORDING
+requires an open, unfinished, non-failed recorder; COMPLETE requires a
+closed, finished, non-failed recorder before exposing published odometry.
+Mock-owner startup/terminal transitions and six new negative snapshot
+assertions exercise missing/failed/unfinished writer states. A separate
+12-case C99 contract reproduction failed against the original predicate and
+passed GCC, Clang, ASan, UBSan and Clang static analysis; the committed
+in-repository test_runtime.c and linked real-source suites were NOT run
+because this container cannot resolve github.com for the private checkout.
+GitHub Actions intentionally skipped (quota). WP-1-02 stays PARTIAL until
+complete-source record integration and root make check pass; ARM and physical
+GT-I5700/microSD power-loss evidence remain MANUAL.
+
 Non-GPS live-event outcome classification (2026-10-27):
 clock ticks, stop and interrupt no longer tolerate unexpected AGAIN/INVALID
 with ACTIVE ownership; PAUSE/RESUME reject AGAIN but keep INVALID as a
