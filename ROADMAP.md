@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+GNU PAX sparse-v1 source archive guard (2026-10-27): the previous
+archive whitelist rejected legacy sparse type S, but accepted GNU PAX
+sparse v1.0 entries whose outer tar type is ordinary regular (0).
+Python tarfile exposed the sparse map and GNU.sparse.* metadata while
+GNU tar would extract the member using a different format contract.
+The checker now rejects any sparse map or GNU.sparse.* extension even
+when the member type says regular. A genuine GNU tar --sparse
+--format=pax fixture reproduced the acceptance defect (expected
+failure on the old checker); the fixed exact-source and test blobs passed
+all 16 host tests, including ordinary long PAX names and a real Git
+archive. Python syntax compile also passed, using Python 3.13.5,
+GNU tar 1.35 and Git 2.47.3. This is actual host archive-parser evidence,
+NOT a linked GPX/record/storage/SpicaBike result. Full checkout
+make check/integration and ARM cross-build were NOT RUN (container has
+no GitHub network access); Actions intentionally skipped (quota).
+GT-I5700, microSD power loss and install/recovery evidence remain MANUAL.
+WP-1-02 stays PARTIAL; next run full-source host suites and repair.
+
 Offline archive snapshot race guard (2026-10-27): the transferred
 bundle pathname could change after SHA/provenance/member validation but
 before `tar -xzf`, so the host could test a different source tree than the

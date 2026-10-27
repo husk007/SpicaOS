@@ -39,6 +39,26 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+GNU PAX sparse-v1 archive extension guard (2026-10-27, WP-1-02):
+a source tar member can be encoded as GNU PAX sparse while presenting a
+regular type-0 header to the Python tarfile API. The previous raw type
+whitelist accepted such a member and would delegate a different sparse
+extraction contract to GNU tar. The offline checker now rejects populated
+sparse maps and any GNU.sparse.* PAX keys, without rejecting ordinary PAX
+long-path files. A real GNU tar --sparse --format=pax 1 MiB hole-only file
+was accepted before the change (regression FAIL as expected) and rejected
+after the change. The old exact GitHub blob copies passed 14/14 existing
+tests, and the updated exact blobs passed all 16 tests (including
+real Git archive and normal long PAX name) and Python syntax compilation.
+This is a host parser regression, not all-source GPX/storage integration.
+The local container cannot clone the private repository because GitHub
+DNS/network access fails; package make integration, root make check, ARM
+cross-build and phone/microSD power-loss tests were NOT RUN. GitHub
+Actions intentionally not triggered due to quota. Hardware,
+installation and recovery evidence remain MANUAL. WP-1-02 is PARTIAL.
+Next: execute actual linked C host suites on full trusted sources, fix
+failures and reassess DoD.
+
 Offline source snapshot TOCTOU guard (2026-10-27, WP-1-02):
 the offline verification script now opens a regular-file transfer without
 following a final symlink, copies up to 64 MiB into a private temporary

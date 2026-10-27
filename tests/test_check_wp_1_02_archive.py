@@ -96,6 +96,33 @@ class BundleLayoutTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nonregular archive entry"):
             validate(self.path)
 
+    def test_gnu_pax_sparse_regular_type_rejected(self):
+        # GNU tar writes PAX sparse v1.0 as an ordinary tar type 0, unlike
+        # older sparse type S. Reject the extended sparse payload contract.
+        root = pathlib.Path(self.tmp.name) / "sparse-src"
+        folder = root / "SpicaOS"
+        folder.mkdir(parents=True)
+        with (folder / "sparse").open("wb") as output:
+            output.truncate(1024 * 1024)
+        subprocess.run([
+            "tar", "--sparse", "--format=pax", "-C", str(root),
+            "-czf", str(self.path), "SpicaOS"
+        ], check=True)
+        with tarfile.open(self.path, "r:gz") as archive:
+            item = archive.getmember("SpicaOS/sparse")
+            self.assertEqual(item.type, tarfile.REGTYPE)
+            self.assertTrue(item.sparse)
+            self.assertIn("GNU.sparse.major", item.pax_headers)
+        with self.assertRaisesRegex(ValueError, "nonregular archive entry"):
+            validate(self.path)
+
+    def test_ordinary_pax_long_path_still_allowed(self):
+        long_name = "SpicaOS/" + "long-name-" * 15 + "file.txt"
+        self.make_tar([("SpicaOS/", "directory"), (long_name, "file")])
+        with tarfile.open(self.path, "r:gz") as archive:
+            self.assertEqual(archive.getmember(long_name).type, tarfile.REGTYPE)
+        validate(self.path)
+
     def test_duplicate_archive_member(self):
         self.make_tar([("SpicaOS/same", "file"), ("SpicaOS/same", "file")])
         with self.assertRaises(ValueError):
