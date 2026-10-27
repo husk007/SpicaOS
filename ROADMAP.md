@@ -216,6 +216,26 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline tar type/path agreement (2026-10-27): the source bundle member
+checker previously accepted a type-0 regular file whose name ended in
+a slash. Python tarfile interpreted it as a file, while GNU tar treated
+the suffix as directory syntax and exited with a header error after
+creating a directory. The checker now rejects regular-file members with
+trailing slashes before extraction. A committed regression covers one
+and multiple trailing slashes; legitimate directory names and genuine
+Git archives remain accepted. Actual byte-verified checker and fixture
+were run locally: the predecessor failed the new regression as
+expected, and the updated suite passed 17/17 with Python syntax checks.
+An independent malformed GNU tar extraction failed (exit 2), confirming
+the parser/extractor mismatch. This is host archive-validation evidence,
+not GPX/storage/SpicaBike integration. Full repository `make check`,
+real linked C integration and ARM cross-build remain NOT RUN (the
+container cannot resolve github.com); Actions intentionally skipped
+(quota). GT-I5700, microSD/power-loss and install/recovery tests
+remain MANUAL. WP-1-02 is PARTIAL; next is full trusted-source host
+integration and regression repair.
+
+
 Recorder control timestamp ordering (2026-10-27): the most
 recent accepted GPX point can be newer than the last fsynced checkpoint.
 The record adapter now refuses a checkpoint or STOP timestamp older than

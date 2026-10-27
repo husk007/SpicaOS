@@ -75,6 +75,11 @@ def validate(path):
             # reject alternate layouts before GNU tar can interpret them.
             if item.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
                 raise ValueError("nonregular archive entry: {!r}".format(name))
+            # GNU tar treats a trailing slash as directory syntax even when
+            # the tar header claims a regular file. Reject this mismatch
+            # before the offline runner attempts extraction.
+            if item.isfile() and item.name.endswith("/"):
+                raise ValueError("regular file with directory suffix: {!r}".format(item.name))
             # GNU PAX sparse v1.0 uses an ordinary type-0 header plus
             # GNU.sparse.* metadata. tarfile translates it to a regular item
             # with a sparse map even though GNU tar extracts it specially.
