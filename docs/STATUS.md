@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Offline source bundle tar-member type hardening (2026-10-27, WP-1-02):
+Python tarfile considers legacy GNU sparse (type S) and contiguous
+(type 7) entries to be files. The offline archive validator used
+isfile() and accepted both, although the extraction contract allows
+only ordinary Git archive files and directories. It now explicitly
+whitelists regular type 0/NUL and directory type 5, refusing both
+alternate on-disk layouts before GNU tar extraction. In an isolated
+local copy, the checker and original structural test file matched the
+GitHub main blob SHAs before editing; the two new actual-parser tests
+failed on the old code and the updated 14-test suite passed (including
+a real Git archive and tracked symlink rejection). Python syntax
+compilation passed. Full make check, linked real-source GPX/storage/
+SpicaBike integration and ARM cross-build remain NOT RUN because
+the complete private checkout cannot be fetched (github.com DNS).
+GitHub Actions intentionally skipped (quota); GT-I5700/microSD,
+physical power-loss and install/recovery evidence remain MANUAL.
+WP-1-02 is PARTIAL; next execute linked host tests on trusted full
+sources and fix any failures.
+
 Non-GPS delegated no-op results (2026-10-27, WP-1-02):
 the runtime now allows AGAIN only for GPS FIX, and INVALID for GPS FIX or
 legitimately rejected PAUSE/RESUME mode. Unexpected AGAIN/INVALID from clock,
