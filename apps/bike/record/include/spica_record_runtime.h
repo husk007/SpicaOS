@@ -77,7 +77,8 @@ spica_store_status_t spica_record_runtime_recover(
  * Original storage status/errno evidence is preserved.
  * A successful result also requires OK storage and the expected owner:
  * ACTIVE for FIX/TICK/PAUSE/RESUME, COMPLETE for STOP, INTERRUPTED for
- * INTERRUPT. Contradictory terminal outcomes fail closed as IO; original
+ * INTERRUPT. An unexpected reset of the owner to NEW also fails closed
+ * even with a benign delegated result. Terminal conflicts yield IO; original
  * storage diagnostics survive. No automatic retry is introduced. */
 spica_owner_result_t spica_record_runtime_tick(
     spica_record_runtime_t *runtime, uint64_t now_ms);

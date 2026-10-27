@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Lost live-owner consistency (2026-10-27): the runtime previously
+allowed delegated tick/fix/pause/resume/stop/interrupt calls to return
+benign statuses while unexpectedly reverting the owner to NEW, leaving
+the public runtime RECORDING. The post-dispatch guard now treats an
+owner that is neither ACTIVE nor the action's expected terminal state
+as IO and latches FAILED; it preserves original storage diagnostics and
+refuses further events. A deterministic mock-owner regression covers
+six operations and five benign codes (30 cases). An independent 9-case
+C99 state-policy reproduction failed against the former logic and passed
+with the guard under GCC/Clang, Clang ASan, UBSan and static analysis.
+This isolated model is NOT a full repository build; in-repo tests,
+linked integration, root make check, ARM cross-build and GT-I5700/microSD
+acceptance remain NOT RUN. Actions intentionally skipped (quota).
+WP-1-02 remains PARTIAL; next is full-source host integration and repair.
+
+
 Post-publication metadata consensus (2026-10-27): a reported successful
 recovered GPX publication could previously return BUSY if the returned
 source/finished/recovered metadata contradicted the last verified snapshot,

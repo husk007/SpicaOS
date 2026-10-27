@@ -156,6 +156,10 @@ static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
     if (result.code == SPICA_ERR_IO ||
         storage_fault(result) ||
         runtime->owner.state == SPICA_OWNER_FAILED ||
+        /* A delegated operation cannot silently reset ownership. A benign
+         * INVALID/AGAIN with owner NEW is not a live ride or safe retry. */
+        (runtime->owner.state != expected_owner &&
+         runtime->owner.state != SPICA_OWNER_ACTIVE) ||
         /* No operation may claim OK with an inconsistent owner/storage. */
         (result.code == SPICA_OK &&
          (result.storage.code != SPICA_STORE_OK ||
