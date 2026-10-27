@@ -36,6 +36,12 @@ static void corrupt_recorder(spica_ride_owner_t *owner, unsigned mode)
     else if (mode == 2u) owner->recorder.finished = true;
     else if (mode == 3u) owner->recorder.failed = true;
     else if (mode == 4u) owner->recorder.open = true;
+    else if (mode == 5u) owner->recorder.journal.fd = -1;
+    else if (mode == 6u) owner->recorder.journal.dirfd = -1;
+    else if (mode == 7u) owner->recorder.journal.failed = true;
+    else if (mode == 8u) owner->recorder.journal.fd = 77;
+    else if (mode == 9u) owner->recorder.journal.dirfd = 12;
+    else if (mode == 10u) owner->recorder.journal.failed = true;
 }
 
 /* Mock a delegated start with conflicting signals, e.g. success plus a
@@ -48,6 +54,9 @@ static spica_owner_result_t start_owned(spica_ride_owner_t *owner)
         owner->recorder.open = true; /* Mock successful journal creation. */
         owner->recorder.finished = false;
         owner->recorder.failed = false;
+        owner->recorder.journal.fd = 77;
+        owner->recorder.journal.dirfd = 12;
+        owner->recorder.journal.failed = false;
     }
     if (bad_start_storage) {
         result.storage.code = SPICA_STORE_DURABILITY_UNKNOWN;
@@ -63,6 +72,8 @@ void spica_ride_owner_init(spica_ride_owner_t *owner)
 {
     memset(owner, 0, sizeof(*owner));
     owner->state = SPICA_OWNER_NEW;
+    owner->recorder.journal.fd = -1;
+    owner->recorder.journal.dirfd = -1;
 }
 
 static spica_owner_result_t event_result(spica_ride_owner_t *owner,
@@ -77,6 +88,9 @@ static spica_owner_result_t event_result(spica_ride_owner_t *owner,
             /* A real terminal owner closes the journal before returning. */
             owner->recorder.open = false;
             owner->recorder.finished = successful_state == SPICA_OWNER_COMPLETE;
+            owner->recorder.journal.fd = -1;
+            owner->recorder.journal.dirfd = -1;
+            owner->recorder.journal.failed = false;
         }
     }
     if (next_owner_code == SPICA_ERR_IO || force_failed_owner)
@@ -864,7 +878,8 @@ static void recorder_lifecycle_dispatch_contract(void)
 
     /* On every six-event entrypoint, reject an already inconsistent writer
      * before the mock owner can read, append, sync or finalize anything. */
-    for (mode = 1u; mode <= 3u; ++mode) {
+    for (mode = 1u; mode <= 7u; ++mode) {
+        if (mode == 4u) continue; /* Open=true is a terminal-only fault. */
         for (action = 0u; action < 6u; ++action) {
             ready_terminal_runtime(&r);
             corrupt_recorder(&r.owner, mode);
@@ -889,7 +904,8 @@ static void recorder_lifecycle_dispatch_contract(void)
 
     /* Mock a successful live call that unexpectedly closes, finalizes or
      * fails the journal before returning. This is not a safe OK/AGAIN. */
-    for (mode = 1u; mode <= 3u; ++mode) {
+    for (mode = 1u; mode <= 7u; ++mode) {
+        if (mode == 4u) continue; /* Open=true is a terminal-only fault. */
         for (action = 0u; action < 4u; ++action) {
             ready_terminal_runtime(&r);
             bad_event_recorder = mode;
@@ -919,9 +935,26 @@ static void recorder_lifecycle_dispatch_contract(void)
     assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
     assert(r.owner.state == SPICA_OWNER_INTERRUPTED && interruptions == 1u);
 
+    /* A terminal owner with an unclosed or failed low-level journal
+     * must not expose successful completion or interruption. */
+    for (mode = 8u; mode <= 10u; ++mode) {
+        ready_terminal_runtime(&r);
+        bad_event_recorder = mode;
+        outcome = spica_record_runtime_stop(&r, 3000u);
+        assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+        assert(r.owner.state == SPICA_OWNER_COMPLETE && stops == 1u);
+
+        ready_terminal_runtime(&r);
+        bad_event_recorder = mode;
+        outcome = spica_record_runtime_interrupt(&r);
+        assert(outcome.code == SPICA_ERR_IO && r.state == SPICA_RUNTIME_FAILED);
+        assert(r.owner.state == SPICA_OWNER_INTERRUPTED && interruptions == 1u);
+    }
+
     /* Even a nominally successful startup must not expose RECORDING when
      * its first journal is already missing, finalized or failed. */
-    for (mode = 1u; mode <= 3u; ++mode) {
+    for (mode = 1u; mode <= 7u; ++mode) {
+        if (mode == 4u) continue; /* Open=true is a terminal-only fault. */
         reset(SPICA_STARTUP_ABSENT, SPICA_STORE_MISSING);
         spica_record_runtime_init(&r);
         assert(spica_record_runtime_scan(&r, 12, "old.srl").code == SPICA_STORE_MISSING);
@@ -975,6 +1008,17 @@ static void metrics_snapshot_contract(void)
     r.owner.recorder.finished = true;
     assert(!spica_record_runtime_metrics_snapshot(&r, &s));
     r.owner.recorder.finished = false;
+    /* The public open flag is insufficient when the storage handle is gone
+     * or internally failed. No stale dashboard telemetry may escape. */
+    r.owner.recorder.journal.fd = -1;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    r.owner.recorder.journal.fd = 77;
+    r.owner.recorder.journal.dirfd = -1;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    r.owner.recorder.journal.dirfd = 12;
+    r.owner.recorder.journal.failed = true;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s));
+    r.owner.recorder.journal.failed = false;
     r.owner.ride.metrics.state = SPICA_RIDE_PAUSED;
     assert(spica_record_runtime_metrics_snapshot(&r, &s));
     assert(s.metrics.state == SPICA_RIDE_PAUSED && !s.published);
@@ -997,6 +1041,15 @@ static void metrics_snapshot_contract(void)
     r.owner.recorder.failed = true;
     assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
     r.owner.recorder.failed = false;
+    r.owner.recorder.journal.fd = 77;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
+    r.owner.recorder.journal.fd = -1;
+    r.owner.recorder.journal.dirfd = 12;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
+    r.owner.recorder.journal.dirfd = -1;
+    r.owner.recorder.journal.failed = true;
+    assert(!spica_record_runtime_metrics_snapshot(&r, &s) && !s.published);
+    r.owner.recorder.journal.failed = false;
     assert(spica_record_runtime_metrics_snapshot(&r, &s) && s.published);
     r.owner.ride.metrics.state = SPICA_RIDE_RECORDING;
     assert(!spica_record_runtime_metrics_snapshot(&r, &s));

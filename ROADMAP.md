@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Journal storage-handle consensus (2026-10-27): live GPX
+runtime checks now include the actual SRL1 journal descriptor, caller
+directory handle and storage-failed latch, not just recorder.open/finished/
+failed. Active rides require valid handles; completed and interrupted
+rides require both handles reset to -1. Startup, live event dispatch,
+terminal transitions and read-only metrics fail closed on contradictions.
+A committed mocked-owner test exercises missing/retained fd, lost dirfd
+and storage failure without calling device I/O; in-repository tests were
+NOT RUN without a complete private checkout. Nine isolated C99 negative
+policy cases reproduced previous acceptance and passed GCC, Clang,
+ASan, UBSan and Clang static analysis; this is not GPX/storage integration.
+Full make check, linked host recorder tests and ARM cross-build remain
+NOT RUN. GT-I5700/microSD power-loss and install/recovery are MANUAL.
+Actions skipped due to exhausted quota. WP-1-02 remains PARTIAL; next:
+run/fix real-source host integration, then reassess DoD.
+
 Live GPX recorder lifecycle fail-closed (2026-10-27): a RECORDING
 runtime with ACTIVE ownership could still dispatch tick/fix/pause/resume/
 stop/interrupt to a closed, already finalized or failed recorder, despite

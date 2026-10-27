@@ -451,6 +451,15 @@ and physical daylight evaluation remain outside this safe subpackage.
 
 ## Read-only ride telemetry boundary (WP-1-02 partial, 2026-10-26)
 
+Recorder lifecycle observation now also checks the underlying SRL1
+journal handle: an ACTIVE owner needs open, unfinished, healthy recorder
+flags, a valid fd/dirfd pair and a healthy storage log. COMPLETE and
+INTERRUPTED must have released both descriptors (fd/dirfd = -1).
+Contradictions hide metrics and refuse further normal ride operations;
+they do not prove physical microSD fsync durability or authorize automatic
+cleanup. These checks are backed by mocked-owner fixtures, not verified
+phone I/O or a linked host test in this execution environment.
+
 The recorder runtime offers `spica_record_runtime_metrics_snapshot` as a
 non-mutating in-memory hand-off for a future SpicaBike dashboard consumer.
 It returns values only for a consistent live ride (recording or paused) or
