@@ -75,6 +75,13 @@ def validate(path):
             # reject alternate layouts before GNU tar can interpret them.
             if item.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
                 raise ValueError("nonregular archive entry: {!r}".format(name))
+            # GNU PAX sparse v1.0 uses an ordinary type-0 header plus
+            # GNU.sparse.* metadata. tarfile translates it to a regular item
+            # with a sparse map even though GNU tar extracts it specially.
+            # Git source bundles cannot contain sparse-format members.
+            if (getattr(item, "sparse", None) is not None or
+                    any(key.startswith("GNU.sparse.") for key in item.pax_headers)):
+                raise ValueError("nonregular archive entry: {!r}".format(name))
             if item.isdir() and item.size:
                 raise ValueError("directory with unexpected payload: {!r}".format(name))
             if item.isfile():
