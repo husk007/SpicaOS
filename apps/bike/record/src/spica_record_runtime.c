@@ -150,20 +150,19 @@ spica_store_status_t spica_record_runtime_recover(
 static spica_owner_result_t live_result(spica_record_runtime_t *runtime,
                                        spica_owner_result_t result,
                                        spica_owner_state_t expected_owner,
-                                       bool allow_fix_noop)
+                                       bool allow_again, bool allow_invalid)
 {
     bool terminal = runtime->owner.state == SPICA_OWNER_COMPLETE ||
                     runtime->owner.state == SPICA_OWNER_INTERRUPTED;
     /* END/UNAVAILABLE/NOT_STARTED are not valid results from a live
      * owner, even while it still reports ACTIVE. Do not treat these as
      * queue exhaustion or permission to dispatch another journal action. */
-    /* ONLY a GPS FIX may legitimately return AGAIN or reject a sample as
-     * INVALID. No clock/control action promises a harmless retry outcome;
-     * unexpected non-OK leaves live-journal ownership uncertain. */
+    /* AGAIN is benign only for FIX. INVALID is also a valid precondition
+     * rejection for PAUSE/RESUME and a bad GPS sample, but a surprising
+     * clock/terminal INVALID can mask an inconsistent live owner. */
     if ((result.code != SPICA_OK &&
-         (!allow_fix_noop ||
-          (result.code != SPICA_ERR_AGAIN &&
-           result.code != SPICA_ERR_INVALID))) ||
+         !(result.code == SPICA_ERR_AGAIN && allow_again) &&
+         !(result.code == SPICA_ERR_INVALID && allow_invalid)) ||
         storage_fault(result) ||
         runtime->owner.state == SPICA_OWNER_FAILED ||
         /* A delegated operation cannot silently reset ownership. A benign
@@ -199,7 +198,7 @@ spica_owner_result_t spica_record_runtime_tick(
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_tick(&runtime->owner, now_ms),
-                       SPICA_OWNER_ACTIVE, false);
+                       SPICA_OWNER_ACTIVE, false, false);
 }
 
 spica_owner_result_t spica_record_runtime_fix(
@@ -210,7 +209,7 @@ spica_owner_result_t spica_record_runtime_fix(
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_fix(&runtime->owner, fix,
                                                      now_ms),
-                       SPICA_OWNER_ACTIVE, true);
+                       SPICA_OWNER_ACTIVE, true, true);
 }
 
 spica_owner_result_t spica_record_runtime_pause(
@@ -219,7 +218,7 @@ spica_owner_result_t spica_record_runtime_pause(
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_pause(&runtime->owner, now_ms),
-                       SPICA_OWNER_ACTIVE, false);
+                       SPICA_OWNER_ACTIVE, false, true);
 }
 
 spica_owner_result_t spica_record_runtime_resume(
@@ -229,7 +228,7 @@ spica_owner_result_t spica_record_runtime_resume(
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_resume(&runtime->owner,
                                                         now_ms),
-                       SPICA_OWNER_ACTIVE, false);
+                       SPICA_OWNER_ACTIVE, false, true);
 }
 
 spica_owner_result_t spica_record_runtime_stop(
@@ -238,7 +237,7 @@ spica_owner_result_t spica_record_runtime_stop(
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_stop(&runtime->owner, now_ms),
-                       SPICA_OWNER_COMPLETE, false);
+                       SPICA_OWNER_COMPLETE, false, false);
 }
 
 spica_owner_result_t spica_record_runtime_interrupt(
@@ -247,5 +246,5 @@ spica_owner_result_t spica_record_runtime_interrupt(
     if (!runtime || runtime->state != SPICA_RUNTIME_RECORDING)
         return invalid_owner();
     return live_result(runtime, spica_ride_owner_interrupt(&runtime->owner),
-                       SPICA_OWNER_INTERRUPTED, false);
+                       SPICA_OWNER_INTERRUPTED, false, false);
 }

@@ -40,11 +40,11 @@ Do not infer a successful build or device boot from the existence of scripts/con
 ## Current agent-actionable focus
 
 Non-GPS delegated no-op results (2026-10-27, WP-1-02):
-the runtime now distinguishes a harmless GPS FIX rejection/AGAIN from
-unexpected AGAIN/INVALID returned by clock, pause, resume, stop or explicit
-interrupt while owner remains ACTIVE. The latter latch FAILED, return IO,
-preserve original storage code/errno and do not re-dispatch. Ten mock-owner
-regressions and two GPS controls were added to the repository test.
+the runtime now allows AGAIN only for GPS FIX, and INVALID for GPS FIX or
+legitimately rejected PAUSE/RESUME mode. Unexpected AGAIN/INVALID from clock,
+stop or interrupt, and AGAIN from PAUSE/RESUME, latch FAILED/IO without
+redispatch, preserving storage code/errno. Ten mock-owner cases (eight
+fail-closed, two benign invalid-mode) plus two GPS controls were added.
 An independently modeled 12-case C99 harness reproduced the old defect
 (baseline abort) and passed strict GCC/Clang, UBSan and Clang static
 analysis. The committed fixture, linked C modules, root make check and

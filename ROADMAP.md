@@ -217,12 +217,12 @@ Scope:
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
 Non-GPS live-event outcome classification (2026-10-27):
-clock ticks, pause, resume, stop and explicit interrupt may no longer return
-AGAIN/INVALID while retaining ACTIVE ownership as an apparently safe no-op.
-These results now return IO and latch FAILED without a retry; only GPS FIX
-may yield benign AGAIN/INVALID. Original storage diagnostics are preserved.
-The in-repository mocked-owner fixture adds ten control cases and two GPS
-controls. An independent 12-case C99 policy harness reproduced the previous
+clock ticks, stop and interrupt no longer tolerate unexpected AGAIN/INVALID
+with ACTIVE ownership; PAUSE/RESUME reject AGAIN but keep INVALID as a
+harmless invalid-mode response. GPS FIX alone permits benign AGAIN and
+invalid GPS samples. Unexpected outcomes latch FAILED/IO without retries,
+while original storage diagnostics survive. The mocked-owner fixture adds
+ten control cases (eight errors, two invalid-mode no-ops) and two GPS controls. An independent 12-case C99 policy harness reproduced the previous
 defect (baseline abort) and passed with GCC, Clang, UBSan and Clang static
 analysis. The committed fixture and linked real-source tests have NOT run
 because the complete private checkout is inaccessible (GitHub DNS);
