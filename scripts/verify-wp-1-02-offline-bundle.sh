@@ -43,18 +43,13 @@ if ! ARCHIVED_COMMIT="$(gzip -dc -- "$BUNDLE" | git get-tar-commit-id)" ||
   printf 'Archive commit does not match its filename. No tests were run.\n' >&2
   exit 2
 fi
-# Reject non-SpicaOS members and traversal before unpacking into a private dir.
-if ! tar -tzf "$BUNDLE" | while IFS= read -r MEMBER; do
-  case "$MEMBER" in
-    SpicaOS/*) ;;
-    *) printf 'Unexpected archive member: %s\n' "$MEMBER" >&2; exit 1 ;;
-  esac
-  case "/$MEMBER/" in
-    *'/../'*|*'/./'*|*'/.git/'*)
-      printf 'Unsafe archive member: %s\n' "$MEMBER" >&2; exit 1 ;;
-  esac
-done; then
-  printf 'Unsafe/invalid archive member list. No tests were run.\n' >&2
+# Check member *types* as well as paths before tar extraction. A Git archive
+# can contain tracked symlinks; a listing of filenames alone cannot detect
+# link targets, hardlinks, special files, duplicates or parent-file conflicts.
+# Keep the checker outside the untrusted archive.
+CHECKER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+if ! PYTHONDONTWRITEBYTECODE=1 python3 "$CHECKER_DIR/check_wp_1_02_archive.py" "$BUNDLE"; then
+  printf 'Unsafe/invalid archive member layout. No tests were run.\n' >&2
   exit 2
 fi
 OUTPUT_ROOT="$2"

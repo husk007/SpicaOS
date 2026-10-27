@@ -216,6 +216,17 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Archive member safety preflight (2026-10-27): the offline WP-1-02
+bundle runner now checks the complete tar member layout with an external
+Python host-only parser before extraction. It refuses symlink/hardlink entries,
+special files, traversal/outside-root paths, Git metadata, duplicate names and
+file-as-parent collisions; basename+SHA-256+embedded Git commit validation is
+unchanged. A hermetic 12-case suite includes a genuine Git archive with a
+tracked symlink. The Python suite passed locally; repository make check and
+linked GPX/record/storage execution remain NOT RUN because a full private
+checkout is unavailable in the DNS-blocked test container. No CI/ARM/physical
+device evidence is implied. WP-1-02 remains PARTIAL.
+
 Offline bundle execution with a synthetic host Git snapshot (2026-10-27):
 `scripts/verify-wp-1-02-offline-bundle.sh` consumes the previously
 exported `SpicaOS-<40-hex-commit>.tar.gz` plus its SHA-256 sidecar on
