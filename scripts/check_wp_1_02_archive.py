@@ -4,6 +4,7 @@
 No files are extracted by this script. It rejects entries that could write
 outside the intended source directory or cause extraction-time surprises.
 """
+import gzip
 import os
 import sys
 import tarfile
@@ -15,6 +16,32 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_MEMBERS = 20000
+# Bound tar headers, PAX/GNU extensions and zero-padding too. Counting only
+# file members is not enough: a tiny gzip can hold huge PAX metadata that
+# tarfile decodes before returning its first ordinary member.
+MAX_STREAM_BYTES = 320 * 1024 * 1024
+
+
+class _BoundedUncompressedStream:
+    """A forward-only, bounded gzip reader for tarfile's streaming mode."""
+
+    def __init__(self, source):
+        self.source = source
+        self.used = 0
+
+    def read(self, size=-1):
+        remaining = MAX_STREAM_BYTES - self.used
+        if remaining < 0:
+            raise ValueError("decompressed source archive exceeds size limit")
+        # The extra byte distinguishes an exact-boundary read from overflow;
+        # never let the tar parser request an unbounded decompression.
+        if size is None or size < 0:
+            size = remaining + 1
+        data = self.source.read(min(size, remaining + 1))
+        self.used += len(data)
+        if self.used > MAX_STREAM_BYTES:
+            raise ValueError("decompressed source archive exceeds size limit")
+        return data
 
 
 def validate(path):
@@ -23,7 +50,12 @@ def validate(path):
     seen = {}
     total = 0
     count = 0
-    with tarfile.open(path, mode="r:gz") as archive:
+    # r| parses in one direction without seeking/re-reading the compressed
+    # input. Every decompressed byte, including hidden PAX headers, crosses
+    # the same budget before tarfile may allocate its metadata buffers.
+    with gzip.open(path, "rb") as source, tarfile.open(
+        fileobj=_BoundedUncompressedStream(source), mode="r|"
+    ) as archive:
         for item in archive:
             count += 1
             if count > MAX_MEMBERS:
