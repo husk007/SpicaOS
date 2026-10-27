@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Recorder control timestamp ordering (2026-10-27): the most
+recent accepted GPX point can be newer than the last fsynced checkpoint.
+The record adapter now refuses a checkpoint or STOP timestamp older than
+that point, and STOP validates the clock *before* appending the final
+G1F record. A new in-repository C regression checks both non-mutating
+rejections and later valid completion; it remains UNEXECUTED on the
+complete sources because the private checkout cannot be cloned via DNS.
+An isolated C99 model reproduced the old failure and passed GCC, Clang,
+UBSan and Clang static analysis with the new predicate. These checks do
+NOT establish the linked GPX/storage/SpicaBike suite, make check,
+ARM cross-build or physical microSD durability. GitHub Actions omitted
+(quota); phone/power-loss/recovery remain MANUAL. WP remains PARTIAL,
+with full-source host integration as the next actionable sub-scope.
+
 GNU PAX sparse-v1 source archive guard (2026-10-27): the previous
 archive whitelist rejected legacy sparse type S, but accepted GNU PAX
 sparse v1.0 entries whose outer tar type is ordinary regular (0).

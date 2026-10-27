@@ -6,6 +6,24 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Checkpoint and finish monotonic order (WP-1-02; 2026-10-27)
+
+The last durable checkpoint is not necessarily the last accepted GPS point:
+a point may have been appended after it. Checkpoint and finish requests now
+reject a timestamp earlier than the latest accepted point, even if that time
+is still after the previous checkpoint. The finish check occurs before a G1F
+footer is appended, so a clock rollback cannot leave a premature footer in
+the journal. This is a non-mutating INVALID response, not a storage failure
+or an instruction to discard the pending record.
+
+A deterministic C regression was added to `tests/test_record.c`. An isolated
+contract harness reproduced the old behavior (expected assertion failure)
+and passed GCC, Clang, UBSan and Clang static analysis after the guard.
+The **committed real-source test and linked integration have not run**:
+the private checkout cannot be cloned in the execution container due to
+GitHub DNS restrictions. No ARM cross-build or GT-I5700/microSD evidence
+is implied. The WP remains PARTIAL until full-source host verification.
+
 ## Host GPX link result may be uncertain (WP-1-02; 2026-10-26)
 
 The host-only `scripts/gpx_journal.py` exporter now checks the output name
