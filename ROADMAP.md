@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline archive decompression cap (2026-10-27): the existing compressed
+size and visible-member limits did not account for hidden PAX/GNU tar
+extension data. A compressed 197-byte valid fixture with 8 KiB of PAX
+metadata was accepted by the previous checker. The streaming gzip/tar
+validator now bounds all decompressed parser input (including extension
+headers) to 320 MiB before tarfile may allocate a huge header. Four new
+actual-parser regressions and the previous 18 structural/resource cases
+passed on an isolated local copy of the byte-verified Python checker and
+tests. The new four cases are wired into root make check. Full repository
+make check, linked GPX/storage/SpicaBike tests and ARM build remain NOT RUN;
+physical GT-I5700/microSD acceptance stays MANUAL. WP-1-02 is PARTIAL.
+
 Offline archive resource bounds (2026-10-27): the external member checker
 now fails before unpacking when a bundle exceeds 64 MiB compressed,
 64 MiB for a regular member, 256 MiB aggregate regular payload, 20,000

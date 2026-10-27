@@ -2678,3 +2678,33 @@ ARM cross-build, physical GT-I5700/microSD power-loss or installation/recovery.
 GitHub Actions remain intentionally unused (quota). Next agent-actionable
 step: run the real host integration suite from a verified complete source
 snapshot, diagnose failures and reassess WP-1-02 repository DoD.
+
+## WP-1-02 — Bound decompressed tar/PAX metadata (2026-10-27)
+
+Status: **PARTIAL**. The prior offline archive checker counted compressed
+bytes and regular-file member payloads, but tarfile eagerly expanded PAX
+metadata not visible as ordinary members. A real 197-byte gzip holding
+8 KiB of valid PAX comment data passed the old checker with no uncompressed
+stream cap. The host-only validator now parses the gzip/tar archive as a
+forward-only bounded stream: no more than 320 MiB of decompressed bytes,
+including hidden extension headers, can reach the tar parser. Existing
+limits on compressed bytes, regular members, total file payload, entry
+count, path structure, and link types are unchanged.
+
+**Actually executed:** on a local isolated copy of the exact GitHub Python
+checker and byte-matched existing tests, 12 previous archive-safety cases,
+6 previous member-size/count cases and 4 new real gzip/tar/PAX cases passed
+(22/22 total). The new tests cover compressed PAX expansion, compressed
+regular payload expansion, valid bounded PAX input and invalid gzip.
+Python syntax compilation passed. The modified Python checker and new test
+bytes were matched against the GitHub Git-blob SHAs; the baseline archive
+was accepted by the old checker. This is host parser evidence only, not
+proof of the real recorder or phone filesystem.
+
+**Not executed:** full fresh-checkout root make check, linked GPX/recorder/
+storage/SpicaBike C integration, ARM cross-build, GT-I5700 and microSD
+power-loss tests or install/recovery. GitHub Actions intentionally skipped
+(exhausted quota). Container still cannot resolve github.com to fetch the
+complete private checkout. Next agent scope remains the actual linked host
+suite from a complete source snapshot and fixing any failures; physical
+hardware evidence remains MANUAL.
