@@ -39,6 +39,24 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Recorder runtime lifecycle consistency (2026-10-27, WP-1-02):
+successful startup and live dispatch now require the GPX writer's state
+to match its owner. RECORDING requires ACTIVE, open, unfinished and healthy;
+COMPLETE requires closed/finished; INTERRUPTED requires closed/unfinished.
+Every event verifies this before delegating and after return. A mismatch
+fails closed with IO; pre-dispatch mismatch also reports unknown durability,
+latches FAILED and does not call the journal owner or retry. Existing
+read-only ride metrics observation shares the same invariant.
+The in-repository mock-owner regression adds 36 scenarios, NOT RUN here.
+An independent equivalent 36-case C99 policy model reproduced the former
+bug and passed GCC, Clang, Clang ASan/UBSan and Clang static analysis; these
+are only isolated host-model checks, not linked GPX/storage/SpicaBike tests.
+Complete private checkout remains unavailable through github.com DNS;
+root make check, in-repository C tests, linked host integration and ARM
+cross-build are NOT RUN. Actions deliberately skipped (quota). GT-I5700,
+microSD power-loss and install/recovery remain MANUAL. WP-1-02 remains
+PARTIAL; next: obtain trusted full sources, execute integration and repair.
+
 Offline tar directory-suffix type mismatch (2026-10-27, WP-1-02):
 the archived-source guard previously accepted a regular type-0 tar
 member named with a trailing slash. Python tarfile classified it as a
