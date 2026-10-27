@@ -33,7 +33,38 @@ if [[ ! "$EXPECTED_HASH" =~ ^[[:xdigit:]]{64}$ || "$HASH_NAME" != "$NAME" || -n 
   printf 'Invalid checksum sidecar format.\n' >&2
   exit 2
 fi
-ACTUAL_HASH="$(sha256sum < "$BUNDLE" | cut -d ' ' -f 1)"
+# The input pathname may be replaced between checksum, layout checks and
+# extraction. Capture a private, size-bounded regular-file snapshot once;
+# subsequent verification and extraction must consume the SAME bytes.
+SNAPSHOT_DIR="$(mktemp -d)"
+SNAPSHOT="$SNAPSHOT_DIR/source.tar.gz"
+trap 'rm -f -- "$SNAPSHOT"; rmdir -- "$SNAPSHOT_DIR"' EXIT
+if ! python3 - "$BUNDLE" "$SNAPSHOT" <<'PY'
+import os
+import stat
+import sys
+
+limit = 64 * 1024 * 1024  # Mirrors check_wp_1_02_archive.MAX_ARCHIVE_BYTES.
+flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+with os.fdopen(os.open(sys.argv[1], flags), "rb") as source:
+    if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+        raise SystemExit("Source archive is not a regular file")
+    with open(sys.argv[2], "xb") as snapshot:
+        copied = 0
+        while True:
+            chunk = source.read(min(1024 * 1024, limit + 1 - copied))
+            if not chunk:
+                break
+            copied += len(chunk)
+            if copied > limit:
+                raise SystemExit("Source archive exceeds 64 MiB limit")
+            snapshot.write(chunk)
+PY
+then
+  printf 'Unable to capture bounded source bundle snapshot. No tests were run.\n' >&2
+  exit 2
+fi
+ACTUAL_HASH="$(sha256sum < "$SNAPSHOT" | cut -d ' ' -f 1)"
 if [[ "${EXPECTED_HASH,,}" != "$ACTUAL_HASH" ]]; then
   printf 'Source archive checksum mismatch. No tests were run.\n' >&2
   exit 2
@@ -41,7 +72,7 @@ fi
 # Read a bounded header instead of piping the entire gzip stream into a
 # reader that stops early (SIGPIPE with pipefail for real source archives).
 CHECKER_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-if ! ARCHIVED_COMMIT="$(bash "$CHECKER_DIR/read-git-archive-commit.sh" "$BUNDLE")" ||
+if ! ARCHIVED_COMMIT="$(bash "$CHECKER_DIR/read-git-archive-commit.sh" "$SNAPSHOT")" ||
    [[ "$ARCHIVED_COMMIT" != "$EXPECTED_COMMIT" ]]; then
   printf 'Archive commit does not match its filename. No tests were run.\n' >&2
   exit 2
@@ -50,7 +81,7 @@ fi
 # can contain tracked symlinks; a listing of filenames alone cannot detect
 # link targets, hardlinks, special files, duplicates or parent-file conflicts.
 # Keep the checker outside the untrusted archive.
-if ! PYTHONDONTWRITEBYTECODE=1 python3 "$CHECKER_DIR/check_wp_1_02_archive.py" "$BUNDLE"; then
+if ! PYTHONDONTWRITEBYTECODE=1 python3 "$CHECKER_DIR/check_wp_1_02_archive.py" "$SNAPSHOT"; then
   printf 'Unsafe/invalid archive member layout. No tests were run.\n' >&2
   exit 2
 fi
@@ -59,7 +90,7 @@ mkdir -p -- "$OUTPUT_ROOT"
 OUTPUT_ROOT="$(cd "$OUTPUT_ROOT" && pwd -P)"
 RUN="$(mktemp -d "$OUTPUT_ROOT/wp-1-02-offline.XXXXXXXX")"
 mkdir -p "$RUN/source" "$RUN/evidence"
-tar -xzf "$BUNDLE" -C "$RUN/source" --no-same-owner --no-same-permissions
+tar -xzf "$SNAPSHOT" -C "$RUN/source" --no-same-owner --no-same-permissions
 ROOT="$RUN/source/SpicaOS"
 for REQUIRED in AGENTS.md ROADMAP.md docs/STATUS.md \
   apps/bike/record/Makefile scripts/verify-wp-1-02-host.sh; do
