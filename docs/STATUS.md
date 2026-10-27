@@ -39,6 +39,24 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+SRL1 inner-handle service-loop liveness (2026-10-27, WP-1-02):
+the service startup/first-frame rollback and stop predicate also checks
+journal.fd and journal.dirfd, not just runtime RECORDING, owner ACTIVE and
+recorder.open. A half-closed/contradictory SRL1 writer therefore prevents
+service teardown and fresh startup after FAILED; no automatic close occurs.
+The checked-in mock service-loop fixture now uses -1 as the closed
+descriptor sentinel and adds six scenarios across normal stop, failed
+service start and failed initial presentation, for both descriptor types.
+The new in-repository fixture was NOT RUN in the complete checkout. An
+isolated 7-case C99 predicate harness reproduced old acceptance and passed
+GCC, Clang, separate Clang ASan/UBSan and Clang static analysis.
+This is not linked real-source record/storage/SpicaBike evidence.
+Root make check and ARM cross-build remain NOT RUN (github.com DNS blocked
+in the execution container); GitHub Actions deliberately skipped (quota).
+Physical GT-I5700, microSD power-loss and recovery remain MANUAL.
+WP-1-02 stays PARTIAL. Next: complete-source linked host test run/fixes.
+
+
 Low-level journal descriptor consensus (2026-10-27, WP-1-02):
 the runtime now checks both recorder state flags and the underlying SRL1
 storage handle. An ACTIVE owner must hold nonnegative journal fd/dirfd and

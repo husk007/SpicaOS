@@ -186,6 +186,10 @@ static void initialize(void)
     stop_safely();
     memset(&loop,0,sizeof(loop));
     memset(&flow,0,sizeof(flow));
+    /* The real recorder initializer uses -1 for closed SRL1 handles.
+     * Zero-initialized mock fields must not pretend to own fd 0. */
+    flow.runtime.owner.recorder.journal.fd = -1;
+    flow.runtime.owner.recorder.journal.dirfd = -1;
     memset(&services,0,sizeof(services));
     frames = navigation = confirmations = confirm_releases = stops = fixes = ticks = calls = 0u;
     event_count = event_index = 0u;
@@ -776,6 +780,76 @@ static void test_unresolved_owner_survives_startup_failures(void)
     assert(service_stops == 1u);
 }
 
+/* The public recorder OPEN flag can become false while the real SRL1
+ * file or directory descriptor is still owned. Neither half-closed state
+ * permits service teardown or retry after a startup/presentation failure.
+ * The mock assigns sentinel integers only; it never opens a device/file.
+ * Setting both back to -1 simulates independently verified closure. */
+static void test_inner_journal_descriptors_keep_services(void)
+{
+    unsigned mode;
+    for (mode = 0u; mode < 2u; ++mode) {
+        initialize();
+        flow.runtime.state = SPICA_RUNTIME_FAILED;
+        flow.runtime.owner.state = SPICA_OWNER_FAILED;
+        flow.runtime.owner.recorder.open = false;
+        if (mode == 0u)
+            flow.runtime.owner.recorder.journal.fd = 17;
+        else
+            flow.runtime.owner.recorder.journal.dirfd = 18;
+        assert(spica_record_service_loop_start(&loop, &services, &flow,
+            &canvas, &request) == SPICA_OK);
+        assert(loop.started && loop.services_started);
+        assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+        assert(loop.started && service_stops == 0u);
+        assert(spica_record_service_loop_interrupt(&loop) == SPICA_ERR_INVALID);
+        assert(interruptions == 0u);
+        flow.runtime.owner.recorder.journal.fd = -1;
+        flow.runtime.owner.recorder.journal.dirfd = -1;
+        assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+        assert(!loop.started && service_stops == 1u);
+
+        initialize();
+        flow.runtime.state = SPICA_RUNTIME_FAILED;
+        flow.runtime.owner.state = SPICA_OWNER_FAILED;
+        if (mode == 0u)
+            flow.runtime.owner.recorder.journal.fd = 17;
+        else
+            flow.runtime.owner.recorder.journal.dirfd = 18;
+        startup_fails = true;
+        assert(spica_record_service_loop_start(&loop, &services, &flow,
+            &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+        assert(loop.started && loop.faulted && !loop.services_started);
+        assert(service_starts == 1u && service_stops == 0u);
+        assert(spica_record_service_loop_start(&loop, &services, &flow,
+            &canvas, &request) == SPICA_ERR_UNAVAILABLE);
+        assert(service_starts == 1u);
+        assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+        flow.runtime.owner.recorder.journal.fd = -1;
+        flow.runtime.owner.recorder.journal.dirfd = -1;
+        assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+        assert(!loop.started && service_stops == 0u);
+
+        initialize();
+        flow.runtime.state = SPICA_RUNTIME_FAILED;
+        flow.runtime.owner.state = SPICA_OWNER_FAILED;
+        if (mode == 0u)
+            flow.runtime.owner.recorder.journal.fd = 17;
+        else
+            flow.runtime.owner.recorder.journal.dirfd = 18;
+        display_works = false;
+        assert(spica_record_service_loop_start(&loop, &services, &flow,
+            &canvas, &request) == SPICA_ERR_IO);
+        assert(loop.started && loop.faulted && loop.services_started);
+        assert(service_starts == 1u && service_stops == 0u);
+        assert(spica_record_service_loop_stop(&loop) == SPICA_ERR_UNAVAILABLE);
+        flow.runtime.owner.recorder.journal.fd = -1;
+        flow.runtime.owner.recorder.journal.dirfd = -1;
+        assert(spica_record_service_loop_stop(&loop) == SPICA_OK);
+        assert(!loop.started && service_stops == 1u);
+    }
+}
+
 int main(void)
 {
     test_choice_and_ride();
@@ -793,6 +867,7 @@ int main(void)
     test_live_failed_service_start_retains_close_path();
     test_failed_runtime_keeps_open_recorder_services();
     test_unresolved_owner_survives_startup_failures();
+    test_inner_journal_descriptors_keep_services();
     puts("Service-backed SpicaBike host startup loop: PASS");
     return 0;
 }
