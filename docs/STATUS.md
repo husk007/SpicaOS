@@ -39,6 +39,23 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Host exporter GPX numeric canonicalization (2026-10-28, WP-1-02):
+`scripts/gpx_journal.py` now aligns its accepted coordinate and elevation
+spelling/ranges with the C read-only journal probe and GPX writer.
+Checksummed but noncanonical signed-zero coordinates, padded/negative-zero
+elevation, and altitude beyond the writer's rounded bounds are rejected
+before exporting or publishing. Added eight rejected and six accepted
+regressions to the in-repository host CLI tests; these checked-in tests
+are NOT RUN against the full private checkout. An isolated Python grammar
+extraction reproduced seven predecessor false acceptances and passed
+5 valid / 7 invalid cases plus Python syntax compilation. This is not
+actual linked GPX/storage/SpicaBike evidence. The complete checkout remains
+unavailable in the execution container (github.com DNS); `make check`,
+full suite and ARM cross-build NOT RUN. GitHub Actions intentionally omitted
+(quota); GT-I5700, microSD power-loss, installation and recovery remain
+MANUAL. WP remains PARTIAL; next full trusted-source host tests/fixes.
+
+
 
 Canonical GPX coordinate grammar (2026-10-28, WP-1-02): the semantic
 journal probe rejects -0.0000000 in both latitude and longitude because
