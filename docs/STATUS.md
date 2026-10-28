@@ -42,7 +42,7 @@ Do not infer a successful build or device boot from the existence of scripts/con
 WP-1-02 — post-link pending-path ownership (2026-10-28):
 After the first GPX output directory fsync, the C publisher now verifies
 that the pending filename still references the original staged GPX inode
-and that both links and contents match the staged snapshot. Missing,
+with the expected link count, file type, size and modification time. Missing,
 symlink-replaced or foreign regular pending entries are no longer blindly
 unlinked or reported as successful publication; return is
 SPICA_STORE_DURABILITY_UNKNOWN and the existing GPX/foreign entry remains
