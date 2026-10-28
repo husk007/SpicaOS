@@ -42,8 +42,8 @@ Do not infer a successful build or device boot from the existence of scripts/con
 Recorder instance single-use invariant (2026-10-28, WP-1-02): after a
 successful fresh journal acquisition or clean journal continuation, the
 recorder retains a `used` flag even after close. Fresh begin or resume on
-the same closed object is rejected before touching storage; explicit
-reinitialization/new ownership is required. Checked-in C regressions cover
+the same closed object is rejected without creating or reopening a
+journal; explicit reinitialization/new ownership is required. Checked-in C regressions cover
 an unfinished fresh recording and a resumed recording, both entrypoints,
 and absence of new journal creation. These new checked-in tests were
 NOT RUN on complete sources. Both real C entrypoint modules were copied
