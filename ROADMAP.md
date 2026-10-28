@@ -216,6 +216,23 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+C GPX publisher post-link destination validation (2026-10-28):
+The target-neutral C99/POSIX publisher now checks the destination's regular-file
+identity, size and mtime after BOTH directory fsync boundaries, before returning
+SPICA_STORE_OK. A disappeared, replaced or appended output instead returns
+SPICA_STORE_DURABILITY_UNKNOWN without treating publication as safe to retry.
+An altered destination detected before pending-name cleanup retains the owned
+pending inode; a late change after cleanup cannot restore that name.
+Three GNU/Linux directory-fsync fault-injection cases are checked into the
+publisher test, wired through its Makefile. These checked-in tests and full
+make check were NOT RUN (private checkout cannot be obtained on the isolated
+host due to GitHub DNS). The extracted stat predicate passed a separate
+four-case POSIX guard harness with GCC, Clang, ASan, UBSan and Clang analysis;
+this is NOT full linked C integration. No ARM or physical GT-I5700/microSD
+power-loss evidence is claimed; Actions intentionally skipped (quota).
+WP-1-02 remains PARTIAL; next is full trusted-source host suites, regression
+fixes and reassessment. This check does not lock an untrusted writable directory.
+
 Post-link GPX destination snapshot (2026-10-28): host `publish_new`
 now checks the published destination's regular-file identity, size and mtime
 both before removing the owned staging name and after its final directory
