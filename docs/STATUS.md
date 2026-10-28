@@ -47,13 +47,17 @@ modification, replacement, disappearance or foreign pending-name swaps return
 SPICA_STORE_DURABILITY_UNKNOWN instead of false success; foreign names and
 available pending evidence are retained for inspection. Four deterministic
 GNU/Linux linker-wrapped fsync regression scenarios and a clean-success case
-are checked into the record package. Executed here: standalone POSIX C99
-five-case predicate harness with GCC, Clang, Clang ASan, UBSan and Clang static
-analysis PASS. The checked-in real-summary fixture, full record integration,
-root make check and ARM cross-build are NOT RUN (private repository checkout
-unavailable to container: github.com DNS). GitHub Actions skipped (quota).
-GT-I5700/microSD power-loss and install/recovery remain MANUAL; WP-1-02
-remains PARTIAL, with linked real-source host tests next.
+are checked into the record package. Executed here: exact GitHub-blob-matched
+modified C publisher and checked-in C regression fixture together on host,
+with minimal substitute type declarations and an errno adapter (not the full
+dependency graph): 5/5 PASS GCC/Clang strict C99, ASan, UBSan, Clang static
+analysis. The exact unmodified main publisher failed the new regression as
+expected (exit 134). A separate five-case POSIX policy harness also passed.
+The complete checkout record integration, root make check and ARM cross-build
+remain NOT RUN (private checkout cannot be fetched: github.com DNS).
+GitHub Actions skipped (quota). GT-I5700/microSD power-loss and
+install/recovery remain MANUAL; WP-1-02 remains PARTIAL, with full trusted
+source integration next.
 
 WP-1-02 — GPX publisher result-info fail-closed (2026-10-28):
 A late close error after GPX publication could yield
