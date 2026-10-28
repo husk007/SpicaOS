@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Canonical GPX elevation replay (2026-10-28): the read-only SRL1/G1P
+probe previously accepted checksummed <ele> values outside the GPX writer's
+representable range, redundant leading zeros and negative zero. Probe
+validation now accepts only writer-compatible tenths and bounded magnitudes
+(including exact rounded -10000.0/100000.0 boundaries). A checked-in
+deterministic host regression covers six valid and seven rejected values.
+The isolated 15-case C99 predicate reproduction passed GCC, Clang, UBSan
+and Clang static analysis; seven predecessor false acceptances reproduced.
+The checked-in fixture, linked GPX/storage/SpicaBike tests, make check
+and ARM cross-build remain NOT RUN without a complete private checkout
+(github.com DNS unavailable). Actions intentionally skipped due to quota;
+GT-I5700/microSD/power-loss/install recovery remain MANUAL. WP stays
+PARTIAL; next: real-source linked integration on a trusted checkout.
+
+
 Exact closed-descriptor sentinel (2026-10-28): the service-backed startup
 rollback, failed-first-frame and stop policy previously treated every
 negative SRL1 journal fd/dirfd as closed. Only -1 is the defined closed

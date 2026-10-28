@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The read-only GPX journal probe requires canonical, writer-compatible
+one-decimal elevation values. Checksummed records containing out-of-range
+altitudes, leading zeros or negative zero are not safe recovery inputs.
+The serialized rounded endpoints -10000.0 and 100000.0 remain accepted.
+This is host-level semantic validation, not physical GPS accuracy evidence.
+
+
 The service-loop teardown/startup guard now also checks the inner SRL1
 file and directory descriptors, not only the outer recorder OPEN flag and
 owner/runtime state. An unexpected retained descriptor prevents service

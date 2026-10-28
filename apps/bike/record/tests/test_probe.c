@@ -116,6 +116,48 @@ static void assert_code(int dirfd,spica_store_code_t expected)
     if (expected==SPICA_STORE_CORRUPT) assert(info.points==0);
 }
 
+/* A checksummed journal point is not safe merely because its XML tags
+ * parse: only GPX writer canonical elevation spelling/range is accepted.
+ * Include rounded one-decimal endpoints and zero to avoid false rejects. */
+static void test_elevation_grammar(int dirfd)
+{
+    const char *valid[] = {
+        "0.0", "103.7", "-0.1", "99999.9", "100000.0", "-10000.0"
+    };
+    const char *invalid[] = {
+        "000.0", "0103.7", "-0.0", "999999.9", "-999999.9",
+        "100000.1", "-10000.1"
+    };
+    char point[256];
+    size_t i;
+    spica_record_probe_t info;
+
+    for (i = 0u; i < sizeof(valid) / sizeof(valid[0]); ++i) {
+        int n = snprintf(point, sizeof(point),
+                         "<trkpt lat=\"52.0000000\" lon=\"21.0000000\">"
+                         "<ele>%s</ele>"
+                         "<time>2026-10-23T09:00:00.123Z</time></trkpt>\n",
+                         valid[i]);
+        assert(n > 0 && (size_t)n < sizeof(point));
+        reset(dirfd);
+        append(dirfd, "G1P:", point);
+        assert(spica_record_probe(dirfd, "ride.srl", &info).code ==
+               SPICA_STORE_OK);
+        assert(info.have_point && info.points == 1u && info.segments == 1u);
+    }
+    for (i = 0u; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
+        int n = snprintf(point, sizeof(point),
+                         "<trkpt lat=\"52.0000000\" lon=\"21.0000000\">"
+                         "<ele>%s</ele>"
+                         "<time>2026-10-23T09:00:00.123Z</time></trkpt>\n",
+                         invalid[i]);
+        assert(n > 0 && (size_t)n < sizeof(point));
+        reset(dirfd);
+        append(dirfd, "G1P:", point);
+        assert_code(dirfd, SPICA_STORE_CORRUPT);
+    }
+}
+
 int main(void)
 {
     char path[]="/tmp/spica-probe-XXXXXX";
@@ -127,6 +169,7 @@ int main(void)
     assert(dir);
     dirfd=open(dir,O_RDONLY|O_DIRECTORY);
     assert(dirfd>=0);
+    test_elevation_grammar(dirfd);
     reset(dirfd);
     /* EOF before the first header and EOF inside its payload both mean
      * I/O failure, not unrelated NO_SPACE/MISSING from stale errno. */

@@ -94,17 +94,36 @@ static bool coordinate(const char **p, const char *end, double *value,
     return integer <= max_abs && (integer < max_abs || fraction == 0);
 }
 
+/* Only accept decimal elevations the GPX writer can serialize. In
+ * particular, do not treat a checksum-valid but out-of-range/alternate
+ * spelling as a safe journal point during restart or publication.
+ * Values are rounded to tenths by the writer, so the exact endpoints
+ * -10000.0 and 100000.0 can arise from in-range measurements. */
 static bool elevation(const char **p, const char *end)
 {
-    int dummy;
-    size_t count = 0;
-    if (*p < end && **p == '-') ++*p;
+    bool negative = false;
+    const char *first_digit;
+    unsigned magnitude = 0u;
+    size_t count = 0u;
+    int tenths;
+    if (*p < end && **p == '-') {
+        negative = true;
+        ++*p;
+    }
+    first_digit = *p;
     while (*p < end && **p >= '0' && **p <= '9' && count < 6u) {
+        magnitude = magnitude * 10u + (unsigned)(**p - '0');
         ++*p;
         ++count;
     }
-    return count > 0u && tag(p, end, ".") &&
-           digits(p, end, 1u, &dummy) && tag(p, end, "</ele>");
+    if (count == 0u || (count > 1u && first_digit[0] == '0') ||
+        !tag(p, end, ".") || !digits(p, end, 1u, &tenths) ||
+        !tag(p, end, "</ele>")) return false;
+    if (negative && magnitude == 0u && tenths == 0) return false;
+    return negative ? (magnitude < 10000u ||
+                       (magnitude == 10000u && tenths == 0)) :
+                      (magnitude < 100000u ||
+                       (magnitude == 100000u && tenths == 0));
 }
 
 static bool leap(int y)
