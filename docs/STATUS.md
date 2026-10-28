@@ -39,6 +39,8 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 canonical TAR end guard (2026-10-28): host offline archive verification now checks a second all-zero TAR end block and all remaining gzip-decoded padding; an explicit one-block tar reader prevents its internal prefetch from hiding malformed trailing bytes. Four deterministic regressions were added. An independent seven-case Python gzip/tarfile model passed (the old behavior accepted all four malformed cases); modified in-repository tests, full make check, linked GPX/storage/SpicaBike tests, and ARM cross-build remain NOT RUN (private repository unavailable to host). GitHub Actions skipped (quota); physical phone/microSD and installation evidence MANUAL.
+
 WP-1-02 source-bundle gzip EOF verification (2026-10-28):
 The host archive checker now drains its existing bounded decompression
 reader after TAR's end marker, so a CRC-corrupt/truncated gzip footer or
