@@ -156,6 +156,16 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The C99/POSIX GPX publisher now treats a changed published GPX name as an
+unknown outcome, even if its directory fsync calls succeeded: after each
+post-link sync it checks for the same regular file, size and modification time
+as the staged GPX. A first-sync mismatch keeps the pending hardlink for
+inspection; a second-sync mismatch cannot recreate an already removed
+pending name. The caller must inspect the published output before retrying.
+This is a host-filesystem safety guard and does not prove crash durability
+on the GT-I5700 microSD or safety against a malicious concurrent writer.
+The new checked-in C fault tests await complete-source host execution.
+
 The host-only GPX journal exporter now enforces the same canonical numeric
 contract as the C read-only journal probe: no negative-zero latitude or
 longitude; no padded, negative-zero or out-of-range elevation; legal rounded

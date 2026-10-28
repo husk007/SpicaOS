@@ -27,6 +27,20 @@ static bool inject_after_second_probe;
 static bool inject_pending_swap;
 static bool inject_pending_inplace_edit;
 
+/* Deterministic competing-writer faults at the two post-link directory syncs.
+ * The wrapper runs the real fsync, then changes the output before the
+ * publisher can inspect the destination. No target device is involved. */
+typedef enum {
+    POSTLINK_NONE = 0,
+    POSTLINK_APPEND_FIRST,
+    POSTLINK_REPLACE_FIRST,
+    POSTLINK_REMOVE_SECOND
+} postlink_fault_t;
+static postlink_fault_t postlink_fault;
+static const char *postlink_name;
+static unsigned directory_syncs;
+static bool postlink_injected;
+
 static uint32_t checksum(const unsigned char *bytes, size_t n)
 {
     uint32_t h = UINT32_C(2166136261);
@@ -93,6 +107,48 @@ spica_store_status_t __wrap_spica_record_probe(int dirfd, const char *name,
         inject_pending_swap = false;
     }
     return r;
+}
+
+int __real_fsync(int fd);
+int __wrap_fsync(int fd)
+{
+    int rc = __real_fsync(fd);
+    struct stat st;
+    if (rc != 0 || postlink_fault == POSTLINK_NONE ||
+        fstat(fd, &st) < 0 || !S_ISDIR(st.st_mode))
+        return rc;
+    ++directory_syncs;
+    if ((postlink_fault == POSTLINK_REMOVE_SECOND && directory_syncs == 2u) ||
+        (postlink_fault != POSTLINK_REMOVE_SECOND && directory_syncs == 1u)) {
+        if (postlink_fault == POSTLINK_APPEND_FIRST) {
+            int out = openat(fd, postlink_name, O_WRONLY | O_APPEND |
+                            O_NOFOLLOW | O_CLOEXEC);
+            assert(out >= 0);
+            assert(write(out, "INJECT", 6u) == 6);
+            assert(close(out) == 0);
+        } else {
+            assert(unlinkat(fd, postlink_name, 0) == 0);
+            if (postlink_fault == POSTLINK_REPLACE_FIRST)
+                assert(symlinkat("ride.srl", fd, postlink_name) == 0);
+        }
+        postlink_injected = true;
+    }
+    return rc;
+}
+
+static void arm_postlink(postlink_fault_t fault, const char *name)
+{
+    assert(postlink_fault == POSTLINK_NONE && fault != POSTLINK_NONE);
+    postlink_fault = fault;
+    postlink_name = name;
+    directory_syncs = 0u;
+    postlink_injected = false;
+}
+
+static void disarm_postlink(void)
+{
+    postlink_fault = POSTLINK_NONE;
+    postlink_name = NULL;
 }
 
 static void absent(int dirfd, const char *name)
@@ -179,10 +235,55 @@ int main(void)
     assert(r.code == SPICA_STORE_OK && published.source.points == 2u);
     assert(unlinkat(dirfd, "after-tamper.gpx", 0) == 0);
 
+    /* The first directory fsync can finish after an external writer
+     * appended to the already published inode. Staging must survive. */
+    arm_postlink(POSTLINK_APPEND_FIRST, "postedit.gpx");
+    r = spica_record_publish(dirfd, "ride.srl", "postedit.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 1u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    assert(fstatat(dirfd, ".postedit.gpx.pending", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(pending_stat.st_mode) && pending_stat.st_nlink == 2);
+    disarm_postlink();
+    assert(unlinkat(dirfd, "postedit.gpx", 0) == 0);
+    assert(unlinkat(dirfd, ".postedit.gpx.pending", 0) == 0);
+
+    /* A foreign symlink replacing the destination after first sync must
+     * be retained, alongside our original pending inode for inspection. */
+    arm_postlink(POSTLINK_REPLACE_FIRST, "postswap.gpx");
+    r = spica_record_publish(dirfd, "ride.srl", "postswap.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 1u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    assert(fstatat(dirfd, "postswap.gpx", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISLNK(pending_stat.st_mode));
+    assert(fstatat(dirfd, ".postswap.gpx.pending", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(pending_stat.st_mode));
+    disarm_postlink();
+    assert(unlinkat(dirfd, "postswap.gpx", 0) == 0);
+    assert(unlinkat(dirfd, ".postswap.gpx.pending", 0) == 0);
+
+    /* The second directory fsync may also see an external unlink after
+     * our staging name was removed. Never report a successful output. */
+    arm_postlink(POSTLINK_REMOVE_SECOND, "postgone.gpx");
+    r = spica_record_publish(dirfd, "ride.srl", "postgone.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 2u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    disarm_postlink();
+    absent(dirfd, "postgone.gpx");
+    absent(dirfd, ".postgone.gpx.pending");
+
     assert(unlinkat(dirfd, "fresh.gpx", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
     assert(close(dirfd) == 0);
     assert(rmdir(path) == 0);
-    puts("GPX post-probe race rejection: PASS");
+    puts("GPX post-probe and post-link race rejection: PASS");
     return 0;
 }

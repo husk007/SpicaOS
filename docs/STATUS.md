@@ -39,6 +39,26 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 — C GPX publisher post-link destination checks (2026-10-28):
+A newly published GPX could previously be modified, replaced or removed by
+an uncooperative writer while directory fsync returned success, causing
+the C publisher to report SPICA_STORE_OK. The publisher now checks the
+destination name, regular-file identity, size and mtime immediately after
+the first sync and again after the staging-name removal/final sync.
+Mismatch or inaccessible destination means DURABILITY_UNKNOWN, never success;
+the pending inode is retained if the mismatch occurs before cleanup.
+Three GNU/Linux wrapped-fsync regression cases were added to the existing
+post-probe test: append and symlink replacement at first sync, disappearance
+at second sync. The Makefile enables the wrapper. These checked-in cases
+are NOT RUN: isolated execution container still cannot resolve github.com
+and has no complete private checkout. The independently extracted C99
+snapshot predicate passed a four-condition POSIX harness under GCC, Clang,
+Clang ASan, Clang UBSan and Clang static analysis. This is static/isolated
+guard evidence only, NOT real publisher integration. Root make check,
+record test/integration and ARM cross-build NOT RUN. GitHub Actions not
+invoked (quota); GT-I5700 microSD power-loss, flash and recovery MANUAL.
+WP stays PARTIAL. Next: full trusted-source host integration and any fixes.
+
 Post-link GPX destination snapshot (2026-10-28): host `publish_new`
 now checks the published destination's regular-file identity, size and mtime
 both before removing the owned staging name and after its final directory
