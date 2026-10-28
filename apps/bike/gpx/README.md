@@ -71,6 +71,17 @@ completed/recovered GPX publication from the device, and a durable versioned
 ride summary are **still missing**. No phone/microSD
 power-failure guarantee or ARM cross-build evidence is claimed.
 
+## Host exporter numeric consistency with the C probe
+
+The host-only journal replay checks writer-compatible fixed-point coordinate
+and elevation tokens, not just well-formed GPX XML and record checksums.
+It rejects signed-zero coordinates, noncanonical elevation zero/padding, and
+altitude outside the rounded C GPX writer limits (-10000.0 to 100000.0).
+Boundary values and nonzero small negatives remain valid. Integer-scaled
+range comparisons avoid float boundary ambiguity. Regression fixtures are
+in `tests/test_gpx_journal.py`; execution still requires an accessible
+checkout. This is not a claim of phone, microSD or cross-build validation.
+
 ## Host exporter source-snapshot consistency
 
 The read-only SRL1 exporter now checks that a source journal's inode,
