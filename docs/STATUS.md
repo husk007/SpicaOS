@@ -39,6 +39,25 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 — post-link pending-path ownership (2026-10-28):
+After the first GPX output directory fsync, the C publisher now verifies
+that the pending filename still references the original staged GPX inode
+and that both links and contents match the staged snapshot. Missing,
+symlink-replaced or foreign regular pending entries are no longer blindly
+unlinked or reported as successful publication; return is
+SPICA_STORE_DURABILITY_UNKNOWN and the existing GPX/foreign entry remains
+for inspection. The in-repo GNU/Linux fault-injection regression exercises
+symlink and regular-file replacement; the earlier implementation would
+delete both. **Executed:** standalone five-case POSIX ownership predicate
+harness, GCC/Clang strict C99 PASS, Clang ASan PASS, UBSan PASS, Clang
+static analysis PASS. This harness is NOT the linked real-module suite.
+**Not executed:** new checked-in fixture, package make test/integration,
+root make check, ARM cross-build, GT-I5700/microSD power-loss or installation.
+The private GitHub checkout is unavailable to the container (DNS);
+GitHub Actions intentionally omitted (quota). A hostile directory can
+still race the final check and unlink, so only controlled writable directories
+are in scope. WP-1-02 stays PARTIAL; next: complete linked host suites.
+
 WP-1-02 — C GPX publisher post-link destination checks (2026-10-28):
 A newly published GPX could previously be modified, replaced or removed by
 an uncooperative writer while directory fsync returned success, causing
