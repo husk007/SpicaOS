@@ -39,6 +39,27 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+
+WP-1-02 linked read-only GPX probe host verification (2026-10-28):
+six original source/header/test files from main
+`ab2fcaf33345f0c3dfb92a6174f7a425064b682a` were reconstructed
+in a partial local checkout; each file's Git blob SHA matched GitHub.
+The **actual** `spica_record_probe.c` and `spica_storage.c` were linked
+against the checked-in `test_probe.c` (with `--wrap=read`) and
+`test_probe_close_fault.c` (with `--wrap=close`), without substitute
+project headers or adapter shims. Both binaries executed successfully
+on GCC strict C99 (2/2 PASS) and Clang strict C99 (2/2 PASS);
+separate Clang AddressSanitizer (2/2 PASS), UndefinedBehaviorSanitizer
+(2/2 PASS), and `clang --analyze` (PASS) also completed.
+These are **real linked probe/storage host suites**, not just isolated
+policy models. They do **not** establish successful root `make check`,
+the complete record test/integration suites, ARM cross-build or hardware
+acceptance; those checks remain NOT RUN. GitHub Actions were not
+invoked (quota). Physical GT-I5700/microSD power-loss, flash, install
+and recovery evidence remain MANUAL. WP-1-02 stays PARTIAL; continue
+with the remaining complete-source linked recorder and SpicaBike tests.
+
+
 WP-1-02 canonical TAR end guard (2026-10-28): host offline archive verification now checks a second all-zero TAR end block and all remaining gzip-decoded padding; an explicit one-block tar reader prevents its internal prefetch from hiding malformed trailing bytes. Four deterministic regressions were added. An independent seven-case Python gzip/tarfile model passed (the old behavior accepted all four malformed cases); modified in-repository tests, full make check, linked GPX/storage/SpicaBike tests, and ARM cross-build remain NOT RUN (private repository unavailable to host). GitHub Actions skipped (quota); physical phone/microSD and installation evidence MANUAL.
 
 WP-1-02 source-bundle gzip EOF verification (2026-10-28):
