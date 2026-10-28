@@ -39,6 +39,20 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 host GPX extra-hardlink ownership (2026-10-28): after no-clobber
+publication, the exporter now checks the expected link count (two before
+staging removal, one after the final directory sync). An unexpected third
+hardlink or an extra hardlink added during final sync cannot be reported as
+confirmed success. Two deterministic POSIX directory-fsync fault fixtures
+were added to the checked-in Python tests but have NOT RUN on complete
+repository sources. A separate local two-boundary POSIX reproduction
+confirmed the previous false success and the new predicate's rejection;
+this does not establish integrated exporter verification. Full make check,
+record integration, ARM cross-build NOT RUN (GitHub DNS unavailable).
+Actions deliberately skipped (quota). GT-I5700, microSD power loss,
+installation and recovery remain MANUAL. WP-1-02 remains PARTIAL.
+
+
 Post-link ride-summary GPX-source revalidation (2026-10-28, WP-1-02):
 the sidecar writer now rechecks the original GPX source descriptor and its
 caller-relative filename after each directory fsync once the sidecar link
