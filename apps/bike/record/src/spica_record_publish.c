@@ -328,7 +328,7 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     if (fstatat(dirfd, gpx_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
-    if (!same_published(&staged, &path_stat)) {
+    if (!same_published(&staged, &path_stat) || path_stat.st_nlink != 2) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
     /* The pending name may be removed or replaced during the first directory
@@ -354,11 +354,12 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
     /* Likewise, do not report success when a later actor changes the
-     * published name while the staging-name removal is being synced. */
+     * published name or adds a hardlink while staging removal is synced.
+     * The output must be the sole remaining link. */
     if (fstatat(dirfd, gpx_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
-    if (!same_published(&staged, &path_stat)) {
+    if (!same_published(&staged, &path_stat) || path_stat.st_nlink != 1) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
     info->source = first;
