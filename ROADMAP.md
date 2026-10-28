@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline source archive pathname bounds (2026-10-28): the host-only
+WP-1-02 bundle validator now rejects member paths above 4096 UTF-8
+bytes or 128 path components before its parent-chain checks.
+This prevents PAX-supplied long/deep names from causing pathological
+validation cost; no target device paths or filesystem assumptions changed.
+Five deterministic tar/PAX cases are wired into root make check.
+On an isolated host subset, exact GitHub blob-matched validator and
+existing resource/stream fixtures plus the new cases passed 15/15;
+the three new rejection cases failed against pre-change code.
+Full checkout make check, linked GPX/storage/SpicaBike tests and ARM
+cross-build were NOT RUN (github.com remains unreachable from this host).
+GitHub Actions deliberately omitted (quota). GT-I5700, microSD power
+loss and install/recovery remain MANUAL. WP-1-02 remains PARTIAL;
+next: full trusted-source host integration and regression repair.
+
 Host exporter post-link journal revalidation (2026-10-28): the Python GPX
 export path now rechecks the source snapshot after *both* output directory
 fsyncs. If a concurrent append/replacement invalidates the journal after
