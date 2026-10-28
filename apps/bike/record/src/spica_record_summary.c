@@ -138,6 +138,22 @@ static bool same_published(const struct stat *staged, const struct stat *named)
            staged->st_mtim.tv_nsec == named->st_mtim.tv_nsec;
 }
 
+/* A published sidecar must not certify a GPX changed while the sidecar
+ * directory entry was being synced. After linkat succeeded any such failure
+ * leaves an inspection-required, uncertain sidecar publication. */
+static spica_store_status_t verify_gpx_after_link(
+    int dirfd, int source, const char *gpx_name, const struct stat *initial)
+{
+    struct stat held, named;
+    if (fstat(source, &held) < 0 ||
+        fstatat(dirfd, gpx_name, &named, AT_SYMLINK_NOFOLLOW) < 0)
+        return result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    if (!same_gpx_source(initial, &held) ||
+        !same_gpx_source(initial, &named))
+        return result(SPICA_STORE_DURABILITY_UNKNOWN, 0);
+    return result(SPICA_STORE_OK, 0);
+}
+
 static spica_store_status_t save_summary(
     int dirfd, const char *gpx_name, const char *summary_name,
     const spica_record_publish_info_t *publication,
@@ -302,6 +318,8 @@ static spica_store_status_t save_summary(
     if (!same_published(&staged, &dest)) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
+    r = verify_gpx_after_link(dirfd, source, gpx_name, &file);
+    if (r.code != SPICA_STORE_OK) goto done;
     /* Verify the pending descriptor AND pathname before unlinking. Never
      * remove a foreign replacement or report clean publication after loss
      * of the original staging name. Both links must still exist. */
@@ -328,6 +346,8 @@ static spica_store_status_t save_summary(
     if (!same_published(&staged, &dest)) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
+    r = verify_gpx_after_link(dirfd, source, gpx_name, &file);
+    if (r.code != SPICA_STORE_OK) goto done;
     r = result(SPICA_STORE_OK, 0);
 done:
     /* Keep the descriptor open while deciding whether a pending name is

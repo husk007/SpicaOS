@@ -216,6 +216,26 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Post-link ride-summary GPX-source revalidation (2026-10-28, WP-1-02):
+the sidecar writer now rechecks the original GPX source descriptor and its
+caller-relative filename after each directory fsync once the sidecar link
+exists. Same-inode append, replacement or disappeared GPX between the last
+pre-link source check and publication can no longer yield a successful
+summary tied to stale ride metadata. Such cases report
+SPICA_STORE_DURABILITY_UNKNOWN, retaining pending evidence if still present;
+no automatic summary retry or source repair occurs. The existing GNU/Linux
+wrapped-fsync suite adds three source-change cases alongside its five
+destination/pending cases. Executed in this run: a five-state standalone
+POSIX source-snapshot harness using the same stat predicate: strict GCC
+and Clang C99, Clang ASan/UBSan and Clang static analysis PASS.
+The new checked-in linked fixture, complete source integration, root
+make check and ARM cross-build remain NOT RUN: the execution container
+cannot resolve github.com to fetch the private checkout. GitHub Actions
+omitted (quota). Physical GT-I5700, microSD power-loss, install and
+recovery remain MANUAL. WP-1-02 stays PARTIAL; next is full trusted-source
+host integration and regression repair.
+
+
 Post-link GPX ride-summary publication verification (2026-10-28, WP-1-02):
 the C sidecar publisher now checks the published summary's inode, size and
 mtime after both directory syncs, and checks that the fsynced pending filename

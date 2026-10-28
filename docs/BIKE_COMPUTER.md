@@ -156,6 +156,16 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+Post-link sidecar publication now also rechecks the *source GPX* after
+both directory fsyncs, not only the newly published summary name. If the
+GPX changes, disappears or is replaced after the sidecar hard link becomes
+visible, the result is DURABILITY_UNKNOWN: the sidecar cannot certify the
+earlier ride snapshot. The output and remaining staging evidence require
+inspection; no automatic retry or recovery is authorized. GNU/Linux host
+fault fixtures cover GPX change during both sync boundaries, but full
+linked repository execution and physical microSD durability remain pending.
+
+
 A GPX publisher result is usable as ride metadata only when publication
 returns SPICA_STORE_OK. In particular, a post-link descriptor-close error
 returns DURABILITY_UNKNOWN and clears the output `spica_record_publish_info_t`;
