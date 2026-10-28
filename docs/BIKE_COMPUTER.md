@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The C recorder object is single-use once it acquires a GPX journal, whether
+started fresh or continued after a clean restart. Closing an unfinished ride
+does not authorize reusing the same in-memory recorder for a second journal;
+an explicitly initialized new object and owner-controlled recovery are required.
+Rejected reuse performs no journal creation, continuation or storage mutation.
+This is host-side lifecycle policy, not physical microSD durability evidence.
+
+
 The read-only GPX journal probe requires canonical, writer-compatible
 one-decimal elevation values. Checksummed records containing out-of-range
 altitudes, leading zeros or negative zero are not safe recovery inputs.

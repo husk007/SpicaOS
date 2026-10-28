@@ -74,6 +74,7 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
 
     if (!recorder || !journal_name || recorder->journal.fd != -1 ||
         recorder->open || recorder->failed || recorder->finished ||
+        recorder->used ||
         checkpoint_interval_ms == 0u ||
         checkpoint_interval_ms > MAX_CHECKPOINT_INTERVAL_MS ||
         spica_gpx_init(&codec, gpx_config) != SPICA_OK)
@@ -162,6 +163,7 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
     recorder->checkpoint_interval_ms = checkpoint_interval_ms;
     recorder->pending_checkpoint = false; /* Resume checkpoint completed. */
     recorder->open = true;
+    recorder->used = true;
     recorder->finished = false;
     recorder->failed = false;
     {

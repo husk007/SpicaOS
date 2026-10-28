@@ -39,6 +39,24 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Recorder instance single-use invariant (2026-10-28, WP-1-02): after a
+successful fresh journal acquisition or clean journal continuation, the
+recorder retains a `used` flag even after close. Fresh begin or resume on
+the same closed object is rejected before touching storage; explicit
+reinitialization/new ownership is required. Checked-in C regressions cover
+an unfinished fresh recording and a resumed recording, both entrypoints,
+and absence of new journal creation. These new checked-in tests were
+NOT RUN on complete sources. Both real C entrypoint modules were copied
+byte-exact from GitHub (blob SHAs confirmed) and built against compatible
+mock codec/storage/probe stubs: predecessor implementations wrongly
+allowed both reuse paths; corrected modules passed strict GCC/Clang,
+ASan/UBSan and Clang static analysis. This is isolated host evidence,
+NOT linked GPX/storage/SpicaBike integration. Root `make check`, actual
+recorder suites and ARM cross-build NOT RUN (GitHub DNS failure).
+GitHub Actions omitted (quota). Physical GT-I5700/microSD/power-loss and
+installation remain MANUAL. WP-1-02 PARTIAL; next full-source integration.
+
+
 Canonical GPX elevation probe (2026-10-28, WP-1-02): checked-sum-correct
 G1P points with impossible or non-canonical <ele> spellings no longer pass
 read-only semantic validation. The codec's tenths rounding endpoints remain

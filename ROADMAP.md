@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Recorder instance single-use (2026-10-28): both fresh begin and clean
+resume now retain a consumed-object flag after journal acquisition.
+Closing a recorder no longer permits silent reuse of the same instance to
+start another ride or re-open an unfinished one. Existing fresh-start and
+resume test fixtures add rejected-reuse/no-new-file cases, including both
+entrypoints after close. Byte-exact GitHub copies of both real C entrypoint
+modules reproduced the two predecessor defects against host codec/storage/
+probe stubs. After correction both modules passed strict GCC and Clang,
+Clang ASan, UBSan and static analysis in that isolated fixture; NOT actual
+linked project GPX/storage/SpicaBike integration. The checked-in tests,
+root `make check` and ARM cross-build were NOT RUN (private checkout
+inaccessible via github.com DNS). GitHub Actions skipped (quota), physical
+GT-I5700/microSD and install/recovery MANUAL. WP-1-02 remains PARTIAL;
+next: full trusted-source linked host tests.
+
+
 Canonical GPX elevation replay (2026-10-28): the read-only SRL1/G1P
 probe previously accepted checksummed <ele> values outside the GPX writer's
 representable range, redundant leading zeros and negative zero. Probe

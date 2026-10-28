@@ -103,6 +103,13 @@ static void test_torn_and_corrupt_recovery(void)
     assert(spica_record_begin(&r, dirfd, "torn.srl", &config, 10000u, 0u).code == SPICA_OK);
     assert(spica_record_fix(&r, &fix, true, 1000u).code == SPICA_OK);
     assert(spica_record_close(&r).code == SPICA_OK);
+    /* An unfinished journal is still owned by the consumed recorder object.
+     * New rides and recovery require a separately initialized instance. */
+    assert(spica_record_begin(&r, dirfd, "reused.srl", &config,
+                              10000u, 2000u).code == SPICA_ERR_INVALID);
+    errno = 0;
+    assert(fstatat(dirfd, "reused.srl", &(struct stat){0},
+                   AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
     fd = openat(dirfd, "torn.srl", O_WRONLY | O_APPEND);
     assert(fd >= 0);
     assert(write(fd, "SRL", 3u) == 3);

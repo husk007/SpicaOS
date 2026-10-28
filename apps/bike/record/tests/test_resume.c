@@ -59,6 +59,14 @@ int main(void)
     assert(spica_record_begin(&first, dirfd, "ride.srl", &cfg, 5000, 0).code == SPICA_OK);
     assert(spica_record_fix(&first, &fix, true, 1000).code == SPICA_OK);
     assert(spica_record_close(&first).code == SPICA_OK);
+    /* Even a valid unfinished journal cannot reuse the same recorder object. */
+    assert(spica_record_resume(&first, dirfd, "ride.srl", &cfg,
+                               5000, 100).code == SPICA_ERR_INVALID);
+    assert(spica_record_begin(&first, dirfd, "reused.srl", &cfg,
+                              5000, 100).code == SPICA_ERR_INVALID);
+    errno = 0;
+    assert(fstatat(dirfd, "reused.srl", &(struct stat){0},
+                   AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
     assert(spica_record_probe(dirfd, "ride.srl", &probe).code == SPICA_STORE_OK);
     assert(probe.points == 1 && probe.segments == 1 && !probe.finished);
 
@@ -97,6 +105,14 @@ int main(void)
     assert(spica_record_fix(&simultaneous, &fix, true, 2100).code == SPICA_OK);
     assert(simultaneous.codec.segments == 2);
     assert(spica_record_close(&simultaneous).code == SPICA_OK);
+    /* A successful continuation consumes the instance too; failed attempts
+     * before acquisition remain retryable after explicit inspection/repair. */
+    before = file_bytes(dirfd, "torn.srl");
+    assert(spica_record_resume(&simultaneous, dirfd, "torn.srl", &cfg,
+                               5000, 2200).code == SPICA_ERR_INVALID);
+    assert(spica_record_begin(&simultaneous, dirfd, "reused.srl", &cfg,
+                              5000, 2200).code == SPICA_ERR_INVALID);
+    assert(file_bytes(dirfd, "torn.srl") == before);
 
     spica_record_init(&first);
     assert(spica_record_begin(&first, dirfd, "bad.srl", &cfg, 5000, 0).code == SPICA_OK);
