@@ -82,6 +82,53 @@ class StreamBounds(unittest.TestCase):
         with self.assertRaises(EOFError):
             checker.validate(self.path)
 
+    def trim_tar_end_blocks(self, blocks):
+        raw = gzip.decompress(self.path.read_bytes())
+        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+            last = max(
+                member.offset_data +
+                ((member.size + tarfile.BLOCKSIZE - 1) //
+                 tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE
+                for member in archive
+            )
+        self.path.write_bytes(gzip.compress(
+            raw[:last + blocks * tarfile.BLOCKSIZE], mtime=0
+        ))
+
+    def test_missing_second_tar_end_block_is_rejected(self):
+        self.make_archive()
+        self.trim_tar_end_blocks(1)
+        with self.assertRaisesRegex(ValueError, "second zero end marker"):
+            checker.validate(self.path)
+
+    def test_missing_both_tar_end_blocks_is_rejected(self):
+        self.make_archive()
+        self.trim_tar_end_blocks(0)
+        with self.assertRaisesRegex(ValueError, "second zero end marker"):
+            checker.validate(self.path)
+
+    def test_nonzero_inside_standard_tar_padding_is_rejected(self):
+        self.make_archive()
+        raw = bytearray(gzip.decompress(self.path.read_bytes()))
+        with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+            last = max(
+                member.offset_data +
+                ((member.size + tarfile.BLOCKSIZE - 1) //
+                 tarfile.BLOCKSIZE) * tarfile.BLOCKSIZE
+                for member in archive
+            )
+        raw[last + 2 * tarfile.BLOCKSIZE] = ord("X")
+        self.path.write_bytes(gzip.compress(bytes(raw), mtime=0))
+        with self.assertRaisesRegex(ValueError, "nonzero bytes after TAR"):
+            checker.validate(self.path)
+
+    def test_nonzero_bytes_beyond_padded_tar_are_rejected(self):
+        self.make_archive()
+        raw = gzip.decompress(self.path.read_bytes())
+        self.path.write_bytes(gzip.compress(raw + b"hidden", mtime=0))
+        with self.assertRaisesRegex(ValueError, "nonzero bytes after TAR"):
+            checker.validate(self.path)
+
     def test_corrupt_gzip_fails_closed(self):
         self.path.write_bytes(b"not a gzip or tar archive")
         with self.assertRaises((OSError, tarfile.TarError)):

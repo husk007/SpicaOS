@@ -216,6 +216,8 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Canonical TAR EOF guard (2026-10-28, WP-1-02): the offline source validator now streams TAR in 512-byte blocks, requires the second 512-byte all-zero end marker, and rejects nonzero decompressed padding rather than merely draining it. Four deterministic archive fixtures cover absent end markers and hidden bytes inside/beyond standard padding. A seven-case isolated real gzip/tarfile host harness passed and reproduced old false acceptance; the newly committed in-repository tests and complete checkout make check were NOT RUN because the private repository remains inaccessible to the host. GitHub Actions omitted (quota), ARM and GT-I5700/microSD evidence remain NOT RUN/MANUAL. WP-1-02 remains PARTIAL; priority next: full linked real-source host integration.
+
 Host source-bundle gzip completion (2026-10-28): archive layout validation now
 reads the bounded gzip stream through EOF even when TAR iteration stops at
 its end marker. This checks the gzip footer/CRC and rejects excessive hidden

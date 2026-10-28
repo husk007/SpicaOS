@@ -77,8 +77,10 @@ def validate(path):
             raise ValueError("compressed source archive exceeds size limit")
         source = opened.enter_context(gzip.GzipFile(fileobj=raw, mode="rb"))
         stream = _BoundedUncompressedStream(source)
+        # A one-block stream buffer avoids reading opaque post-TAR bytes
+        # ahead of the end marker: all trailing bytes remain inspectable.
         archive = opened.enter_context(tarfile.open(
-            fileobj=stream, mode="r|"
+            fileobj=stream, mode="r|", bufsize=tarfile.BLOCKSIZE
         ))
         for item in archive:
             count += 1
@@ -125,12 +127,20 @@ def validate(path):
             if name in seen:
                 raise ValueError("duplicate archive entry: {!r}".format(name))
             seen[name] = "directory" if item.isdir() else "file"
-        # tarfile stops at its end-of-archive marker, potentially leaving
-        # compressed tail bytes (and the gzip CRC/footer) unread. Drain the
-        # same bounded stream: a corrupt/truncated footer or oversized
-        # post-TAR padding must not be accepted as a verified source bundle.
-        while stream.read(64 * 1024):
-            pass
+        # tarfile stops after the first zero TAR end block. With its
+        # read-ahead limited to one block, the next block MUST exist and be
+        # zero too. Otherwise EOF or hidden data could pass validation.
+        second_end = stream.read(tarfile.BLOCKSIZE)
+        if len(second_end) != tarfile.BLOCKSIZE or any(second_end):
+            raise ValueError("source TAR missing second zero end marker")
+        # Every remaining decompressed byte must also be zero padding.
+        # Drain to EOF to verify the gzip footer/CRC and enforce stream size.
+        while True:
+            padding = stream.read(64 * 1024)
+            if not padding:
+                break
+            if any(padding):
+                raise ValueError("nonzero bytes after TAR end marker")
     for name in seen:
         parents = name.split("/")
         for length in range(1, len(parents)):
