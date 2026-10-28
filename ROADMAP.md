@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline source-archive input consistency (2026-10-28, WP-1-02):
+the host bundle validator opens the gzip archive exactly once and uses
+fstat on that same descriptor before streaming decompression. The old
+stat(path) followed by gzip.open(path) could check one file but parse a
+replacement inode; a deterministic pathname-swap fixture now covers this
+boundary and is wired into root make check. An isolated host copy of the
+validator logic and 15 existing archive path/stream/resource fixtures plus
+the new swap case passed 16/16; the original two-open implementation failed
+the new swap case as expected. These checks did NOT execute the complete
+in-repository checkout or linked GPX/storage/SpicaBike integration.
+Fresh-checkout make check and ARM cross-build remain NOT RUN because this
+host cannot resolve the private GitHub checkout. Actions omitted (quota).
+GT-I5700, microSD sudden power loss, installation and recovery are MANUAL.
+WP-1-02 remains PARTIAL; next is full-source linked host integration.
+
 Offline source archive pathname bounds (2026-10-28): the host-only
 WP-1-02 bundle validator now rejects member paths above 4096 UTF-8
 bytes or 128 path components before its parent-chain checks.
