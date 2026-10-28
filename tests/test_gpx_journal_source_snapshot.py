@@ -4,6 +4,7 @@
 import contextlib
 import io
 import os
+import stat
 from pathlib import Path
 import struct
 import sys
@@ -113,6 +114,42 @@ class SourceSnapshotTests(unittest.TestCase):
         self.assertIn("journal changed", stderr)
         self.assertTrue(self.journal.read_bytes().startswith(self.original))
         self.assert_no_publication()
+
+    def _assert_source_change_after_link_is_uncertain(self, boundary):
+        """A visible GPX is not a verified export of a changed source."""
+        real_fsync = os.fsync
+        directory_syncs = 0
+        appended = record(b"G1P:" + POINT)
+
+        def append_during_directory_sync(fd):
+            nonlocal directory_syncs
+            result = real_fsync(fd)
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                directory_syncs += 1
+                if directory_syncs == boundary:
+                    with self.journal.open("ab") as stream:
+                        stream.write(appended)
+            return result
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=append_during_directory_sync):
+            status, stderr = self.cli()
+        self.assertEqual(status, 2)
+        self.assertIn("publication outcome unknown", stderr)
+        self.assertEqual(directory_syncs, boundary)
+        self.assertEqual(self.journal.read_bytes(), self.original + appended)
+        self.assertTrue(self.output.is_file())
+        self.assertIn(POINT, self.output.read_bytes())
+        pending = list(self.folder.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), 1 if boundary == 1 else 0)
+        if pending:
+            self.assertTrue(os.path.samefile(pending[0], self.output))
+
+    def test_source_appended_during_first_postlink_sync(self):
+        self._assert_source_change_after_link_is_uncertain(1)
+
+    def test_source_appended_during_second_postlink_sync(self):
+        self._assert_source_change_after_link_is_uncertain(2)
 
     def test_source_removed_after_decode(self):
         original_decoder = exporter.decode_gpx

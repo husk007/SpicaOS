@@ -39,6 +39,19 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 host GPX post-link source stability (2026-10-28): the exporter
+revalidates the SRL1 journal snapshot after both output directory fsyncs,
+not only before the no-clobber link. Post-link source mutation becomes
+PublicationUncertain; original journal is never repaired and a first-sync
+fault retains the linked pending inode for inspection. Two in-repository
+source-mutation regression cases are checked in but NOT RUN against a
+complete private checkout. A separate four-case POSIX policy reproduction
+passed (two prior false-success scenarios reproduced). Full make check,
+linked C GPX/storage/SpicaBike integration and ARM cross-build NOT RUN
+(github.com DNS unavailable); Actions deliberately skipped (quota).
+GT-I5700, microSD power loss, installation and recovery remain MANUAL.
+WP-1-02 remains PARTIAL pending trusted-source host tests.
+
 WP-1-02 C GPX + ride-summary publication hardlink guard (2026-10-28):
 both destination paths now require exactly two inode links after the first
 parent-directory fsync, and exactly one after pending-name removal and the

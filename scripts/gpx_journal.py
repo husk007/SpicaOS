@@ -273,14 +273,26 @@ def _assert_published_unchanged(
         raise _unknown_publication()
 
 
+def _assert_linked_source_unchanged(
+        guard: Callable[[], None] | None) -> None:
+    """A changed source after the output link makes publication uncertain."""
+    if guard is not None:
+        try:
+            guard()
+        except (JournalError, OSError) as exc:
+            raise _unknown_publication() from exc
+
+
 def publish_new(path: Path, content: bytes,
-                before_link: Callable[[], None] | None = None) -> None:
+                before_link: Callable[[], None] | None = None,
+                after_link: Callable[[], None] | None = None) -> None:
     """Publish once, no overwrite; fsync new file and containing directory.
 
     Refuse to link a pending name replaced after its descriptor was opened.
     This is a conservative check, not protection against an untrusted parent
     directory's adversarial check-to-link race. A post-link I/O failure
-    preserves pending evidence and reports an uncertain outcome.
+    preserves pending evidence and reports an uncertain outcome. The optional
+    after_link guard checks source stability after both directory syncs.
     """
     parent = path.parent
     temp: str | None = None
@@ -331,6 +343,11 @@ def publish_new(path: Path, content: bytes,
                 os.fsync(directory_fd)
             finally:
                 os.close(directory_fd)
+            # An external writer may have changed the source during the
+            # first directory sync. Keep staging if it is now uncertain.
+            preserve_pending = True
+            _assert_linked_source_unchanged(after_link)
+            preserve_pending = False
         except OSError as exc:
             # A name may already be visible even if its directory fsync or
             # close failed. Do not imply that a new export can be retried.
@@ -386,6 +403,8 @@ def publish_new(path: Path, content: bytes,
                             # A later actor can also change the destination
                             # during the second directory sync.
                             _assert_published_unchanged(path, staged, 1)
+                            # Staging is gone, but do not certify stale source.
+                            _assert_linked_source_unchanged(after_link)
                     except OSError as exc:
                         # Post-link staging cleanup/sync can fail after the
                         # output has been published. Preserve that ambiguity.
@@ -409,7 +428,8 @@ def main(argv: list[str] | None = None) -> int:
             _assert_source_unchanged(args.journal, source_signature)
 
         guard_source()
-        publish_new(args.output, xml, before_link=guard_source)
+        publish_new(args.output, xml, before_link=guard_source,
+                    after_link=guard_source)
     except (JournalError, OSError) as exc:
         print(f"GPX journal error: {exc}", file=sys.stderr)
         return 2

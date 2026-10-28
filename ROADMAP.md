@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host exporter post-link journal revalidation (2026-10-28): the Python GPX
+export path now rechecks the source snapshot after *both* output directory
+fsyncs. If a concurrent append/replacement invalidates the journal after
+linking its GPX, the result is PublicationUncertain, not confirmed success.
+Pending evidence survives when this is detected at the first sync; no
+automatic retry is authorized. Two deterministic checked-in fault fixtures
+cover both boundaries. A separate four-case POSIX reproduction PASS (not the
+full checked-in suite). Full make check, ARM and physical GT-I5700/microSD
+evidence remain NOT RUN/MANUAL due to private checkout DNS restrictions;
+GitHub Actions omitted (quota). WP stays PARTIAL; next: trusted full-source
+host integration and regression repair.
+
 C GPX/ride-summary output hardlink-count guard (2026-10-28, WP-1-02):
 Both C no-clobber publishers now verify that the visible destination has two
 links after its first directory fsync and exactly one after pending-name
