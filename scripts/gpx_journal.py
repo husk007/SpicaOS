@@ -251,11 +251,13 @@ def _assert_pending_unchanged(name: str, staged: os.stat_result) -> None:
         raise JournalError("GPX pending file was replaced or modified")
 
 
-def _assert_published_unchanged(path: Path, staged: os.stat_result) -> None:
+def _assert_published_unchanged(
+        path: Path, staged: os.stat_result, expected_links: int) -> None:
     """Check the published destination still names the staged GPX bytes.
 
-    A link changes ctime/link count; only identity, size and mtime can be
-    compared to the pre-link staging snapshot. This is not a lock against
+    A link changes ctime, so compare identity, size and mtime to the
+    pre-link staging snapshot. Require two links before pending cleanup
+    and one afterward; unexpected hardlinks mean publication is uncertain. This is not a lock against
     adversarial changes after the final check.
     """
     try:
@@ -263,6 +265,7 @@ def _assert_published_unchanged(path: Path, staged: os.stat_result) -> None:
     except OSError as exc:
         raise _unknown_publication() from exc
     if (not stat.S_ISREG(current.st_mode) or
+            current.st_nlink != expected_links or
             (current.st_dev, current.st_ino, current.st_size,
              current.st_mtime_ns) !=
             (staged.st_dev, staged.st_ino, staged.st_size,
@@ -343,7 +346,7 @@ def publish_new(path: Path, content: bytes,
             # was removed, swapped or its inode was modified after link.
             # Do not unlink our staging evidence on an uncertain outcome.
             if linked:
-                _assert_published_unchanged(path, staged)
+                _assert_published_unchanged(path, staged, 2)
             try:
                 current = os.stat(temp, follow_symlinks=False)
             except FileNotFoundError as exc:
@@ -360,7 +363,8 @@ def publish_new(path: Path, content: bytes,
                 owned_name = (
                     stat.S_ISREG(current.st_mode) and
                     (current.st_dev, current.st_ino) ==
-                    (owned.st_dev, owned.st_ino)
+                    (owned.st_dev, owned.st_ino) and
+                    (not linked or current.st_nlink == 2)
                 )
                 if linked and not owned_name:
                     # Another actor replaced the staging entry after link.
@@ -381,7 +385,7 @@ def publish_new(path: Path, content: bytes,
                                 os.close(directory_fd)
                             # A later actor can also change the destination
                             # during the second directory sync.
-                            _assert_published_unchanged(path, staged)
+                            _assert_published_unchanged(path, staged, 1)
                     except OSError as exc:
                         # Post-link staging cleanup/sync can fail after the
                         # output has been published. Preserve that ambiguity.
