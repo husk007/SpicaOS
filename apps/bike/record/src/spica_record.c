@@ -79,7 +79,8 @@ spica_record_result_t spica_record_begin(spica_recorder_t *recorder, int dirfd,
     spica_record_result_t r;
     if (dirfd < 0 || fstat(dirfd, &directory) < 0 || !S_ISDIR(directory.st_mode) ||
         !recorder || recorder->journal.fd != -1 || recorder->open ||
-        recorder->failed || recorder->finished || !safe_name(journal_name) ||
+        recorder->failed || recorder->finished || recorder->used ||
+        !safe_name(journal_name) ||
         checkpoint_interval_ms == 0u ||
         checkpoint_interval_ms > MAX_CHECKPOINT_INTERVAL_MS ||
         spica_gpx_init(&candidate, gpx_config) != SPICA_OK ||
@@ -93,6 +94,7 @@ spica_record_result_t spica_record_begin(spica_recorder_t *recorder, int dirfd,
     s = spica_store_log_create_new(&recorder->journal, dirfd, journal_name);
     if (s.code != SPICA_STORE_OK) return storage_error(s);
     recorder->open = true;
+    recorder->used = true;
     recorder->codec = candidate;
     recorder->checkpoint_interval_ms = checkpoint_interval_ms;
     recorder->last_checkpoint_ms = now_ms;

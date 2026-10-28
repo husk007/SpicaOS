@@ -17,6 +17,7 @@ typedef struct {
     uint64_t last_checkpoint_ms;
     uint32_t checkpoint_interval_ms;
     bool pending_checkpoint; /* Journal append not yet fsynced. */
+    bool used; /* A journal was acquired; close never makes this instance reusable. */
     bool open;
     bool finished;
     bool failed;
