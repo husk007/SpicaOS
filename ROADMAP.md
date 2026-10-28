@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host source-bundle gzip completion (2026-10-28): archive layout validation now
+reads the bounded gzip stream through EOF even when TAR iteration stops at
+its end marker. This checks the gzip footer/CRC and rejects excessive hidden
+post-TAR padding. Four deterministic regressions cover corrupt/truncated
+gzip footers, oversized trailing padding and valid small padding. On a
+partial host checkout, exact GitHub-blob-matched validator/test files passed
+19/19 Python tests (stream/path/resource fixtures). The unmodified
+validator failed three of the new cases.
+The complete checkout `make check`, linked GPX/storage/SpicaBike integration
+and ARM cross-build remain NOT RUN (private GitHub checkout unavailable from
+host DNS); Actions intentionally skipped (quota), and physical evidence is
+MANUAL. WP-1-02 remains PARTIAL; next: full-source host integration.
+
 Offline source-archive file-kind guard (2026-10-28, WP-1-02):
 the host validator now uses O_NONBLOCK | O_NOFOLLOW and checks fstat
 S_ISREG on the same descriptor used for compressed-size preflight and

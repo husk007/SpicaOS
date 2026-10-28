@@ -39,6 +39,20 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 source-bundle gzip EOF verification (2026-10-28):
+The host archive checker now drains its existing bounded decompression
+reader after TAR's end marker, so a CRC-corrupt/truncated gzip footer or
+oversized post-TAR padding cannot falsely pass structural validation.
+Four real gzip/tar fixtures were added to the existing stream-bound suite.
+Executed on a partial local checkout reconstructed byte-for-byte from GitHub
+blobs: Python suite 19/19 PASS (stream/path/resource), py_compile PASS.
+The exact pre-fix source reproduced three new fixture failures. Updated source and test Git blob hashes match
+the GitHub branch. This is host archive-validator evidence ONLY: complete
+`make check`, linked GPX/storage/SpicaBike integration and ARM build NOT RUN
+(host cannot access private GitHub checkout via DNS). GitHub Actions omitted
+(quota); GT-I5700, microSD power-loss and installation/recovery remain
+MANUAL. WP-1-02 stays PARTIAL; next execute full trusted-source host tests.
+
 Offline source-archive file-kind guard (2026-10-28, WP-1-02):
 the host validator now uses O_NONBLOCK | O_NOFOLLOW and checks fstat
 S_ISREG on the same descriptor used for compressed-size preflight and
