@@ -213,6 +213,7 @@ int main(void)
     assert(dir);
     dirfd=open(dir,O_RDONLY|O_DIRECTORY);
     assert(dirfd>=0);
+    test_coordinate_grammar(dirfd);
     test_elevation_grammar(dirfd);
     reset(dirfd);
     /* EOF before the first header and EOF inside its payload both mean
