@@ -373,6 +373,46 @@ class PendingOutputIdentityTests(unittest.TestCase):
         self.assertEqual(moved.read_bytes(), self.data)
         self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
 
+    def _run_unexpected_hardlink(self, at_sync, expected_links, expected_pending):
+        """An extra hardlink changes GPX ownership without changing its bytes."""
+        real_fsync = os.fsync
+        extra = self.parent / "unexpected-hardlink.gpx"
+        directory_syncs = 0
+
+        def add_link_during_directory_sync(fd):
+            nonlocal directory_syncs
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                directory_syncs += 1
+                if directory_syncs == at_sync:
+                    os.link(self.output, extra)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=add_link_during_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown"):
+                publish_new(self.output, self.data)
+
+        self.assertEqual(directory_syncs, at_sync)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertTrue(os.path.samefile(extra, self.output))
+        self.assertEqual(os.stat(self.output).st_nlink, expected_links)
+        pending = list(self.parent.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), expected_pending)
+        if expected_pending:
+            self.assertTrue(os.path.samefile(pending[0], self.output))
+            self.assertEqual(pending[0].read_bytes(), self.data)
+
+    def test_extra_hardlink_during_first_sync_is_uncertain(self):
+        """Do not remove pending evidence if the published GPX has three links."""
+        self._run_unexpected_hardlink(at_sync=1, expected_links=3,
+                                      expected_pending=1)
+
+    def test_extra_hardlink_during_final_sync_is_uncertain(self):
+        """Do not claim success when an external link appears after cleanup."""
+        self._run_unexpected_hardlink(at_sync=2, expected_links=2,
+                                      expected_pending=0)
+
     def test_prelink_guard_error_does_not_claim_publication(self):
         def failed_source_guard():
             raise OSError(errno.EIO, "simulated source guard failure")
