@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+
+Verified linked recorder-probe host subpackage (2026-10-28):
+the *actual* GitHub-main `spica_record_probe.c` and
+`spica_storage.c` were compiled and linked with the two checked-in
+probe tests on an exact Git-blob-SHA-verified partial checkout.
+GCC and Clang strict C99 each passed both tests; Clang ASan and
+UBSan each passed both tests, and static analysis passed.
+No shims or substitute project headers were used. This is a genuine
+two-module linked host result, not full repository integration.
+The remaining recorder/GPX/ride/SpicaBike linked suites, root
+`make check`, and ARM cross-build are NOT RUN because the full
+private checkout remains unavailable to the isolated host.
+GitHub Actions skipped (quota). GT-I5700/microSD power-loss,
+installation, flash and recovery evidence remain MANUAL.
+WP-1-02 remains PARTIAL; next run should extend real linked
+host verification to the other modules and fix any failures.
+
+
 Canonical TAR EOF guard (2026-10-28, WP-1-02): the offline source validator now streams TAR in 512-byte blocks, requires the second 512-byte all-zero end marker, and rejects nonzero decompressed padding rather than merely draining it. Four deterministic archive fixtures cover absent end markers and hidden bytes inside/beyond standard padding. A seven-case isolated real gzip/tarfile host harness passed and reproduced old false acceptance; the newly committed in-repository tests and complete checkout make check were NOT RUN because the private repository remains inaccessible to the host. GitHub Actions omitted (quota), ARM and GT-I5700/microSD evidence remain NOT RUN/MANUAL. WP-1-02 remains PARTIAL; priority next: full linked real-source host integration.
 
 Host source-bundle gzip completion (2026-10-28): archive layout validation now
