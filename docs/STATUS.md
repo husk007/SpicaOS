@@ -47,7 +47,7 @@ Eight checksum-correct C fixture cases (including valid negative
 near-zero values and geographic endpoints) were committed but NOT RUN
 against linked project sources. A standalone C99 extraction of the
 actual coordinate/token functions reproduced the old failure and passed
-15 explicit assertions with strict GCC/Clang, Clang ASan/UBSan and
+14 explicit assertions with strict GCC/Clang, Clang ASan/UBSan and
 Clang static analysis after the correction. This isolated parser test
 does NOT prove the full GPX/storage/SpicaBike integration. Complete
 checkout unavailable due to github.com DNS; make check and ARM
