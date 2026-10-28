@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 offline archive PAX pathname bounds (2026-10-28): the
+source-bundle validator rejects member names above 4096 UTF-8 bytes or
+128 path components before parent-chain enumeration. A new checked-in
+five-case tar/PAX fixture is hooked into root make check, without
+extracting unsafe bundles. On an isolated host subset, actual validator
+and two existing test modules matched GitHub Git blob SHAs; 15/15
+Python host cases passed, and the pre-fix validator failed all three
+new rejection assertions. This is offline parser evidence only.
+The full repository make check, linked GPX/storage/SpicaBike tests,
+ARM build, physical GT-I5700/microSD and install/recovery were NOT RUN;
+hardware/destructive evidence remains MANUAL. GitHub Actions omitted
+(quota), and the execution host still cannot access the complete
+private checkout due to github.com DNS/network restrictions.
+WP-1-02 stays PARTIAL; next actionable work is real-source linked
+host test execution and repair from an accessible complete snapshot.
+
 WP-1-02 host GPX post-link source stability (2026-10-28): the exporter
 revalidates the SRL1 journal snapshot after both output directory fsyncs,
 not only before the no-clobber link. Post-link source mutation becomes
