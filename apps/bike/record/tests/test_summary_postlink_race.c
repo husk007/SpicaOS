@@ -14,7 +14,10 @@ enum fault_kind {
     APPEND_DEST_FIRST_SYNC,
     SWAP_DEST_FIRST_SYNC,
     SWAP_PENDING_FIRST_SYNC,
-    DELETE_DEST_SECOND_SYNC
+    DELETE_DEST_SECOND_SYNC,
+    APPEND_GPX_FIRST_SYNC,
+    REPLACE_GPX_FIRST_SYNC,
+    APPEND_GPX_SECOND_SYNC
 };
 
 static int monitored_dirfd = -1;
@@ -32,8 +35,10 @@ int __wrap_fsync(int fd)
     if (fd == monitored_dirfd) {
         ++directory_syncs;
         if ((directory_syncs == 1 && fault != NO_FAULT &&
-             fault != DELETE_DEST_SECOND_SYNC) ||
-            (directory_syncs == 2 && fault == DELETE_DEST_SECOND_SYNC)) {
+             fault != DELETE_DEST_SECOND_SYNC &&
+             fault != APPEND_GPX_SECOND_SYNC) ||
+            (directory_syncs == 2 && (fault == DELETE_DEST_SECOND_SYNC ||
+                                      fault == APPEND_GPX_SECOND_SYNC))) {
             ++injections;
             switch (fault) {
             case APPEND_DEST_FIRST_SYNC: {
@@ -54,6 +59,25 @@ int __wrap_fsync(int fd)
             case DELETE_DEST_SECOND_SYNC:
                 assert(unlinkat(fd, output_name, 0) == 0);
                 break;
+            case APPEND_GPX_FIRST_SYNC:
+            case APPEND_GPX_SECOND_SYNC: {
+                int gpx = openat(fd, "ride.gpx", O_WRONLY | O_APPEND | O_NOFOLLOW);
+                assert(gpx >= 0);
+                assert(write(gpx, "TAMPER", 6) == 6);
+                assert(close(gpx) == 0);
+                break;
+            }
+            case REPLACE_GPX_FIRST_SYNC: {
+                int replacement;
+                assert(renameat(fd, "ride.gpx", fd, "ride.original.gpx") == 0);
+                replacement = openat(fd, "ride.gpx",
+                                     O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW,
+                                     0600);
+                assert(replacement >= 0);
+                assert(write(replacement, "<gpx/>\n", 7) == 7);
+                assert(close(replacement) == 0);
+                break;
+            }
             case NO_FAULT:
                 abort();
             }
@@ -81,7 +105,8 @@ static void run_case(int dirfd, const char *name, enum fault_kind active,
                            SPICA_STORE_DURABILITY_UNKNOWN));
     assert(injections == (active == NO_FAULT ? 0u : 1u));
     assert(directory_syncs == (active == NO_FAULT ||
-                               active == DELETE_DEST_SECOND_SYNC ? 2u : 1u));
+                               active == DELETE_DEST_SECOND_SYNC ||
+                               active == APPEND_GPX_SECOND_SYNC ? 2u : 1u));
 
     if (active == DELETE_DEST_SECOND_SYNC) {
         assert(fstatat(dirfd, name, &info, AT_SYMLINK_NOFOLLOW) < 0 &&
@@ -93,16 +118,29 @@ static void run_case(int dirfd, const char *name, enum fault_kind active,
         assert((active == SWAP_DEST_FIRST_SYNC) ?
                S_ISLNK(info.st_mode) : S_ISREG(info.st_mode));
         assert(fstatat(dirfd, pending_name, &info, AT_SYMLINK_NOFOLLOW) ==
-               (active == NO_FAULT ? -1 : 0));
-        if (active == NO_FAULT) {
+               (active == NO_FAULT || active == APPEND_GPX_SECOND_SYNC ?
+                -1 : 0));
+        if (active == NO_FAULT || active == APPEND_GPX_SECOND_SYNC) {
             assert(errno == ENOENT);
         } else {
             assert((active == SWAP_PENDING_FIRST_SYNC) ?
                    S_ISLNK(info.st_mode) : S_ISREG(info.st_mode));
         }
         assert(unlinkat(dirfd, name, 0) == 0);
-        if (active != NO_FAULT)
+        if (active != NO_FAULT && active != APPEND_GPX_SECOND_SYNC)
             assert(unlinkat(dirfd, pending_name, 0) == 0);
+    }
+    /* Restore the source fixture between cases. These are non-destructive
+     * host tests; the source is never modified by summary_save itself. */
+    if (active == APPEND_GPX_FIRST_SYNC ||
+        active == APPEND_GPX_SECOND_SYNC) {
+        int gpx = openat(dirfd, "ride.gpx", O_WRONLY | O_NOFOLLOW);
+        assert(gpx >= 0);
+        assert(ftruncate(gpx, 7) == 0);
+        assert(close(gpx) == 0);
+    } else if (active == REPLACE_GPX_FIRST_SYNC) {
+        assert(unlinkat(dirfd, "ride.gpx", 0) == 0);
+        assert(renameat(dirfd, "ride.original.gpx", dirfd, "ride.gpx") == 0);
     }
 }
 
@@ -133,6 +171,12 @@ int main(void)
     run_case(dirfd, "pending.summary", SWAP_PENDING_FIRST_SYNC,
              &publication, &metrics);
     run_case(dirfd, "removed.summary", DELETE_DEST_SECOND_SYNC,
+             &publication, &metrics);
+    run_case(dirfd, "gpx-append-first.summary", APPEND_GPX_FIRST_SYNC,
+             &publication, &metrics);
+    run_case(dirfd, "gpx-replaced.summary", REPLACE_GPX_FIRST_SYNC,
+             &publication, &metrics);
+    run_case(dirfd, "gpx-append-second.summary", APPEND_GPX_SECOND_SYNC,
              &publication, &metrics);
     run_case(dirfd, "success.summary", NO_FAULT, &publication, &metrics);
     assert(unlinkat(dirfd, "ride.gpx", 0) == 0);
