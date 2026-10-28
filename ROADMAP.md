@@ -216,6 +216,23 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Post-link GPX ride-summary publication verification (2026-10-28, WP-1-02):
+the C sidecar publisher now checks the published summary's inode, size and
+mtime after both directory syncs, and checks that the fsynced pending filename
+still names the original two-link inode before unlinking it. Destination
+modification, replacement, disappearance or foreign pending-name swaps return
+SPICA_STORE_DURABILITY_UNKNOWN instead of false success; foreign names and
+available pending evidence are retained for inspection. Four deterministic
+GNU/Linux linker-wrapped fsync regression scenarios and a clean-success case
+are checked into the record package. Executed here: standalone POSIX C99
+five-case predicate harness with GCC, Clang, Clang ASan, UBSan and Clang static
+analysis PASS. The checked-in real-summary fixture, full record integration,
+root make check and ARM cross-build are NOT RUN (private repository checkout
+unavailable to container: github.com DNS). GitHub Actions skipped (quota).
+GT-I5700/microSD power-loss and install/recovery remain MANUAL; WP-1-02
+remains PARTIAL, with linked real-source host tests next.
+
+
 Late-close GPX publication metadata (2026-10-28): a previously successful
 hard-link and directory sync could populate the caller's source/ride metadata,
 then a staged/source descriptor close failure changed the return code to
