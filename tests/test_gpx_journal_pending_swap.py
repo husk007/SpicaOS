@@ -301,6 +301,78 @@ class PendingOutputIdentityTests(unittest.TestCase):
         self.assertEqual(saved.read_bytes(), self.data)
         self.assertEqual(swapped[0].read_bytes(), foreign)
 
+    def test_published_inode_modified_after_link_is_uncertain(self):
+        """An append to the linked inode must not be reported as success."""
+        real_fsync = os.fsync
+        altered = []
+
+        def append_during_first_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode) and not altered:
+                with self.output.open("ab") as stream:
+                    stream.write(b"UNEXPECTED APPEND")
+                altered.append(True)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=append_during_first_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown"):
+                publish_new(self.output, self.data)
+        self.assertEqual(altered, [True])
+        self.assertEqual(self.output.read_bytes(), self.data + b"UNEXPECTED APPEND")
+        pending = list(self.parent.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(os.path.samefile(pending[0], self.output))
+
+    def test_published_name_replaced_after_link_is_uncertain(self):
+        """Preserve a foreign destination and our original pending inode."""
+        real_fsync = os.fsync
+        saved = self.parent / "linked-before-swap"
+        foreign = b"foreign destination; do not touch"
+        altered = []
+
+        def replace_during_first_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode) and not altered:
+                self.output.rename(saved)
+                self.output.write_bytes(foreign)
+                altered.append(True)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=replace_during_first_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown"):
+                publish_new(self.output, self.data)
+        self.assertEqual(altered, [True])
+        self.assertEqual(self.output.read_bytes(), foreign)
+        self.assertEqual(saved.read_bytes(), self.data)
+        pending = list(self.parent.glob(".spica-gpx-*"))
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(os.path.samefile(saved, pending[0]))
+
+    def test_published_name_removed_during_final_sync_is_uncertain(self):
+        """A successful pending cleanup is not proof of a live GPX name."""
+        real_fsync = os.fsync
+        moved = self.parent / "moved-after-cleanup"
+        directory_syncs = []
+
+        def remove_during_second_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                directory_syncs.append(True)
+                if len(directory_syncs) == 2:
+                    self.output.rename(moved)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=remove_during_second_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown"):
+                publish_new(self.output, self.data)
+        self.assertEqual(len(directory_syncs), 2)
+        self.assertFalse(self.output.exists())
+        self.assertEqual(moved.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
     def test_prelink_guard_error_does_not_claim_publication(self):
         def failed_source_guard():
             raise OSError(errno.EIO, "simulated source guard failure")

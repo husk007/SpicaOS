@@ -39,6 +39,24 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Post-link GPX destination snapshot (2026-10-28): host `publish_new`
+now checks the published destination's regular-file identity, size and mtime
+both before removing the owned staging name and after its final directory
+sync. An in-place append, destination replacement or disappeared GPX name
+after the link raises `PublicationUncertain` instead of reporting success;
+before cleanup the staged inode is retained as inspection evidence and a
+foreign destination is never removed. Three deterministic first/second
+directory-fsync fault cases were added to the checked-in Python tests.
+An isolated POSIX Python reproduction of the publication function passed
+4/4 scenarios; the prior function returned false success in all three
+injected races. The new checked-in suite and root `make check` were NOT
+run because this execution host cannot resolve github.com to obtain the
+complete private checkout. Linked C GPX/storage/SpicaBike and ARM cross-build
+NOT RUN; GitHub Actions intentionally skipped (quota). GT-I5700, microSD
+power-loss and install/recovery evidence remain MANUAL. This guard is not
+an atomic guarantee against an adversarial concurrent writer. WP-1-02
+remains PARTIAL; next: complete real-source host test/integration and fixes.
+
 Post-link GPX staging-name consistency (2026-10-28, WP-1-02):
 host `publish_new` no longer reports success when its staging pathname
 has disappeared or was replaced by another file after the destination link
