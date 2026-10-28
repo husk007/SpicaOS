@@ -116,6 +116,50 @@ static void assert_code(int dirfd,spica_store_code_t expected)
     if (expected==SPICA_STORE_CORRUPT) assert(info.points==0);
 }
 
+/* Read-only GPX replay accepts only coordinate spelling emitted by the
+ * seven-decimal writer. It rounds sub-precision negative values to 0,
+ * never to a signed -0.0000000. Preserve small nonzero negatives and
+ * legal geographic endpoints. */
+static void test_coordinate_grammar(int dirfd)
+{
+    struct sample {
+        const char *latitude;
+        const char *longitude;
+        bool accepted;
+    };
+    static const struct sample cases[] = {
+        {"0.0000000", "0.0000000", true},
+        {"-0.0000001", "0.0000000", true},
+        {"0.0000000", "-0.0000001", true},
+        {"-90.0000000", "-180.0000000", true},
+        {"90.0000000", "180.0000000", true},
+        {"-0.0000000", "21.0000000", false},
+        {"52.0000000", "-0.0000000", false},
+        {"-0.0000000", "-0.0000000", false}
+    };
+    char point[256];
+    size_t i;
+    spica_record_probe_t info;
+
+    for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        int n = snprintf(point, sizeof(point),
+                         "<trkpt lat=\\"%s\\" lon=\\"%s\\">"
+                         "<time>2026-10-23T09:00:00.123Z</time></trkpt>\\n",
+                         cases[i].latitude, cases[i].longitude);
+        assert(n > 0 && (size_t)n < sizeof(point));
+        reset(dirfd);
+        append(dirfd, "G1P:", point);
+        if (cases[i].accepted) {
+            assert(spica_record_probe(dirfd, "ride.srl", &info).code ==
+                   SPICA_STORE_OK);
+            assert(info.have_point && info.points == 1u &&
+                   info.segments == 1u);
+        } else {
+            assert_code(dirfd, SPICA_STORE_CORRUPT);
+        }
+    }
+}
+
 /* A checksummed journal point is not safe merely because its XML tags
  * parse: only GPX writer canonical elevation spelling/range is accepted.
  * Include rounded one-decimal endpoints and zero to avoid false rejects. */
