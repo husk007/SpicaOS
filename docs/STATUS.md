@@ -39,6 +39,19 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Canonical GPX elevation probe (2026-10-28, WP-1-02): checked-sum-correct
+G1P points with impossible or non-canonical <ele> spellings no longer pass
+read-only semantic validation. The codec's tenths rounding endpoints remain
+accepted. Added 13 in-repo elevation cases (six accepted, seven rejected);
+they are NOT RUN on full sources due to github.com DNS unavailability.
+A separate 15-case C99 grammar reproduction passed GCC, Clang, UBSan and
+Clang static analysis, confirming seven predecessor false acceptances;
+not linked-integration evidence. Full make check, GPX/storage/SpicaBike
+integration and ARM cross-build NOT RUN; Actions omitted (quota).
+Physical GT-I5700/microSD/power-loss/installation stay MANUAL.
+WP-1-02 PARTIAL; next: actual complete-source host integration.
+
+
 SRL1 closed-descriptor sentinel hardening (2026-10-28, WP-1-02):
 the service-loop startup rollback, first-frame error and stop gate now
 treat any journal fd or dirfd other than exactly -1 as unresolved, even
