@@ -4,6 +4,7 @@
 No files are extracted by this script. It rejects entries that could write
 outside the intended source directory or cause extraction-time surprises.
 """
+import contextlib
 import gzip
 import os
 import sys
@@ -49,17 +50,23 @@ class _BoundedUncompressedStream:
 
 
 def validate(path):
-    if os.stat(path).st_size > MAX_ARCHIVE_BYTES:
-        raise ValueError("compressed source archive exceeds size limit")
     seen = {}
     total = 0
     count = 0
+    # Preflight and decompression must use one opened inode, not two path
+    # lookups: replacing a pathname between stat() and gzip.open() could
+    # cause a different archive to be parsed than the one size-checked.
     # r| parses in one direction without seeking/re-reading the compressed
     # input. Every decompressed byte, including hidden PAX headers, crosses
     # the same budget before tarfile may allocate its metadata buffers.
-    with gzip.open(path, "rb") as source, tarfile.open(
-        fileobj=_BoundedUncompressedStream(source), mode="r|"
-    ) as archive:
+    with contextlib.ExitStack() as opened:
+        raw = opened.enter_context(open(path, "rb"))
+        if os.fstat(raw.fileno()).st_size > MAX_ARCHIVE_BYTES:
+            raise ValueError("compressed source archive exceeds size limit")
+        source = opened.enter_context(gzip.GzipFile(fileobj=raw, mode="rb"))
+        archive = opened.enter_context(tarfile.open(
+            fileobj=_BoundedUncompressedStream(source), mode="r|"
+        ))
         for item in archive:
             count += 1
             if count > MAX_MEMBERS:
