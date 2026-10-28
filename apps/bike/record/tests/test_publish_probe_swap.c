@@ -34,7 +34,9 @@ typedef enum {
     POSTLINK_NONE = 0,
     POSTLINK_APPEND_FIRST,
     POSTLINK_REPLACE_FIRST,
-    POSTLINK_REMOVE_SECOND
+    POSTLINK_REMOVE_SECOND,
+    POSTLINK_PENDING_SYMLINK_FIRST,
+    POSTLINK_PENDING_REGULAR_FIRST
 } postlink_fault_t;
 static postlink_fault_t postlink_fault;
 static const char *postlink_name;
