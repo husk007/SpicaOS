@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+C GPX/ride-summary output hardlink-count guard (2026-10-28, WP-1-02):
+Both C no-clobber publishers now verify that the visible destination has two
+links after its first directory fsync and exactly one after pending-name
+removal and final directory fsync. A competing hardlink creation at either
+boundary is DURABILITY_UNKNOWN rather than false success; staging evidence
+is preserved if detection precedes unlink. GNU/Linux wrapped-fsync fixtures
+for GPX and summary cover both boundaries. Executed: an isolated four-case
+POSIX hardlink/identity harness on GCC/Clang C99, Clang ASan/UBSan and
+Clang analysis (PASS); the checked-in linked fixtures and full make check
+are NOT RUN because the execution host cannot fetch the private checkout.
+Actions skipped (quota); ARM and physical GT-I5700/microSD evidence remain
+separate MANUAL. WP-1-02 stays PARTIAL; next is full-source host checks.
+
 Host GPX hardlink-count publication guard (2026-10-28, WP-1-02):
 The Python no-clobber exporter now requires exactly two links to the
 published inode before removing its own staging name and exactly one after
