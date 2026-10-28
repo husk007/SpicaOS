@@ -89,6 +89,9 @@ static bool coordinate(const char **p, const char *end, double *value,
     }
     if (n == 0u || (n > 1u && *(*p - n) == '0') ||
         !tag(p, end, ".") || !digits(p, end, 7u, &fraction)) return false;
+    /* The GPX writer rounds to seven decimals before deciding the sign;
+     * it cannot emit -0.0000000 even for tiny negative raw positions. */
+    if (negative && integer == 0 && fraction == 0) return false;
     *value = (negative ? -1.0 : 1.0) *
              ((double)integer + (double)fraction / 10000000.0);
     return integer <= max_abs && (integer < max_abs || fraction == 0);

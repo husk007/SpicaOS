@@ -39,6 +39,23 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+
+Canonical GPX coordinate grammar (2026-10-28, WP-1-02): the semantic
+journal probe rejects -0.0000000 in both latitude and longitude because
+the seven-decimal GPX writer emits 0.0000000 after rounding to zero.
+Eight checksum-correct C fixture cases (including valid negative
+near-zero values and geographic endpoints) were committed but NOT RUN
+against linked project sources. A standalone C99 extraction of the
+actual coordinate/token functions reproduced the old failure and passed
+14 explicit assertions with strict GCC/Clang, Clang ASan/UBSan and
+Clang static analysis after the correction. This isolated parser test
+does NOT prove the full GPX/storage/SpicaBike integration. Complete
+checkout unavailable due to github.com DNS; make check and ARM
+cross-build NOT RUN; Actions omitted due to quota. Physical GT-I5700,
+microSD power-loss, installation and recovery are MANUAL. WP remains
+PARTIAL; next complete-source linked test run and regressions.
+
+
 Pre-acquisition SRL1 inner-handle integrity (2026-10-28, WP-1-02):
 fresh begin and explicit resume now reject recorders whose journal dirfd is
 not the closed sentinel -1 or whose inner log has latched a failure, even

@@ -216,6 +216,23 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+
+Canonical GPX coordinate replay (2026-10-28): the read-only G1P probe
+now rejects signed zero (-0.0000000) for either coordinate. The GPX
+writer rounds to seven decimal places before applying the sign and
+cannot produce that spelling; legal near-zero negatives and geographic
+endpoints remain valid. Eight deterministic checksum-correct in-repo
+cases were added to test_probe.c (five accepted, three rejected);
+these committed tests are NOT RUN on a full checkout (github.com DNS).
+An isolated extract of the actual coordinate parser and its token
+helpers reproduced predecessor acceptance, then passed strict GCC/Clang,
+Clang ASan, UBSan and static analysis with the new guard. This is NOT
+linked GPX/storage/SpicaBike integration. Full make check and ARM
+cross-build NOT RUN. GitHub Actions skipped (quota); GT-I5700/microSD
+power-loss/install/recovery remain MANUAL. WP-1-02 stays PARTIAL; next
+agent work is trusted complete-source host integration and regression fixes.
+
+
 Inner SRL1 pre-acquisition consensus (2026-10-28): both GPX recorder
 entrypoints now reject an apparently idle object if the underlying journal
 still retains a borrowed dirfd or has a failed storage latch. No new file
