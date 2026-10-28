@@ -366,6 +366,19 @@ failure reports SPICA_STORE_DURABILITY_UNKNOWN: inspect destination and
 pending names before any retry. This API does not prove real microSD
 durability under sudden physical power loss.
 
+Both post-link directory syncs are now followed by a no-follow GPX destination
+check against the fsynced pending file's inode/device, size and mtime. If the
+destination disappeared, was replaced (including by a symlink), or was
+modified in place, the C publisher returns DURABILITY_UNKNOWN instead of
+SPICA_STORE_OK. A mismatch before unlinking the pending hardlink retains
+that staging evidence; a mismatch after cleanup cannot recreate it.
+This is a best-effort cooperative-filesystem snapshot check, not a lock against
+untrusted concurrent writers or proof of real microSD crash persistence.
+Three deterministic GNU/Linux wrapped-fsync cases were added to
+tests/test_publish_probe_swap.c and enabled in the record Makefile. They remain
+UNEXECUTED on a full checkout (GitHub DNS inaccessible); a standalone extracted
+stat predicate passed GCC/Clang, ASan, UBSan and Clang static analysis.
+
 The new deterministic test_publish.c is part of the record Makefile,
 compiles the actual repository semantic GPX probe, and uses a minimal
 spica_store_from_errno host test shim. Coverage includes finished, unfinished,
