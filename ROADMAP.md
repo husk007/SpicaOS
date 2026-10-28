@@ -222,7 +222,7 @@ its end marker. This checks the gzip footer/CRC and rejects excessive hidden
 post-TAR padding. Four deterministic regressions cover corrupt/truncated
 gzip footers, oversized trailing padding and valid small padding. On a
 partial host checkout, exact GitHub-blob-matched validator/test files passed
-8/8 Python tests; the unmodified validator failed three of the new cases.
+19/19 Python tests (stream/path/resource fixtures); the unmodified validator failed three of the new cases.
 The complete checkout `make check`, linked GPX/storage/SpicaBike integration
 and ARM cross-build remain NOT RUN (private GitHub checkout unavailable from
 host DNS); Actions intentionally skipped (quota), and physical evidence is
