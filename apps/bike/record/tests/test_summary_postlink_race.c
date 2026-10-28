@@ -17,7 +17,9 @@ enum fault_kind {
     DELETE_DEST_SECOND_SYNC,
     APPEND_GPX_FIRST_SYNC,
     REPLACE_GPX_FIRST_SYNC,
-    APPEND_GPX_SECOND_SYNC
+    APPEND_GPX_SECOND_SYNC,
+    HARDLINK_DEST_FIRST_SYNC,
+    HARDLINK_DEST_SECOND_SYNC
 };
 
 static int monitored_dirfd = -1;
@@ -36,9 +38,11 @@ int __wrap_fsync(int fd)
         ++directory_syncs;
         if ((directory_syncs == 1 && fault != NO_FAULT &&
              fault != DELETE_DEST_SECOND_SYNC &&
-             fault != APPEND_GPX_SECOND_SYNC) ||
+             fault != APPEND_GPX_SECOND_SYNC &&
+             fault != HARDLINK_DEST_SECOND_SYNC) ||
             (directory_syncs == 2 && (fault == DELETE_DEST_SECOND_SYNC ||
-                                      fault == APPEND_GPX_SECOND_SYNC))) {
+                                      fault == APPEND_GPX_SECOND_SYNC ||
+                                      fault == HARDLINK_DEST_SECOND_SYNC))) {
             ++injections;
             switch (fault) {
             case APPEND_DEST_FIRST_SYNC: {
@@ -67,6 +71,11 @@ int __wrap_fsync(int fd)
                 assert(close(gpx) == 0);
                 break;
             }
+            case HARDLINK_DEST_FIRST_SYNC:
+            case HARDLINK_DEST_SECOND_SYNC:
+                assert(linkat(fd, output_name, fd, "external.summary.copy",
+                              0) == 0);
+                break;
             case REPLACE_GPX_FIRST_SYNC: {
                 int replacement;
                 assert(renameat(fd, "ride.gpx", fd, "ride.original.gpx") == 0);
@@ -106,7 +115,8 @@ static void run_case(int dirfd, const char *name, enum fault_kind active,
     assert(injections == (active == NO_FAULT ? 0u : 1u));
     assert(directory_syncs == (active == NO_FAULT ||
                                active == DELETE_DEST_SECOND_SYNC ||
-                               active == APPEND_GPX_SECOND_SYNC ? 2u : 1u));
+                               active == APPEND_GPX_SECOND_SYNC ||
+                               active == HARDLINK_DEST_SECOND_SYNC ? 2u : 1u));
 
     if (active == DELETE_DEST_SECOND_SYNC) {
         assert(fstatat(dirfd, name, &info, AT_SYMLINK_NOFOLLOW) < 0 &&
@@ -117,18 +127,27 @@ static void run_case(int dirfd, const char *name, enum fault_kind active,
         assert(fstatat(dirfd, name, &info, AT_SYMLINK_NOFOLLOW) == 0);
         assert((active == SWAP_DEST_FIRST_SYNC) ?
                S_ISLNK(info.st_mode) : S_ISREG(info.st_mode));
+        if (active == HARDLINK_DEST_FIRST_SYNC)
+            assert(info.st_nlink == 3);
+        if (active == HARDLINK_DEST_SECOND_SYNC)
+            assert(info.st_nlink == 2);
         assert(fstatat(dirfd, pending_name, &info, AT_SYMLINK_NOFOLLOW) ==
-               (active == NO_FAULT || active == APPEND_GPX_SECOND_SYNC ?
-                -1 : 0));
-        if (active == NO_FAULT || active == APPEND_GPX_SECOND_SYNC) {
+               (active == NO_FAULT || active == APPEND_GPX_SECOND_SYNC ||
+                active == HARDLINK_DEST_SECOND_SYNC ? -1 : 0));
+        if (active == NO_FAULT || active == APPEND_GPX_SECOND_SYNC ||
+            active == HARDLINK_DEST_SECOND_SYNC) {
             assert(errno == ENOENT);
         } else {
             assert((active == SWAP_PENDING_FIRST_SYNC) ?
                    S_ISLNK(info.st_mode) : S_ISREG(info.st_mode));
         }
         assert(unlinkat(dirfd, name, 0) == 0);
-        if (active != NO_FAULT && active != APPEND_GPX_SECOND_SYNC)
+        if (active != NO_FAULT && active != APPEND_GPX_SECOND_SYNC &&
+            active != HARDLINK_DEST_SECOND_SYNC)
             assert(unlinkat(dirfd, pending_name, 0) == 0);
+        if (active == HARDLINK_DEST_FIRST_SYNC ||
+            active == HARDLINK_DEST_SECOND_SYNC)
+            assert(unlinkat(dirfd, "external.summary.copy", 0) == 0);
     }
     /* Restore the source fixture between cases. These are non-destructive
      * host tests; the source is never modified by summary_save itself. */
@@ -177,6 +196,10 @@ int main(void)
     run_case(dirfd, "gpx-replaced.summary", REPLACE_GPX_FIRST_SYNC,
              &publication, &metrics);
     run_case(dirfd, "gpx-append-second.summary", APPEND_GPX_SECOND_SYNC,
+             &publication, &metrics);
+    run_case(dirfd, "linked-first.summary", HARDLINK_DEST_FIRST_SYNC,
+             &publication, &metrics);
+    run_case(dirfd, "linked-second.summary", HARDLINK_DEST_SECOND_SYNC,
              &publication, &metrics);
     run_case(dirfd, "success.summary", NO_FAULT, &publication, &metrics);
     assert(unlinkat(dirfd, "ride.gpx", 0) == 0);

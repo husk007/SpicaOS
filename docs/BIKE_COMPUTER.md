@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+C GPX and ride-summary no-clobber publication now validates link counts
+across both directory synchronization boundaries: two links while its
+pending name exists, and one after removing that name. A competing extra
+hardlink yields uncertain durability, never a confirmed saved ride. Two
+deterministic host race fixtures per C publisher were added; only an
+isolated POSIX predicate harness has run, not the full linked application
+or physical microSD power-loss tests.
+
 The host-only GPX exporter now also rejects unexpected additional hardlinks
 at publication boundaries: exactly two references (output and pending name)
 are expected before pending cleanup and one after final directory sync.

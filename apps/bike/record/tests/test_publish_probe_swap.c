@@ -36,7 +36,9 @@ typedef enum {
     POSTLINK_REPLACE_FIRST,
     POSTLINK_REMOVE_SECOND,
     POSTLINK_PENDING_SYMLINK_FIRST,
-    POSTLINK_PENDING_REGULAR_FIRST
+    POSTLINK_PENDING_REGULAR_FIRST,
+    POSTLINK_HARDLINK_FIRST,
+    POSTLINK_HARDLINK_SECOND
 } postlink_fault_t;
 static postlink_fault_t postlink_fault;
 static const char *postlink_name;
@@ -120,14 +122,21 @@ int __wrap_fsync(int fd)
         fstat(fd, &st) < 0 || !S_ISDIR(st.st_mode))
         return rc;
     ++directory_syncs;
-    if ((postlink_fault == POSTLINK_REMOVE_SECOND && directory_syncs == 2u) ||
-        (postlink_fault != POSTLINK_REMOVE_SECOND && directory_syncs == 1u)) {
+    if (((postlink_fault == POSTLINK_REMOVE_SECOND ||
+          postlink_fault == POSTLINK_HARDLINK_SECOND) &&
+         directory_syncs == 2u) ||
+        (postlink_fault != POSTLINK_REMOVE_SECOND &&
+         postlink_fault != POSTLINK_HARDLINK_SECOND &&
+         directory_syncs == 1u)) {
         if (postlink_fault == POSTLINK_APPEND_FIRST) {
             int out = openat(fd, postlink_name, O_WRONLY | O_APPEND |
                             O_NOFOLLOW | O_CLOEXEC);
             assert(out >= 0);
             assert(write(out, "INJECT", 6u) == 6);
             assert(close(out) == 0);
+        } else if (postlink_fault == POSTLINK_HARDLINK_FIRST ||
+                   postlink_fault == POSTLINK_HARDLINK_SECOND) {
+            assert(linkat(fd, postlink_name, fd, "external.gpx.copy", 0) == 0);
         } else {
             assert(unlinkat(fd, postlink_name, 0) == 0);
             if (postlink_fault == POSTLINK_REPLACE_FIRST ||
@@ -332,6 +341,44 @@ int main(void)
     disarm_postlink();
     absent(dirfd, "postgone.gpx");
     absent(dirfd, ".postgone.gpx.pending");
+
+
+    /* Extra hardlinks must not be mistaken for a clean no-clobber
+     * publication. A third link before pending cleanup leaves the staged
+     * inode available for inspection. */
+    arm_postlink(POSTLINK_HARDLINK_FIRST, "linked-first.gpx");
+    r = spica_record_publish(dirfd, "ride.srl", "linked-first.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 1u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    assert(fstatat(dirfd, "linked-first.gpx", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(pending_stat.st_mode) && pending_stat.st_nlink == 3);
+    assert(fstatat(dirfd, ".linked-first.gpx.pending", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(pending_stat.st_nlink == 3);
+    disarm_postlink();
+    assert(unlinkat(dirfd, "linked-first.gpx", 0) == 0);
+    assert(unlinkat(dirfd, ".linked-first.gpx.pending", 0) == 0);
+    assert(unlinkat(dirfd, "external.gpx.copy", 0) == 0);
+
+    /* Adding another name after our staging unlink must also invalidate
+     * success. The pending name is already gone, but output and extra link
+     * still exist for explicit inspection. */
+    arm_postlink(POSTLINK_HARDLINK_SECOND, "linked-second.gpx");
+    r = spica_record_publish(dirfd, "ride.srl", "linked-second.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 2u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    absent(dirfd, ".linked-second.gpx.pending");
+    assert(fstatat(dirfd, "linked-second.gpx", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(pending_stat.st_mode) && pending_stat.st_nlink == 2);
+    disarm_postlink();
+    assert(unlinkat(dirfd, "linked-second.gpx", 0) == 0);
+    assert(unlinkat(dirfd, "external.gpx.copy", 0) == 0);
 
     assert(unlinkat(dirfd, "fresh.gpx", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);

@@ -315,7 +315,7 @@ static spica_store_status_t save_summary(
     if (fstatat(dirfd, summary_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
-    if (!same_published(&staged, &dest)) {
+    if (!same_published(&staged, &dest) || dest.st_nlink != 2) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
     r = verify_gpx_after_link(dirfd, source, gpx_name, &file);
@@ -339,11 +339,12 @@ static spica_store_status_t save_summary(
     if (fsync(dirfd) < 0) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
-    /* The destination can be modified or removed during the final sync. */
+    /* The final sync must leave exactly one destination hardlink: another
+     * directory name appearing here makes a confirmed save unsafe. */
     if (fstatat(dirfd, summary_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
-    if (!same_published(&staged, &dest)) {
+    if (!same_published(&staged, &dest) || dest.st_nlink != 1) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
     r = verify_gpx_after_link(dirfd, source, gpx_name, &file);

@@ -39,6 +39,19 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 C GPX + ride-summary publication hardlink guard (2026-10-28):
+both destination paths now require exactly two inode links after the first
+parent-directory fsync, and exactly one after pending-name removal and the
+final fsync. External hardlinks are not classified as verified publication.
+Two hardlink-race cases were added to each in-repository wrapped-fsync test.
+An isolated real-POSIX four-case C predicate test passed strict GCC/Clang
+C99, Clang ASan/UBSan, and Clang static analysis. The *actual committed*
+linked publisher regressions, record integration, full make check and ARM
+cross-build did NOT run because the host cannot resolve GitHub to obtain
+the complete private checkout. Actions skipped (quota). No GT-I5700,
+microSD power-loss or install/recovery evidence: MANUAL. WP-1-02 remains
+PARTIAL pending trusted-source host integration and regression repair.
+
 WP-1-02 host GPX extra-hardlink ownership (2026-10-28): after no-clobber
 publication, the exporter now checks the expected link count (two before
 staging removal, one after the final directory sync). An unexpected third
