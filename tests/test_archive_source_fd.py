@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Deterministic archive pathname swap during compressed-size preflight."""
+import errno
 import io
 import os
+import subprocess
 from pathlib import Path
 import sys
 import tarfile
@@ -56,6 +58,32 @@ class SingleOpenSnapshotTest(unittest.TestCase):
             self.assertTrue(swapped, "fixture did not replace the pathname")
             with tarfile.open(archive_path, "r:gz") as archive:
                 self.assertIn("SpicaOS/../../unsafe", archive.getnames())
+
+
+    def test_fifo_source_is_rejected_without_waiting_for_a_writer(self):
+        with tempfile.TemporaryDirectory(prefix="spica-archive-fifo-") as temp:
+            fifo = Path(temp) / "input.tar.gz"
+            os.mkfifo(fifo)
+            # A regression to open(path, "rb") must FAIL, not hang make check.
+            result = subprocess.run(
+                [sys.executable, str(Path(checker.__file__)), str(fifo)],
+                capture_output=True, text=True, timeout=3,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("source archive must be a regular file", result.stderr)
+
+    def test_final_symlink_is_rejected_even_for_valid_archive(self):
+        with tempfile.TemporaryDirectory(prefix="spica-archive-link-") as temp:
+            real = Path(temp) / "real.tar.gz"
+            link = Path(temp) / "input.tar.gz"
+            with tarfile.open(real, "w:gz") as archive:
+                root = tarfile.TarInfo("SpicaOS/")
+                root.type = tarfile.DIRTYPE
+                archive.addfile(root)
+            link.symlink_to(real)
+            with self.assertRaises(OSError) as error:
+                checker.validate(link)
+            self.assertEqual(error.exception.errno, errno.ELOOP)
 
 
 if __name__ == "__main__":
