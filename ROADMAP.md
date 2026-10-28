@@ -216,6 +216,23 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host GPX hardlink-count publication guard (2026-10-28, WP-1-02):
+The Python no-clobber exporter now requires exactly two links to the
+published inode before removing its own staging name and exactly one after
+the final directory fsync. An unexpected external hardlink at either sync
+boundary returns PublicationUncertain rather than success; a pre-cleanup
+fault retains pending evidence. Two deterministic directory-fsync injection
+regressions are checked into tests/test_gpx_journal_pending_swap.py.
+Host verification: a two-boundary POSIX reproduction showed the old
+false-success behavior. The exact extracted publisher functions were matched
+to the GitHub text fragment by length and FNV32, and passed 3/3 host cases
+(normal publish, extra link at first and at second directory fsync) plus
+Python syntax compilation. The full checked-in suite and make check remain
+NOT RUN: GitHub DNS is unavailable to the host container. No ARM cross-build or physical
+GT-I5700/microSD power-loss evidence; GitHub Actions omitted (quota).
+WP-1-02 remains PARTIAL; the next priority is complete-source host tests.
+
+
 Post-link ride-summary GPX-source revalidation (2026-10-28, WP-1-02):
 the sidecar writer now rechecks the original GPX source descriptor and its
 caller-relative filename after each directory fsync once the sidecar link

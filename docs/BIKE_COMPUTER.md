@@ -156,6 +156,16 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The host-only GPX exporter now also rejects unexpected additional hardlinks
+at publication boundaries: exactly two references (output and pending name)
+are expected before pending cleanup and one after final directory sync.
+Unexpected link counts return PublicationUncertain rather than certifying a
+saved ride. When detected before cleanup, staging evidence is kept; this
+is not a lock against concurrent writers and is not physical microSD proof.
+An extracted source-matched host function passed three POSIX cases; the
+checked-in full-suite regressions have not run on a full checkout.
+
+
 Post-link sidecar publication now also rechecks the *source GPX* after
 both directory fsyncs, not only the newly published summary name. If the
 GPX changes, disappears or is replaced after the sidecar hard link becomes
