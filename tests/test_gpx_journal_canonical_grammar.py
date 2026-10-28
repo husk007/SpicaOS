@@ -69,11 +69,34 @@ class HostCanonicalGrammarTests(unittest.TestCase):
                 self.assertEqual(self.export(point(ele=ele)), 2)
                 self.assertFalse(self.output.exists())
 
-    def test_preserve_valid_c_grammar_and_boundaries(self):
+    def test_reject_noncanonical_writer_values(self):
+        # These three examples were once asserted as valid, but cannot be
+        # emitted by the C writer and must now be refused by the host export.
+        # Continue to reject new out-of-range/padded forms as well.
         for lat, lon, ele in (
             (b"0.0000000", b"-0.0000000", None),
             (b"-90.0000000", b"180.0000000", b"999999.9"),
             (b"90.0000000", b"-180.0000000", b"-000000.0"),
+            (b"-0.0000000", b"0.0000000", None),
+            (b"52.0000000", b"21.0000000", b"0103.7"),
+            (b"52.0000000", b"21.0000000", b"100000.1"),
+            (b"52.0000000", b"21.0000000", b"-10000.1"),
+            (b"90.0000001", b"0.0000000", None),
+            (b"0.0000000", b"-180.0000001", None),
+        ):
+            with self.subTest(lat=lat, lon=lon, ele=ele):
+                self.assertEqual(self.export(point(lat, lon, ele)), 2)
+                self.assertFalse(self.output.exists())
+
+    def test_preserve_writer_canonical_boundaries(self):
+        # Test the real writer's rounded endpoints, not just the older
+        # permissive lexical grammar of the probe.
+        for lat, lon, ele in (
+            (b"0.0000000", b"0.0000000", None),
+            (b"-0.0000001", b"0.0000000", None),
+            (b"-90.0000000", b"180.0000000", b"100000.0"),
+            (b"90.0000000", b"-180.0000000", b"-10000.0"),
+            (b"52.0000000", b"21.0000000", b"-0.1"),
         ):
             with self.subTest(lat=lat, lon=lon, ele=ele):
                 self.assertEqual(self.export(point(lat, lon, ele)), 0)

@@ -39,6 +39,21 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Host canonical-grammar regression fixture repair (2026-10-28, WP-1-02):
+the independent checked-in CLI test still expected the now-rejected values
+-0.0000000 longitude, 999999.9 elevation and -000000.0 elevation to export
+successfully. This directly contradicted the canonicalization merged in
+PR #129 and would cause the root make check to fail. Replaced those stale
+assertions with nine rejected and five accepted writer-boundary examples,
+while preserving the test's checksum-valid SRL1 input, no-output and
+journal-unchanged checks. An isolated copy of the actual POINT and
+_writer_decimal rules passed 9 rejected / 5 accepted examples; the
+modified checked-in CLI test itself was NOT RUN (private checkout inaccessible
+from the host, github.com DNS/network unavailable). Root make check, full
+GPX/storage/SpicaBike integration and ARM cross-build remain NOT RUN.
+Actions skipped (quota). Phone, microSD/power-loss and install/recovery
+remain MANUAL. WP-1-02 stays PARTIAL; next full trusted-source host tests.
+
 Host exporter GPX numeric canonicalization (2026-10-28, WP-1-02):
 `scripts/gpx_journal.py` now aligns its accepted coordinate and elevation
 spelling/ranges with the C read-only journal probe and GPX writer.
