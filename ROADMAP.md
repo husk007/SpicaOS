@@ -216,6 +216,27 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Post-link GPX pending-name ownership guard (2026-10-28):
+The C99/POSIX GPX publisher now rechecks the still-open staged inode and its
+pending pathname after the first directory fsync, before unlinking staging.
+A disappeared, symlink-replaced or foreign-regular-file pending name returns
+SPICA_STORE_DURABILITY_UNKNOWN; the already-linked GPX is left for inspection
+and foreign pending entries are never deliberately removed. Exact dev/inode,
+regular-file, size/mtime and expected two-link count are required. A GNU/Linux
+--wrap=fsync in-repository fixture now injects both symlink and regular-file
+pending replacements after the output link; the preceding code would delete
+those foreign entries and report success. The checked-in fixture and full
+make check were NOT RUN: the private checkout remains unavailable in the host
+container (github.com DNS failure). A separately compiled five-scenario
+POSIX predicate/ownership harness passed GCC, Clang, Clang ASan, UBSan and
+Clang static analysis; this is isolated host-policy evidence, NOT a linked
+SpicaBike/GPX/storage integration test or cross-build. GitHub Actions skipped
+(quota). There is still an unavoidable final check/unlink race in an untrusted
+writable directory; callers must supply a controlled directory. GT-I5700,
+microSD power-loss and install/recovery evidence remain MANUAL. WP-1-02
+remains PARTIAL; next: actual linked host suites on a trusted complete
+checkout, regression repairs and DoD reassessment.
+
 C GPX publisher post-link destination validation (2026-10-28):
 The target-neutral C99/POSIX publisher now checks the destination's regular-file
 identity, size and mtime after BOTH directory fsync boundaries, before returning
