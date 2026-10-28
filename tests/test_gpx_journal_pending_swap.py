@@ -252,6 +252,55 @@ class PendingOutputIdentityTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             publish_new(self.output, b"different")
 
+    def test_pending_removed_after_link_is_not_success(self):
+        """A disappeared staging name cannot prove our own durable cleanup."""
+        real_fsync = os.fsync
+        removed = []
+
+        def external_remove_before_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode) and not removed:
+                pending = list(self.parent.glob(".spica-gpx-*"))
+                self.assertEqual(len(pending), 1)
+                pending[0].unlink()
+                removed.append(True)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=external_remove_before_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown"):
+                publish_new(self.output, self.data)
+        self.assertEqual(removed, [True])
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(list(self.parent.glob(".spica-gpx-*")), [])
+
+    def test_foreign_pending_after_link_is_not_success(self):
+        """Preserve a replaced staging entry and report an uncertain outcome."""
+        real_fsync = os.fsync
+        swapped = []
+        saved = self.parent / "original-staged"
+        foreign = b"foreign pending data; do not delete"
+
+        def external_swap_before_directory_sync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode) and not swapped:
+                pending = list(self.parent.glob(".spica-gpx-*"))
+                self.assertEqual(len(pending), 1)
+                name = pending[0]
+                name.rename(saved)
+                name.write_bytes(foreign)
+                swapped.append(name)
+            return real_fsync(fd)
+
+        with mock.patch("gpx_journal.os.fsync",
+                        side_effect=external_swap_before_directory_sync):
+            with self.assertRaisesRegex(
+                    PublicationUncertain, "publication outcome unknown"):
+                publish_new(self.output, self.data)
+        self.assertEqual(len(swapped), 1)
+        self.assertEqual(self.output.read_bytes(), self.data)
+        self.assertEqual(saved.read_bytes(), self.data)
+        self.assertEqual(swapped[0].read_bytes(), foreign)
+
     def test_prelink_guard_error_does_not_claim_publication(self):
         def failed_source_guard():
             raise OSError(errno.EIO, "simulated source guard failure")
