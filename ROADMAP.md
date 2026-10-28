@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Failed continuation consumes an acquired recorder (2026-10-28):
+`spica_record_resume` now sets the single-use flag immediately after a
+successful open of an existing journal, not only after returning success.
+An exclusive-lock refusal, a changed semantic snapshot, or an initial
+checkpoint failure can close the temporary handle without making the same
+object safe to reuse. Pre-acquisition probe/validation failures remain
+non-consuming. In-repository host regressions cover lock contention,
+snapshot change and explicit reinitialization; these committed suites were
+NOT RUN because the full private checkout cannot be fetched (GitHub DNS).
+The byte-verified actual resume C module passed isolated GCC/Clang C99,
+Clang ASan, UBSan and Clang static analysis with contract-equivalent
+storage/probe mocks and real POSIX file/lock syscalls; its predecessor
+was reproduced and verified in the same harness. Root `make check`, full
+linked GPX/storage/SpicaBike tests, ARM cross-build and physical GT-I5700/
+microSD checks remain NOT RUN; physical durability, install and recovery
+remain MANUAL. GitHub Actions omitted (quota). WP-1-02 is PARTIAL; next:
+run the complete trusted-source host suites and repair any regressions.
+
 Recorder instance single-use (2026-10-28): both fresh begin and clean
 resume now retain a consumed-object flag after journal acquisition.
 Closing a recorder no longer permits silent reuse of the same instance to

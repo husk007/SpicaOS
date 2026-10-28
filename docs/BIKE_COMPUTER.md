@@ -161,6 +161,12 @@ started fresh or continued after a clean restart. Closing an unfinished ride
 does not authorize reusing the same in-memory recorder for a second journal;
 an explicitly initialized new object and owner-controlled recovery are required.
 Rejected reuse performs no journal creation, continuation or storage mutation.
+Acquisition also consumes the object if an attempted continuation later
+fails the advisory writer lock, re-probe or initial checkpoint: a closed
+failed-attempt handle does not authorize an immediate retry of that object.
+A refusal during read-only validation before opening a journal does not
+consume the object. Reinitializing after inspection is an explicit owner
+action, not an automatic retry or repair.
 This is host-side lifecycle policy, not physical microSD durability evidence.
 
 

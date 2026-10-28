@@ -132,6 +132,16 @@ int main(void)
     assert(changed && probe_calls == 2u);
     assert(result.code == SPICA_ERR_IO && result.storage.code == SPICA_STORE_BUSY);
     assert(!resumed.open && resumed.journal.fd == -1);
+    /* The snapshot changed after this instance opened the journal.
+     * Neither an immediate retry nor a fresh start may reuse it. */
+    assert(resumed.used);
+    assert(spica_record_resume(&resumed, dirfd, "ride.srl", &config,
+                               5000u, 150u).code == SPICA_ERR_INVALID);
+    assert(spica_record_begin(&resumed, dirfd, "reuse-blocked.srl", &config,
+                              5000u, 150u).code == SPICA_ERR_INVALID);
+    errno = 0;
+    assert(fstatat(dirfd, "reuse-blocked.srl", &(struct stat){0},
+                   AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
     /* The adversarial edit itself is valid SRL1/GPX data, not a torn tail.
      * The failed continuation never edits, truncates or publishes it. */
     assert(spica_record_probe(dirfd, "ride.srl", &probe).code == SPICA_STORE_OK);
