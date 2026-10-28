@@ -45,12 +45,13 @@ has disappeared or was replaced by another file after the destination link
 became visible. Such states now raise PublicationUncertain, preserving
 foreign entries and requiring manual inspection rather than a blind retry.
 Two new checked-in POSIX fault-injection cases inject these races at the
-first directory fsync; these in-repository tests were NOT RUN in this
-container. A standalone Python/POSIX cleanup-policy harness passed four
-cases (missing staging name, foreign name, owned cleanup and pre-link
-foreign preservation); the previous policy returned false success in both
-post-link anomalies. This is isolated host-model evidence, NOT actual
-checked-in test execution or linked GPX/storage/SpicaBike integration.
+first directory fsync. The exact branch-blob-matched checked-in test source
+passed 17/17 cases against the real branch `publish_new` and pending-name
+helper functions extracted into a small Python host module with import/error
+compatibility shims; Python syntax checks for both copied pieces passed.
+A separate four-case POSIX model passed; predecessor behavior produced two
+false-success outcomes. This is isolated real-function host evidence,
+NOT full repository-linked GPX/storage/SpicaBike integration or root `make check`.
 Private checkout cannot be fetched here (github.com DNS/network failure):
 root `make check`, full C integration and ARM cross-build NOT RUN. Actions
 not invoked (quota). GT-I5700, microSD power-loss and install/recovery
