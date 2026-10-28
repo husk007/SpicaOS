@@ -16,7 +16,9 @@ typedef struct {
  * or later close(2) error is DURABILITY_UNKNOWN: inspect output and pending
  * before deciding on recovery, never blindly retry. Confirmed pre-link
  * failures retain ordinary statuses. All names
- * are single components in the caller's directory; output must end in .gpx. */
+ * are single components in the caller's directory; output must end in .gpx.
+ * The output info is zeroed on every non-OK result (including a late
+ * DURABILITY_UNKNOWN); only SPICA_STORE_OK carries confirmed ride metadata. */
 spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
                                           const char *gpx_name,
                                           bool allow_recovered,

@@ -197,6 +197,9 @@ int main(void)
         disarm();
         assert(result.code == SPICA_STORE_DURABILITY_UNKNOWN);
         assert(result.sys_errno == EIO);
+        /* A late descriptor-close failure must not return stale success
+         * metadata even when the output filename is already visible. */
+        assert(publication.source.points == 0u && !publication.recovered);
         check_published(dirfd, gpx_names[i], gpx_pending[i]);
         assert(spica_record_publish(dirfd, "ride.srl", gpx_names[i],
                                     false, &publication).code == SPICA_STORE_BUSY);
@@ -204,6 +207,7 @@ int main(void)
 
     assert(spica_record_publish(dirfd, "ride.srl", "base.gpx", false,
                                 &publication).code == SPICA_STORE_OK);
+    assert(publication.source.points == 1u && !publication.recovered);
     metrics.state = SPICA_RIDE_STOPPED;
     metrics.distance_m = 1234.5;
     metrics.elapsed_ms = 100000u;
@@ -260,6 +264,7 @@ int main(void)
     disarm_link_fault();
     assert(result.code == SPICA_STORE_DURABILITY_UNKNOWN);
     assert(result.sys_errno == EIO);
+    assert(publication.source.points == 0u && !publication.recovered);
     check_ambiguous_name(dirfd, "ambiguous.gpx", ".ambiguous.gpx.pending");
     assert(spica_record_publish(dirfd, "ride.srl", "ambiguous.gpx",
                                 false, &publication).code == SPICA_STORE_BUSY);
@@ -270,6 +275,7 @@ int main(void)
     assert(link_fault_injected);
     disarm_link_fault();
     assert(result.code == SPICA_STORE_IO && result.sys_errno == EIO);
+    assert(publication.source.points == 0u && !publication.recovered);
     check_no_name(dirfd, "link-denied.gpx", ".link-denied.gpx.pending");
 
     assert(close(dirfd) == 0);
