@@ -34,7 +34,9 @@ typedef enum {
     POSTLINK_NONE = 0,
     POSTLINK_APPEND_FIRST,
     POSTLINK_REPLACE_FIRST,
-    POSTLINK_REMOVE_SECOND
+    POSTLINK_REMOVE_SECOND,
+    POSTLINK_PENDING_SYMLINK_FIRST,
+    POSTLINK_PENDING_REGULAR_FIRST
 } postlink_fault_t;
 static postlink_fault_t postlink_fault;
 static const char *postlink_name;
@@ -128,8 +130,17 @@ int __wrap_fsync(int fd)
             assert(close(out) == 0);
         } else {
             assert(unlinkat(fd, postlink_name, 0) == 0);
-            if (postlink_fault == POSTLINK_REPLACE_FIRST)
+            if (postlink_fault == POSTLINK_REPLACE_FIRST ||
+                postlink_fault == POSTLINK_PENDING_SYMLINK_FIRST)
                 assert(symlinkat("ride.srl", fd, postlink_name) == 0);
+            if (postlink_fault == POSTLINK_PENDING_REGULAR_FIRST) {
+                int foreign = openat(fd, postlink_name,
+                                     O_WRONLY | O_CREAT | O_EXCL |
+                                     O_NOFOLLOW | O_CLOEXEC, 0600);
+                assert(foreign >= 0);
+                assert(write(foreign, "FOREIGN", 7u) == 7);
+                assert(close(foreign) == 0);
+            }
         }
         postlink_injected = true;
     }
@@ -267,6 +278,48 @@ int main(void)
     disarm_postlink();
     assert(unlinkat(dirfd, "postswap.gpx", 0) == 0);
     assert(unlinkat(dirfd, ".postswap.gpx.pending", 0) == 0);
+
+    /* A competing process may replace the PENDING pathname after the first
+     * directory fsync, while the published GPX remains unchanged. The
+     * publisher must not unlink somebody else's symlink or regular file,
+     * and must not call this successful publication. The old code did both. */
+    {
+        static const char *const outputs[] = {
+            "pending-symlink.gpx", "pending-regular.gpx"
+        };
+        static const char *const pending[] = {
+            ".pending-symlink.gpx.pending", ".pending-regular.gpx.pending"
+        };
+        unsigned mode;
+        for (mode = 0u; mode < 2u; ++mode) {
+            arm_postlink(mode == 0u ? POSTLINK_PENDING_SYMLINK_FIRST
+                                    : POSTLINK_PENDING_REGULAR_FIRST,
+                         pending[mode]);
+            r = spica_record_publish(dirfd, "ride.srl", outputs[mode],
+                                     true, &published);
+            assert(postlink_injected && directory_syncs == 1u);
+            assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+            assert(published.source.points == 0u);
+            assert(fstatat(dirfd, outputs[mode], &pending_stat,
+                           AT_SYMLINK_NOFOLLOW) == 0);
+            assert(S_ISREG(pending_stat.st_mode));
+            assert(fstatat(dirfd, pending[mode], &pending_stat,
+                           AT_SYMLINK_NOFOLLOW) == 0);
+            if (mode == 0u) {
+                assert(S_ISLNK(pending_stat.st_mode));
+            } else {
+                assert(S_ISREG(pending_stat.st_mode));
+                fd = openat(dirfd, pending[mode], O_RDONLY | O_NOFOLLOW);
+                assert(fd >= 0);
+                n = read(fd, xml, sizeof(xml));
+                assert(n == 7 && memcmp(xml, "FOREIGN", 7u) == 0);
+                assert(close(fd) == 0);
+            }
+            disarm_postlink();
+            assert(unlinkat(dirfd, outputs[mode], 0) == 0);
+            assert(unlinkat(dirfd, pending[mode], 0) == 0);
+        }
+    }
 
     /* The second directory fsync may also see an external unlink after
      * our staging name was removed. Never report a successful output. */
