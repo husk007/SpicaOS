@@ -784,19 +784,22 @@ static void test_unresolved_owner_survives_startup_failures(void)
  * file or directory descriptor is still owned. Neither half-closed state
  * permits service teardown or retry after a startup/presentation failure.
  * The mock assigns sentinel integers only; it never opens a device/file.
- * Setting both back to -1 simulates independently verified closure. */
+ * Only -1 denotes a closed descriptor. Other negative values are invalid
+ * state and cannot permit teardown/retry. Setting both to -1 simulates
+ * independently verified closure. */
 static void test_inner_journal_descriptors_keep_services(void)
 {
     unsigned mode;
-    for (mode = 0u; mode < 2u; ++mode) {
+    /* Positive retained fds and unexpected negative values are unresolved. */
+    for (mode = 0u; mode < 4u; ++mode) {
         initialize();
         flow.runtime.state = SPICA_RUNTIME_FAILED;
         flow.runtime.owner.state = SPICA_OWNER_FAILED;
         flow.runtime.owner.recorder.open = false;
-        if (mode == 0u)
-            flow.runtime.owner.recorder.journal.fd = 17;
+        if ((mode & 1u) == 0u)
+            flow.runtime.owner.recorder.journal.fd = mode == 0u ? 17 : -2;
         else
-            flow.runtime.owner.recorder.journal.dirfd = 18;
+            flow.runtime.owner.recorder.journal.dirfd = mode == 1u ? 18 : -2;
         assert(spica_record_service_loop_start(&loop, &services, &flow,
             &canvas, &request) == SPICA_OK);
         assert(loop.started && loop.services_started);
@@ -812,10 +815,10 @@ static void test_inner_journal_descriptors_keep_services(void)
         initialize();
         flow.runtime.state = SPICA_RUNTIME_FAILED;
         flow.runtime.owner.state = SPICA_OWNER_FAILED;
-        if (mode == 0u)
-            flow.runtime.owner.recorder.journal.fd = 17;
+        if ((mode & 1u) == 0u)
+            flow.runtime.owner.recorder.journal.fd = mode == 0u ? 17 : -2;
         else
-            flow.runtime.owner.recorder.journal.dirfd = 18;
+            flow.runtime.owner.recorder.journal.dirfd = mode == 1u ? 18 : -2;
         startup_fails = true;
         assert(spica_record_service_loop_start(&loop, &services, &flow,
             &canvas, &request) == SPICA_ERR_UNAVAILABLE);
@@ -833,10 +836,10 @@ static void test_inner_journal_descriptors_keep_services(void)
         initialize();
         flow.runtime.state = SPICA_RUNTIME_FAILED;
         flow.runtime.owner.state = SPICA_OWNER_FAILED;
-        if (mode == 0u)
-            flow.runtime.owner.recorder.journal.fd = 17;
+        if ((mode & 1u) == 0u)
+            flow.runtime.owner.recorder.journal.fd = mode == 0u ? 17 : -2;
         else
-            flow.runtime.owner.recorder.journal.dirfd = 18;
+            flow.runtime.owner.recorder.journal.dirfd = mode == 1u ? 18 : -2;
         display_works = false;
         assert(spica_record_service_loop_start(&loop, &services, &flow,
             &canvas, &request) == SPICA_ERR_IO);
