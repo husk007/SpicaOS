@@ -7,6 +7,7 @@ outside the intended source directory or cause extraction-time surprises.
 import contextlib
 import gzip
 import os
+import stat
 import sys
 import tarfile
 
@@ -59,9 +60,20 @@ def validate(path):
     # r| parses in one direction without seeking/re-reading the compressed
     # input. Every decompressed byte, including hidden PAX headers, crosses
     # the same budget before tarfile may allocate its metadata buffers.
+    # Do not block on an attacker-supplied FIFO or follow a final symlink.
+    # Use the same descriptor for type, size and decompression checks.
+    if not getattr(os, "O_NOFOLLOW", 0):
+        raise ValueError("source archive symlink protection unavailable")
     with contextlib.ExitStack() as opened:
-        raw = opened.enter_context(open(path, "rb"))
-        if os.fstat(raw.fileno()).st_size > MAX_ARCHIVE_BYTES:
+        raw = opened.enter_context(open(
+            path, "rb", opener=lambda name, flags: os.open(
+                name, flags | os.O_NOFOLLOW | os.O_NONBLOCK
+            )
+        ))
+        source_stat = os.fstat(raw.fileno())
+        if not stat.S_ISREG(source_stat.st_mode):
+            raise ValueError("source archive must be a regular file")
+        if source_stat.st_size > MAX_ARCHIVE_BYTES:
             raise ValueError("compressed source archive exceeds size limit")
         source = opened.enter_context(gzip.GzipFile(fileobj=raw, mode="rb"))
         archive = opened.enter_context(tarfile.open(

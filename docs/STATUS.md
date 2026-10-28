@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Offline source-archive file-kind guard (2026-10-28, WP-1-02):
+the host validator now uses O_NONBLOCK | O_NOFOLLOW and checks fstat
+S_ISREG on the same descriptor used for compressed-size preflight and
+gzip/tar parsing. A FIFO without a writer previously hung during open;
+a final-component symlink previously passed validation. Both cases are
+covered by new deterministic in-repository tests. On a local partial
+checkout assembled from GitHub-blob-matched validator and existing test
+files, 18/18 host Python tests passed (including two new scenarios);
+Python syntax compilation passed. This is only archive-parser evidence,
+NOT complete checkout make check, linked GPX/storage/SpicaBike tests or
+ARM cross-build. The full private checkout remains unavailable to the
+execution host (GitHub DNS). Actions intentionally omitted (quota).
+Physical GT-I5700/microSD power-loss, installation and recovery remain
+MANUAL. WP-1-02 stays PARTIAL; next: complete-source host integration
+and regression repair.
+
 Offline source-archive input consistency (2026-10-28, WP-1-02):
 the host bundle validator opens the gzip archive exactly once and uses
 fstat on that same descriptor before streaming decompression. The old
