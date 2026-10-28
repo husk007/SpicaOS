@@ -49,7 +49,12 @@ on complete linked sources (private GitHub checkout unavailable via DNS).
 A separate six-case C99 predicate model demonstrated two predecessor false
 acceptances; GCC, Clang, ASan, UBSan and Clang static analysis PASS.
 Model results are NOT equivalent to in-repository or linked integration
-tests. Root make check and ARM cross-build NOT RUN; GitHub Actions omitted
+tests. Both modified recorder entrypoint C modules were then reproduced byte-exactly
+from GitHub (blob SHA matched) and executed with contract-compatible mocked
+storage/codec/probe adapters and real POSIX fd/fsync operations: four rejected
+inner-state cases and two healthy smoke cases PASS under strict GCC and Clang,
+Clang ASan, UBSan and static analysis. This real-module isolated harness is
+NOT full project-linked integration; checked-in suites remain NOT RUN. Root make check and ARM cross-build NOT RUN; GitHub Actions omitted
 because quota is exhausted. Physical GT-I5700, microSD/power-loss,
 installation/recovery remain MANUAL. WP-1-02 stays PARTIAL.
 Next agent step: full trusted-source GPX/storage/SpicaBike integration.

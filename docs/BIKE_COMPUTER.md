@@ -548,4 +548,7 @@ borrowed directory handles use the exact -1 closed sentinel and the inner
 storage-failure latch is clear. A contradictory idle object is rejected before
 creation or reopening; callers must inspect state and explicitly initialize
 a fresh recorder rather than silently discarding unresolved ownership.
-This is a host-side defensive contract, not evidence of GT-I5700 storage.
+The exact modified entrypoint C modules passed a six-case isolated host
+harness with mocked adapters under GCC/Clang, ASan, UBSan and static analysis.
+In-repository linked host suites, ARM cross-build and physical GT-I5700
+storage tests are still unverified; this is not device durability evidence.
