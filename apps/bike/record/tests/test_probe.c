@@ -143,8 +143,8 @@ static void test_coordinate_grammar(int dirfd)
 
     for (i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         int n = snprintf(point, sizeof(point),
-                         "<trkpt lat=\\"%s\\" lon=\\"%s\\">"
-                         "<time>2026-10-23T09:00:00.123Z</time></trkpt>\\n",
+                         "<trkpt lat=\"%s\" lon=\"%s\">"
+                         "<time>2026-10-23T09:00:00.123Z</time></trkpt>\n",
                          cases[i].latitude, cases[i].longitude);
         assert(n > 0 && (size_t)n < sizeof(point));
         reset(dirfd);
