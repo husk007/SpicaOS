@@ -125,6 +125,19 @@ static bool same_pending_contents(const struct stat *staged,
            staged->st_ctim.tv_nsec == current->st_ctim.tv_nsec;
 }
 
+/* A published sidecar must still reference the fsynced pending inode.
+ * Hard-link creation/removal changes ctime and link count, not size/mtime.
+ * These checks narrow non-cooperating races; they are not a directory lock. */
+static bool same_published(const struct stat *staged, const struct stat *named)
+{
+    return S_ISREG(named->st_mode) &&
+           staged->st_dev == named->st_dev &&
+           staged->st_ino == named->st_ino &&
+           staged->st_size == named->st_size &&
+           staged->st_mtim.tv_sec == named->st_mtim.tv_sec &&
+           staged->st_mtim.tv_nsec == named->st_mtim.tv_nsec;
+}
+
 static spica_store_status_t save_summary(
     int dirfd, const char *gpx_name, const char *summary_name,
     const spica_record_publish_info_t *publication,
@@ -281,12 +294,39 @@ static spica_store_status_t save_summary(
     if (fsync(dirfd) < 0) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
+    /* A competing writer may change the visible summary during first sync.
+     * Preserve our pending inode for inspection on any mismatch. */
+    if (fstatat(dirfd, summary_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (!same_published(&staged, &dest)) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
+    }
+    /* Verify the pending descriptor AND pathname before unlinking. Never
+     * remove a foreign replacement or report clean publication after loss
+     * of the original staging name. Both links must still exist. */
+    if (fstat(fd, &current) < 0 ||
+        fstatat(dirfd, pending, &named_pending, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (!same_published(&staged, &current) ||
+        !same_published(&staged, &named_pending) ||
+        current.st_nlink != 2 || named_pending.st_nlink != 2) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
+    }
     if (unlinkat(dirfd, pending, 0) < 0) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
     created = false;
     if (fsync(dirfd) < 0) {
         r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    /* The destination can be modified or removed during the final sync. */
+    if (fstatat(dirfd, summary_name, &dest, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (!same_published(&staged, &dest)) {
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
     r = result(SPICA_STORE_OK, 0);
 done:
