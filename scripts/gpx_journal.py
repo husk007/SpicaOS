@@ -40,9 +40,9 @@ GPX_FOOTER = b"</trkseg></trk></gpx>\n"
 POINT = re.compile(
     # Mirror spica_record_probe.c: canonical 1-3 digit coordinates without
     # redundant leading zeros, and elevation with at most six integer digits.
-    rb'(?:</trkseg>\n<trkseg>\n)?<trkpt lat="-?(?:0|[1-9][0-9]{0,2})\.[0-9]{7}" '
-    rb'lon="-?(?:0|[1-9][0-9]{0,2})\.[0-9]{7}">'
-    rb'(?:<ele>-?[0-9]{1,6}\.[0-9]</ele>)?'
+    rb'(?:</trkseg>\n<trkseg>\n)?<trkpt lat="(?P<lat>-?(?:0|[1-9][0-9]{0,2})\.[0-9]{7})" '
+    rb'lon="(?P<lon>-?(?:0|[1-9][0-9]{0,2})\.[0-9]{7})">'
+    rb'(?:<ele>(?P<ele>-?[0-9]{1,6}\.[0-9])</ele>)?'
     rb'<time>(?P<utc>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:'
     rb'[0-9]{2}\.[0-9]{3}Z)</time></trkpt>\n'
 )
@@ -145,6 +145,24 @@ def read_journal(path: Path) -> tuple[list[bytes], int]:
     return records, trailing
 
 
+def _writer_decimal(raw: bytes, places: int, positive_max: int,
+                    negative_max: int) -> bool:
+    """Require the exact numeric spellings the C GPX codec can generate.
+
+    POINT already restricts token characters and fractional width. Compare
+    scaled integers (not floats) to preserve endpoint behavior across hosts.
+    """
+    negative = raw.startswith(b"-")
+    number = raw[1:] if negative else raw
+    integer, fraction = number.split(b".")
+    if len(integer) > 1 and integer[0] == ord("0"):
+        return False
+    scaled = int(integer) * (10 ** places) + int(fraction)
+    return not (negative and scaled == 0) and scaled <= (
+        negative_max if negative else positive_max
+    )
+
+
 def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[bytes, dict]:
     if not records or records[0] != b"G1H:" + GPX_HEADER:
         raise JournalError("missing or invalid G1H header")
@@ -162,6 +180,14 @@ def decode_gpx(records: list[bytes], trailing: int, recover: bool) -> tuple[byte
         match = POINT.fullmatch(record[4:]) if record.startswith(b"G1P:") else None
         if match is None:
             raise JournalError("invalid GPX payload or unsupported journal version")
+        # The host exporter must agree with the on-device read-only C probe.
+        # Regex captures token shape; fixed-point checks reject signed zero,
+        # noncanonical elevation padding, and out-of-range elevations.
+        if (not _writer_decimal(match.group("lat"), 7, 900000000, 900000000) or
+                not _writer_decimal(match.group("lon"), 7, 1800000000, 1800000000) or
+                (match.group("ele") is not None and
+                 not _writer_decimal(match.group("ele"), 1, 1000000, 100000))):
+            raise JournalError("noncanonical GPX coordinate or elevation")
         # The C journal probe disallows empty first segments and requires a
         # valid, strictly increasing UTC timestamp across *all* segments.
         if point_count == 0 and record[4:].startswith(b"</trkseg>\n<trkseg>\n"):

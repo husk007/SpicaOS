@@ -115,6 +115,56 @@ class JournalTests(unittest.TestCase):
         self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1F:" + GPX_FOOTER), b"SRL")
         self.assertEqual(self.run_cli(recover=True)[0], 2)
 
+    def test_host_export_matches_c_probe_canonical_numeric_grammar(self):
+        # All payloads are independently SRL1 checksummed; XML parsing alone
+        # cannot detect these noncanonical writer spellings. Even explicit
+        # tail recovery must refuse them before creating an output file.
+        rejected = (
+            (b"52.0000000", b"-0.0000000"),  # negative-zero latitude
+            (b"21.0000000", b"-0.0000000"),  # negative-zero longitude
+            (b"103.7", b"-0.0"),             # negative-zero elevation
+            (b"103.7", b"0103.7"),           # redundant elevation zero
+            (b"103.7", b"000.0"),
+            (b"103.7", b"100000.1"),         # beyond rounded upper endpoint
+            (b"103.7", b"-10000.1"),         # beyond rounded lower endpoint
+            (b"103.7", b"999999.9"),
+        )
+        for previous, replacement in rejected:
+            with self.subTest(rejected=replacement):
+                point = P1.replace(previous, replacement)
+                self.assertNotEqual(point, P1)
+                self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + point),
+                           pack(b"G1F:" + GPX_FOOTER))
+                original = self.journal.read_bytes()
+                for recover in (False, True):
+                    status, _, error = self.run_cli(recover=recover)
+                    self.assertEqual(status, 2)
+                    self.assertIn("noncanonical", error)
+                    self.assertFalse(self.output.exists())
+                self.assertEqual(self.journal.read_bytes(), original)
+                self.assertEqual(list(self.folder.glob(".spica-gpx-*")), [])
+
+        accepted = (
+            (b"52.0000000", b"-0.0000001"),
+            (b"21.0000000", b"-0.0000001"),
+            (b"103.7", b"0.0"),
+            (b"103.7", b"-0.1"),
+            (b"103.7", b"100000.0"),
+            (b"103.7", b"-10000.0"),
+        )
+        for previous, replacement in accepted:
+            with self.subTest(accepted=replacement):
+                point = P1.replace(previous, replacement)
+                self.assertNotEqual(point, P1)
+                self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + point),
+                           pack(b"G1F:" + GPX_FOOTER))
+                original = self.journal.read_bytes()
+                status, _, error = self.run_cli()
+                self.assertEqual((status, error), (0, ""))
+                self.assert_xml(1)
+                self.assertEqual(self.journal.read_bytes(), original)
+                self.output.unlink()
+
     def test_reject_invalid_coordinates_and_same_path(self):
         bad = P1.replace(b"52.0000000", b"99.0000000")
         self.write(pack(b"G1H:" + GPX_HEADER), pack(b"G1P:" + bad),
