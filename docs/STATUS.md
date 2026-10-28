@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-27
+Last updated: 2026-10-28
 
 ## Project state
 
@@ -38,6 +38,25 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 Do not infer a successful build or device boot from the existence of scripts/configuration.
 
 ## Current agent-actionable focus
+
+Resume-acquisition single-use fix (2026-10-28, WP-1-02): the clean-GPX
+continuation object is now consumed immediately when its journal opens,
+even if the subsequent flock, semantic revalidation or checkpoint fails.
+An unsuccessful read-only probe before opening does not consume it.
+Existing in-repo POSIX lock-contention and swapped-snapshot fixtures now
+assert that an acquired-but-failed object rejects both reuse entrypoints,
+with an explicit new-object initialization before a later successful retry.
+These committed repo tests have NOT RUN on the full sources because the
+private checkout remains inaccessible via github.com DNS. The exact
+GitHub-blob-matched `spica_record_resume.c` compiled with compatible C
+interface stubs and real POSIX file/flock operations: old implementation
+reproduced reuse after checkpoint and lock failures; corrected module passed
+GCC/Clang strict C99, Clang ASan, UBSan and Clang static analysis.
+This is isolated host behavior, NOT full linked GPX/storage/SpicaBike tests.
+Root `make check`, ARM cross-build, GT-I5700/microSD power-loss and
+installation evidence remain NOT RUN/MANUAL. GitHub Actions skipped
+(exhausted quota); status remains WP-1-02 PARTIAL.
+Next agent scope: execute linked real-source tests on a complete checkout.
 
 Recorder instance single-use invariant (2026-10-28, WP-1-02): after a
 successful fresh journal acquisition or clean journal continuation, the

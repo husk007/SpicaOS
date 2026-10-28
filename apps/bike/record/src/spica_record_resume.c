@@ -95,6 +95,10 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
 
     s = spica_store_log_open_existing(&log, dirfd, journal_name);
     if (s.code != SPICA_STORE_OK) return store_error(s);
+    /* Acquisition consumes this instance even if the advisory lock,
+     * second probe, or initial checkpoint fails. A retry must explicitly
+     * reinitialize a new recorder after inspecting the journal. */
+    recorder->used = true;
     if (flock(log.fd, LOCK_EX | LOCK_NB) < 0) {
         err = errno;
         s = (err == EWOULDBLOCK || err == EAGAIN) ?
@@ -163,7 +167,6 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
     recorder->checkpoint_interval_ms = checkpoint_interval_ms;
     recorder->pending_checkpoint = false; /* Resume checkpoint completed. */
     recorder->open = true;
-    recorder->used = true;
     recorder->finished = false;
     recorder->failed = false;
     {

@@ -77,6 +77,16 @@ int main(void)
     assert(recovered.codec.last_utc_ms == UTC_0 && recovered.last_checkpoint_ms == 100);
     spica_record_init(&simultaneous);
     assert(spica_record_resume(&simultaneous, dirfd, "ride.srl", &cfg, 5000, 110).storage.code == SPICA_STORE_BUSY);
+    /* Lock rejection follows successful journal acquisition. It consumes
+     * this object even though the temporary descriptor was closed. */
+    assert(simultaneous.used && !simultaneous.open && simultaneous.journal.fd == -1);
+    assert(spica_record_resume(&simultaneous, dirfd, "ride.srl", &cfg,
+                               5000, 120).code == SPICA_ERR_INVALID);
+    assert(spica_record_begin(&simultaneous, dirfd, "reuse-blocked.srl", &cfg,
+                              5000, 120).code == SPICA_ERR_INVALID);
+    errno = 0;
+    assert(fstatat(dirfd, "reuse-blocked.srl", &(struct stat){0},
+                   AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
     fix.utc_ms += 2000;
     fix.latitude_deg += 0.00001;
     assert(spica_record_fix(&recovered, &fix, true, 500).code == SPICA_ERR_AGAIN);
@@ -86,8 +96,12 @@ int main(void)
     assert(spica_record_close(&recovered).code == SPICA_OK);
     assert(spica_record_probe(dirfd, "ride.srl", &probe).code == SPICA_STORE_OK);
     assert(probe.finished && probe.points == 2 && probe.segments == 2);
+    /* Finished-file rejection is a pre-acquisition refusal: use a new
+     * instance so this tests that policy rather than the used flag. */
+    spica_record_init(&simultaneous);
     before = file_bytes(dirfd, "ride.srl");
     assert(spica_record_resume(&simultaneous, dirfd, "ride.srl", &cfg, 5000, 4000).code == SPICA_ERR_INVALID);
+    assert(!simultaneous.used);
     assert(file_bytes(dirfd, "ride.srl") == before);
 
     spica_record_init(&first);
