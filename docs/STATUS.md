@@ -39,6 +39,26 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Pre-acquisition SRL1 inner-handle integrity (2026-10-28, WP-1-02):
+fresh begin and explicit resume now reject recorders whose journal dirfd is
+not the closed sentinel -1 or whose inner log has latched a failure, even
+when the outer recorder state claims to be unused. The in-repository C
+fixtures cover both bad states at both entrypoints and assert that no fresh
+journal appears or existing journal changes. These fixtures were NOT RUN
+on complete linked sources (private GitHub checkout unavailable via DNS).
+A separate six-case C99 predicate model demonstrated two predecessor false
+acceptances; GCC, Clang, ASan, UBSan and Clang static analysis PASS.
+Model results are NOT equivalent to in-repository or linked integration
+tests. Both modified recorder entrypoint C modules were then reproduced byte-exactly
+from GitHub (blob SHA matched) and executed with contract-compatible mocked
+storage/codec/probe adapters and real POSIX fd/fsync operations: four rejected
+inner-state cases and two healthy smoke cases PASS under strict GCC and Clang,
+Clang ASan, UBSan and static analysis. This real-module isolated harness is
+NOT full project-linked integration; checked-in suites remain NOT RUN. Root make check and ARM cross-build NOT RUN; GitHub Actions omitted
+because quota is exhausted. Physical GT-I5700, microSD/power-loss,
+installation/recovery remain MANUAL. WP-1-02 stays PARTIAL.
+Next agent step: full trusted-source GPX/storage/SpicaBike integration.
+
 Resume-acquisition single-use fix (2026-10-28, WP-1-02): the clean-GPX
 continuation object is now consumed immediately when its journal opens,
 even if the subsequent flock, semantic revalidation or checkpoint fails.

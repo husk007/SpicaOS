@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Inner SRL1 pre-acquisition consensus (2026-10-28): both GPX recorder
+entrypoints now reject an apparently idle object if the underlying journal
+still retains a borrowed dirfd or has a failed storage latch. No new file
+is created and an existing journal is not reopened/checkpointed in these
+states. Added deterministic in-repository begin/resume regressions; those
+committed fixtures have NOT RUN without a complete private checkout.
+A separate six-case host C99 predicate model reproduced two predecessor
+false acceptances and passed GCC, Clang, ASan, UBSan and Clang static
+analysis; this is not linked-project evidence. Both modified recorder entrypoint C modules were then reproduced byte-exactly
+from GitHub (blob SHA matched) and executed with contract-compatible mocked
+storage/codec/probe adapters and real POSIX fd/fsync operations: four rejected
+inner-state cases and two healthy smoke cases PASS under strict GCC and Clang,
+Clang ASan, UBSan and static analysis. This real-module isolated harness is
+NOT full project-linked integration; checked-in suites remain NOT RUN. Root make check, real
+record integration and ARM cross-build remain NOT RUN (GitHub DNS).
+Actions skipped (quota); GT-I5700, microSD/power-loss and install/recovery
+evidence remain MANUAL. WP-1-02 is PARTIAL.
+
 Failed continuation consumes an acquired recorder (2026-10-28):
 `spica_record_resume` now sets the single-use flag immediately after a
 successful open of an existing journal, not only after returning success.

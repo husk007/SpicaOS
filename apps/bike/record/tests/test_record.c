@@ -236,6 +236,33 @@ static void test_fresh_journal_stays_locked(void)
     assert(rmdir(name) == 0);
 }
 
+/* A fresh recorder must have a fully released, healthy inner SRL1 log.
+ * An orphaned borrowed directory descriptor or latched log failure must
+ * never be overwritten by fresh journal creation. */
+static void test_reject_inconsistent_idle_journal(void)
+{
+    char folder[] = "/tmp/spica-record-inner-XXXXXX";
+    int dirfd = temp_dir(folder);
+    spica_recorder_t recorder;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    unsigned variant;
+
+    for (variant = 0u; variant < 2u; ++variant) {
+        spica_record_init(&recorder);
+        if (variant == 0u)
+            recorder.journal.dirfd = dirfd;
+        else
+            recorder.journal.failed = true;
+        assert(spica_record_begin(&recorder, dirfd, "unexpected.srl",
+                                  &config, 5000u, 0u).code == SPICA_ERR_INVALID);
+        assert(!recorder.open && !recorder.used && recorder.journal.fd == -1);
+        errno = 0;
+        assert(fstatat(dirfd, "unexpected.srl", &(struct stat){0},
+                       AT_SYMLINK_NOFOLLOW) == -1 && errno == ENOENT);
+    }
+    assert(close(dirfd) == 0 && rmdir(folder) == 0);
+}
+
 static void emit_fixture(const char *directory)
 {
     int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -271,6 +298,7 @@ int main(int argc, char **argv)
     test_validation_and_failed_checkpoint();
     test_control_clock_rollback_after_point();
     test_fresh_journal_stays_locked();
+    test_reject_inconsistent_idle_journal();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
 }

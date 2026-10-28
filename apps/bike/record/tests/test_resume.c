@@ -70,6 +70,22 @@ int main(void)
     assert(spica_record_probe(dirfd, "ride.srl", &probe).code == SPICA_STORE_OK);
     assert(probe.points == 1 && probe.segments == 1 && !probe.finished);
 
+    /* A seemingly unused recorder with leftover inner SRL1 ownership or
+     * failed storage state must not acquire or checkpoint this source. */
+    before = file_bytes(dirfd, "ride.srl");
+    for (unsigned variant = 0u; variant < 2u; ++variant) {
+        spica_record_init(&simultaneous);
+        if (variant == 0u)
+            simultaneous.journal.dirfd = dirfd;
+        else
+            simultaneous.journal.failed = true;
+        assert(spica_record_resume(&simultaneous, dirfd, "ride.srl", &cfg,
+                                   5000, 100).code == SPICA_ERR_INVALID);
+        assert(!simultaneous.used && !simultaneous.open &&
+               simultaneous.journal.fd == -1);
+        assert(file_bytes(dirfd, "ride.srl") == before);
+    }
+
     spica_record_init(&recovered);
     assert(spica_record_resume(&recovered, dirfd, "ride.srl", &cfg, 5000, 100).code == SPICA_OK);
     assert(recovered.codec.points == 1 && recovered.codec.segments == 1);

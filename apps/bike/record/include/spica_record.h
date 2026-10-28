@@ -23,7 +23,8 @@ typedef struct {
     bool failed;
 } spica_recorder_t;
 
-/* Initialize before first use. An instance is single-use, even after close. */
+/* Initialize before first use. An instance is single-use, even after close.
+ * Fresh begin/resume require an unowned (-1/-1), healthy SRL1 log. */
 void spica_record_init(spica_recorder_t *recorder);
 
 /* The journal name must be a previously UNUSED simple filename in dirfd.

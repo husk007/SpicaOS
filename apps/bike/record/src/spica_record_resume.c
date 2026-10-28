@@ -73,6 +73,7 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
     int err;
 
     if (!recorder || !journal_name || recorder->journal.fd != -1 ||
+        recorder->journal.dirfd != -1 || recorder->journal.failed ||
         recorder->open || recorder->failed || recorder->finished ||
         recorder->used ||
         checkpoint_interval_ms == 0u ||
