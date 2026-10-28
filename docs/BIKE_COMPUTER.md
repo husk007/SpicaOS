@@ -174,6 +174,13 @@ An extracted source-matched host function passed three POSIX cases; the
 checked-in full-suite regressions have not run on a full checkout.
 
 
+The host-only journal-to-GPX exporter also rechecks the journal source
+after both output directory syncs, not only before linking the new GPX.
+A source that changes after the destination becomes visible makes the
+publication uncertain, rather than a confirmed export; it preserves the
+pending name if the first sync detects the fault. Host POSIX reproduction
+covers both boundaries, but linked project and phone tests remain pending.
+
 Post-link sidecar publication now also rechecks the *source GPX* after
 both directory fsyncs, not only the newly published summary name. If the
 GPX changes, disappears or is replaced after the sidecar hard link becomes
