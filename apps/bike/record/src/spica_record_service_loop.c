@@ -17,14 +17,14 @@ static bool valid_canvas(const spica_canvas_t *canvas)
  * failed first-frame presentation and later service teardown. */
 static bool has_unresolved_journal(const spica_record_flow_t *flow)
 {
-    /* The outer OPEN flag can disagree with the underlying SRL1 handle.
-     * Neither an open file nor its retained directory fd is safe to
-     * abandon merely because the owner/runtime is already FAILED. */
+    /* The only closed descriptor sentinel is -1. Even a different negative
+     * value is an inconsistent state, never permission to tear down services
+     * or forget a possibly unresolved journal after FAILED. */
     return flow->runtime.state == SPICA_RUNTIME_RECORDING ||
            flow->runtime.owner.state == SPICA_OWNER_ACTIVE ||
            flow->runtime.owner.recorder.open ||
-           flow->runtime.owner.recorder.journal.fd >= 0 ||
-           flow->runtime.owner.recorder.journal.dirfd >= 0;
+           flow->runtime.owner.recorder.journal.fd != -1 ||
+           flow->runtime.owner.recorder.journal.dirfd != -1;
 }
 
 static spica_result_t show(spica_record_service_loop_t *loop)

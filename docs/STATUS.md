@@ -39,6 +39,24 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+SRL1 closed-descriptor sentinel hardening (2026-10-28, WP-1-02):
+the service-loop startup rollback, first-frame error and stop gate now
+treat any journal fd or dirfd other than exactly -1 as unresolved, even
+if it is an invalid negative number rather than an actual open descriptor.
+Previously the >=0 guard would permit teardown/retry with -2 despite the
+storage API defining only -1 as closed. The checked-in mocked-loop test
+adds six deterministic negative-sentinel regressions (fd and dirfd across
+normal stop, service-start failure and first-frame failure); these tests
+were NOT RUN against the full private checkout because github.com DNS
+resolution is unavailable in the container. An isolated 12-case C99
+policy harness reproduced two predecessor misses and passed GCC, Clang,
+Clang ASan, Clang UBSan and Clang static analysis after the correction;
+this does NOT establish the linked GPX/storage/SpicaBike integration.
+Root make check and ARM cross-build are NOT RUN; Actions omitted (quota).
+Physical GT-I5700, microSD power-loss and install/recovery evidence stay
+MANUAL. WP-1-02 remains PARTIAL; next is trusted full-source linked
+host tests and regression fixes.
+
 SRL1 inner-handle service-loop liveness (2026-10-27, WP-1-02):
 the service startup/first-frame rollback and stop predicate also checks
 journal.fd and journal.dirfd, not just runtime RECORDING, owner ACTIVE and

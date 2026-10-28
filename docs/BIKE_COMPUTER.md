@@ -506,3 +506,15 @@ intentionally skipped (quota). WP-1-02 remains independently PARTIAL
 pending full real-source tests. Next: link/run the in-repository suites,
 then connect dashboard scheduling to the existing logical input/display
 service without inventing hardware paths.
+
+## Exact GPX journal descriptor sentinel (WP-1-02 partial, 2026-10-28)
+
+Only -1 represents a released SRL1 journal file or directory descriptor.
+The host service-backed startup/teardown path refuses to abandon a
+possibly unresolved ride even if those fields hold malformed negative
+values and the public runtime already reports FAILED. This is a
+fail-closed in-memory guard, not a claim that a negative value is an
+open operating-system file descriptor. The new mocked-loop scenarios
+remain unexecuted on the complete repository checkout; only an isolated
+C99 predicate reproduction was run. On-device storage and service
+behavior, including microSD durability, remain MANUAL evidence.
