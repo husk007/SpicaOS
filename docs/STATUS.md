@@ -45,9 +45,12 @@ staging removal, one after the final directory sync). An unexpected third
 hardlink or an extra hardlink added during final sync cannot be reported as
 confirmed success. Two deterministic POSIX directory-fsync fault fixtures
 were added to the checked-in Python tests but have NOT RUN on complete
-repository sources. A separate local two-boundary POSIX reproduction
-confirmed the previous false success and the new predicate's rejection;
-this does not establish integrated exporter verification. Full make check,
+repository sources. A separate local two-boundary POSIX reproduction confirmed the previous
+false success and the new predicate's rejection. An extracted publisher
+function fragment (7365 bytes, GitHub text FNV32 matched) passed 3/3
+real-POSIX host cases including both unexpected hardlink races; its Python
+syntax compilation passed. This remains isolated-function evidence, not an
+executed full-source exporter regression suite. Full make check,
 record integration, ARM cross-build NOT RUN (GitHub DNS unavailable).
 Actions deliberately skipped (quota). GT-I5700, microSD power loss,
 installation and recovery remain MANUAL. WP-1-02 remains PARTIAL.
