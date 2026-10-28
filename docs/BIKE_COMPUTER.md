@@ -156,6 +156,15 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The C GPX publisher additionally confirms that the pending name still
+belongs to its staged inode after the first directory fsync and before
+staging cleanup. If an external actor removes or replaces that pending
+name, publication becomes uncertain, foreign entries are preserved, and
+the existing GPX must be inspected rather than blindly retried. This
+does not eliminate a hostile final check/unlink race in an untrusted
+directory. Only isolated host-policy tests have run; the checked-in
+linked fault-injection fixture and physical microSD durability are pending.
+
 The C99/POSIX GPX publisher now treats a changed published GPX name as an
 unknown outcome, even if its directory fsync calls succeeded: after each
 post-link sync it checks for the same regular file, size and modification time
