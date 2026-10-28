@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host canonical-grammar test alignment (2026-10-28): a separate
+CLI regression suite retained three obsolete expected-success cases from
+before PR #129 (signed-zero longitude and two illegal elevation forms).
+That suite is wired into make check, so these assertions would fail against
+the now-stricter exporter. Its writer-compatible boundary matrix now
+checks nine rejected and five accepted checksum-valid G1P spellings, with
+no journal edits or failed-export output files. A standalone extraction
+of current POINT and _writer_decimal passed all 14 expectations, but
+the actual checked-in suite and complete-repository make check have NOT
+RUN: private GitHub checkout is inaccessible to the execution host
+(DNS/network). Actions intentionally skipped (quota); ARM cross-build,
+physical GT-I5700/microSD durability and install/recovery remain unverified
+or MANUAL. WP-1-02 remains PARTIAL; next run trusted linked host suites.
+
 Host GPX exporter/C probe numeric agreement (2026-10-28): the Python
 `scripts/gpx_journal.py` exporter used to accept checksum-valid G1P values
 that the C read-only probe refused: signed-zero coordinates, redundant
