@@ -539,3 +539,13 @@ open operating-system file descriptor. The new mocked-loop scenarios
 remain unexecuted on the complete repository checkout; only an isolated
 C99 predicate reproduction was run. On-device storage and service
 behavior, including microSD durability, remain MANUAL evidence.
+
+## Inner journal pre-acquisition guard (WP-1-02 partial, 2026-10-28)
+
+A recorder may start a new GPX journal or continue an inspected unfinished
+journal only when its nested SRL1 log is cleanly unowned: both file and
+borrowed directory handles use the exact -1 closed sentinel and the inner
+storage-failure latch is clear. A contradictory idle object is rejected before
+creation or reopening; callers must inspect state and explicitly initialize
+a fresh recorder rather than silently discarding unresolved ownership.
+This is a host-side defensive contract, not evidence of GT-I5700 storage.

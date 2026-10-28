@@ -78,7 +78,9 @@ spica_record_result_t spica_record_begin(spica_recorder_t *recorder, int dirfd,
     struct stat directory;
     spica_record_result_t r;
     if (dirfd < 0 || fstat(dirfd, &directory) < 0 || !S_ISDIR(directory.st_mode) ||
-        !recorder || recorder->journal.fd != -1 || recorder->open ||
+        !recorder || recorder->journal.fd != -1 ||
+        recorder->journal.dirfd != -1 || recorder->journal.failed ||
+        recorder->open ||
         recorder->failed || recorder->finished || recorder->used ||
         !safe_name(journal_name) ||
         checkpoint_interval_ms == 0u ||
