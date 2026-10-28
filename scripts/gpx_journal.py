@@ -257,8 +257,8 @@ def _assert_published_unchanged(
 
     A link changes ctime, so compare identity, size and mtime to the
     pre-link staging snapshot. Require two links before pending cleanup
-    and one afterward; unexpected hardlinks mean publication is uncertain. This is not a lock against
-    adversarial changes after the final check.
+    and one afterward; unexpected hardlinks mean publication is uncertain.
+    This is not a lock against adversarial changes after the final check.
     """
     try:
         current = os.stat(path, follow_symlinks=False)
