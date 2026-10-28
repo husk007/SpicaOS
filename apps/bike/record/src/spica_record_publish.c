@@ -163,6 +163,21 @@ static bool same_pending_contents(const struct stat *staged,
            staged->st_ctim.tv_nsec == current->st_ctim.tv_nsec;
 }
 
+/* A completed link can be renamed away, replaced, or changed in place by a
+ * non-cooperating writer during either directory fsync. Unlike the pending
+ * inode's ctime/link count, identity/size/mtime remain stable across link and
+ * unlink of the staging name. This is evidence, not a directory lock. */
+static bool same_published(const struct stat *staged,
+                           const struct stat *published)
+{
+    return S_ISREG(published->st_mode) &&
+           staged->st_dev == published->st_dev &&
+           staged->st_ino == published->st_ino &&
+           staged->st_size == published->st_size &&
+           staged->st_mtim.tv_sec == published->st_mtim.tv_sec &&
+           staged->st_mtim.tv_nsec == published->st_mtim.tv_nsec;
+}
+
 static bool same_probe(const spica_record_probe_t *a,
                        const spica_record_probe_t *b)
 {
@@ -308,12 +323,28 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     if (fsync(dirfd) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
+    /* A competing writer might change the destination during first sync.
+     * Before removing the staged name, retain it if publication is uncertain. */
+    if (fstatat(dirfd, gpx_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (!same_published(&staged, &path_stat)) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
+    }
     if (unlinkat(dirfd, pending, 0) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
     temp_created = false;
     if (fsync(dirfd) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    /* Likewise, do not report success when a later actor changes the
+     * published name while the staging-name removal is being synced. */
+    if (fstatat(dirfd, gpx_name, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (!same_published(&staged, &path_stat)) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
     info->source = first;
     info->recovered = !first.finished;
