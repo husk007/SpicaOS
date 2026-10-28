@@ -322,17 +322,27 @@ def publish_new(path: Path, content: bytes,
         if temp is not None and owned is not None and not preserve_pending:
             try:
                 current = os.stat(temp, follow_symlinks=False)
-            except FileNotFoundError:
-                pass
+            except FileNotFoundError as exc:
+                # A visible GPX does not prove the staging name was
+                # removed durably by this publisher. Do not claim success.
+                if linked:
+                    raise _unknown_publication() from exc
             except OSError as exc:
                 if linked:
                     raise _unknown_publication() from exc
                 raise
             else:
                 # Never remove a replacement installed by another actor.
-                if (stat.S_ISREG(current.st_mode) and
-                        (current.st_dev, current.st_ino) ==
-                        (owned.st_dev, owned.st_ino)):
+                owned_name = (
+                    stat.S_ISREG(current.st_mode) and
+                    (current.st_dev, current.st_ino) ==
+                    (owned.st_dev, owned.st_ino)
+                )
+                if linked and not owned_name:
+                    # Another actor replaced the staging entry after link.
+                    # Preserve foreign bytes and fail closed.
+                    raise _unknown_publication()
+                if owned_name:
                     try:
                         os.unlink(temp)
                         if linked:

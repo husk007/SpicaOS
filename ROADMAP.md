@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Post-link host exporter staging-name outcome (2026-10-28): after the
+no-clobber GPX link is visible, disappearance or foreign replacement of the
+staging pathname no longer counts as clean success. The exporter reports
+PublicationUncertain and does not unlink foreign entries; callers must
+inspect output and pending evidence before retry. Two in-repository POSIX
+fault-injection regressions were added but NOT RUN on the complete source
+checkout. A standalone four-case Python/POSIX cleanup-policy fixture passed;
+two false-success cases were reproduced with the old policy. Full `make check`,
+linked C GPX/storage/SpicaBike integration and ARM cross-build remain NOT RUN
+(private GitHub DNS unavailable); GitHub Actions omitted (quota); physical
+GT-I5700, microSD power-loss and install/recovery remain MANUAL.
+WP-1-02 stays PARTIAL; next: complete trusted-source host test execution.
+
 Host canonical-grammar test alignment (2026-10-28): a separate
 CLI regression suite retained three obsolete expected-success cases from
 before PR #129 (signed-zero longitude and two illegal elevation forms).

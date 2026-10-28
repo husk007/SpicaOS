@@ -39,6 +39,23 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+Post-link GPX staging-name consistency (2026-10-28, WP-1-02):
+host `publish_new` no longer reports success when its staging pathname
+has disappeared or was replaced by another file after the destination link
+became visible. Such states now raise PublicationUncertain, preserving
+foreign entries and requiring manual inspection rather than a blind retry.
+Two new checked-in POSIX fault-injection cases inject these races at the
+first directory fsync; these in-repository tests were NOT RUN in this
+container. A standalone Python/POSIX cleanup-policy harness passed four
+cases (missing staging name, foreign name, owned cleanup and pre-link
+foreign preservation); the previous policy returned false success in both
+post-link anomalies. This is isolated host-model evidence, NOT actual
+checked-in test execution or linked GPX/storage/SpicaBike integration.
+Private checkout cannot be fetched here (github.com DNS/network failure):
+root `make check`, full C integration and ARM cross-build NOT RUN. Actions
+not invoked (quota). GT-I5700, microSD power-loss and install/recovery
+remain MANUAL. WP-1-02 stays PARTIAL; next complete real-source host suites.
+
 Host canonical-grammar regression fixture repair (2026-10-28, WP-1-02):
 the independent checked-in CLI test still expected the now-rejected values
 -0.0000000 longitude, 999999.9 elevation and -000000.0 elevation to export
