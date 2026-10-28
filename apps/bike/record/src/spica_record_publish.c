@@ -331,6 +331,21 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     if (!same_published(&staged, &path_stat)) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
+    /* The pending name may be removed or replaced during the first directory
+     * fsync, even when the published GPX is still intact. Check the held
+     * staging inode AND its current name before unlink: never delete a
+     * foreign pending file or claim clean publication after losing ownership.
+     * The expected link count is two (pending name and published name).
+     * This is not an atomic defense against a malicious check/unlink race. */
+    if (fstat(temp, &current) < 0 ||
+        fstatat(dirfd, pending, &path_stat, AT_SYMLINK_NOFOLLOW) < 0) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
+    }
+    if (!same_published(&staged, &current) ||
+        !same_published(&staged, &path_stat) ||
+        current.st_nlink != 2 || path_stat.st_nlink != 2) {
+        r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
+    }
     if (unlinkat(dirfd, pending, 0) < 0) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, errno); goto done;
     }
