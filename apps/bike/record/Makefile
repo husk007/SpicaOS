@@ -97,7 +97,7 @@ _test_run:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(REPAIR_FIFO_RACE_SOURCES) -Wl,--wrap=openat $(LDLIBS) -o $(REPAIR_FIFO_RACE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(REPAIR_SNAPSHOT_RACE_SOURCES) -Wl,--wrap=fstatat $(LDLIBS) -o $(REPAIR_SNAPSHOT_RACE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PUBLISH_SOURCES) $(LDLIBS) -o $(PUBLISH_BIN)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PUBLISH_PROBE_SWAP_SOURCES) -Wl,--wrap=spica_record_probe $(LDLIBS) -o $(PUBLISH_PROBE_SWAP_BIN)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PUBLISH_PROBE_SWAP_SOURCES) -Wl,--wrap=spica_record_probe -Wl,--wrap=fsync $(LDLIBS) -o $(PUBLISH_PROBE_SWAP_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(SUMMARY_SOURCES) $(LDLIBS) -o $(SUMMARY_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(SUMMARY_SOURCE_CHANGE_SOURCES) -Wl,--wrap=fstatat $(LDLIBS) -o $(SUMMARY_SOURCE_CHANGE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../storage/include -I../services/include $(POSTLINK_CLOSE_FAULT_SOURCES) -Wl,--wrap=linkat -Wl,--wrap=close $(LDLIBS) -o $(POSTLINK_CLOSE_FAULT_BIN)
