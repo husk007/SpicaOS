@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+A GPX publisher result is usable as ride metadata only when publication
+returns SPICA_STORE_OK. In particular, a post-link descriptor-close error
+returns DURABILITY_UNKNOWN and clears the output `spica_record_publish_info_t`;
+callers must inspect the existing GPX rather than treating prior metadata as
+proof of completed storage. The new in-repository fault regression is pending
+execution on a complete host checkout; actual microSD durability remains MANUAL.
+
+
 The C GPX publisher additionally confirms that the pending name still
 belongs to its staged inode after the first directory fsync and before
 staging cleanup. If an external actor removes or replaces that pending

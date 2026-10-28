@@ -387,5 +387,9 @@ done:
      * Require inspection of the existing output before another attempt. */
     if (linked && r.code != SPICA_STORE_OK)
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, r.sys_errno);
+    /* A late close can turn a published file into an uncertain outcome.
+     * Do not expose its ride metadata as confirmed on any failed result. */
+    if (r.code != SPICA_STORE_OK)
+        memset(info, 0, sizeof(*info));
     return r;
 }

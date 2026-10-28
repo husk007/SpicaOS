@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 — GPX publisher result-info fail-closed (2026-10-28):
+A late close error after GPX publication could yield
+SPICA_STORE_DURABILITY_UNKNOWN while leaving nonzero source metadata in the
+out-parameter. The publisher now clears all result metadata on any non-OK
+return, including uncertain outcomes, and preserves it only for confirmed OK.
+The in-repo linker-wrapped close/link fault fixture asserts this contract for
+both descriptor-close errors, pre/post-link failures, and normal success.
+**Executed:** standalone four-case C99 finalization-policy model with GCC,
+Clang, Clang ASan, UBSan and Clang static analysis PASS. **Not executed:**
+the actual linked modified publisher/fixture, record make test/integration,
+root make check or ARM cross-build; this host cannot retrieve the private
+checkout (github.com DNS). GitHub Actions skipped (exhausted quota).
+Physical GT-I5700, microSD power-loss and install/recovery are MANUAL.
+WP-1-02 remains PARTIAL; next is a complete-source host integration run.
+
+
 WP-1-02 — post-link pending-path ownership (2026-10-28):
 After the first GPX output directory fsync, the C publisher now verifies
 that the pending filename still references the original staged GPX inode

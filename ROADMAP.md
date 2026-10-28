@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Late-close GPX publication metadata (2026-10-28): a previously successful
+hard-link and directory sync could populate the caller's source/ride metadata,
+then a staged/source descriptor close failure changed the return code to
+DURABILITY_UNKNOWN without clearing that metadata. All non-OK publisher
+returns now clear the result info, while SPICA_STORE_OK preserves it. The
+in-repository post-link close regression checks both close faults, an ordinary
+successful publication, and pre/post-link failures. Executed in this run:
+4/4 scenarios in a standalone C99 finalization-policy harness with GCC,
+Clang, Clang ASan, UBSan and Clang static analysis (PASS). That is NOT
+execution of the changed real publisher or its checked-in tests. Root
+make check, linked record/storage/ride integration and ARM cross-build remain
+NOT RUN (private GitHub DNS inaccessible to this host). GitHub Actions skipped
+(quota). GT-I5700/microSD power-loss and install/recovery remain MANUAL.
+WP-1-02 stays PARTIAL pending trusted complete-source host verification.
+
+
 Post-link GPX pending-name ownership guard (2026-10-28):
 The C99/POSIX GPX publisher now rechecks the still-open staged inode and its
 pending pathname after the first directory fsync, before unlinking staging.
