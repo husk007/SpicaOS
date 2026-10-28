@@ -216,6 +216,25 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Exact closed-descriptor sentinel (2026-10-28): the service-backed startup
+rollback, failed-first-frame and stop policy previously treated every
+negative SRL1 journal fd/dirfd as closed. Only -1 is the defined closed
+sentinel; other negative values indicate inconsistent in-memory state and
+must not authorize service teardown or a fresh start after FAILED. The
+guard now requires both descriptors to be exactly -1 before considering
+the writer released. A checked-in mock service-loop test extends the
+previous positive-descriptor scenarios with six malformed-negative
+scenarios (file fd and directory fd across ordinary stop, failed service
+start and failed first frame). The added repository tests are NOT RUN:
+the container cannot resolve the private GitHub checkout. A separate
+12-case C99 contract reproduction confirmed two misses in the old
+predicate and passed strict GCC/Clang, Clang ASan/UBSan and static analysis
+after the change; this is NOT linked GPX/storage/SpicaBike evidence.
+Full make check, linked real-source suites and ARM cross-build remain
+NOT RUN. GitHub Actions skipped (quota); GT-I5700/microSD/power-loss and
+install/recovery evidence remain MANUAL. WP-1-02 stays PARTIAL; next:
+complete-source host integration and regression repair.
+
 Inner SRL1 handle teardown consensus (2026-10-27): the host-backed
 service loop's startup rollback, failed-first-frame path and stop gate now
 treat a retained GPX journal fd or directory fd as unresolved journal
