@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Real tarfile/gzip regression: compressed PAX metadata bypassed payload caps."""
+import gzip
 import io
 import pathlib
 import sys
@@ -47,6 +48,39 @@ class StreamBounds(unittest.TestCase):
         with mock.patch.object(checker, "MAX_STREAM_BYTES", 2048):
             with self.assertRaisesRegex(ValueError, "decompressed"):
                 checker.validate(self.path)
+
+    def append_post_tar_padding(self, size):
+        data = gzip.decompress(self.path.read_bytes())
+        self.path.write_bytes(gzip.compress(data + b"\0" * size, mtime=0))
+
+    def test_corrupt_crc_after_tar_end_is_rejected(self):
+        self.make_archive()
+        self.append_post_tar_padding(128 * 1024)
+        contents = bytearray(self.path.read_bytes())
+        contents[-8] ^= 1  # gzip CRC32, after unread post-TAR padding
+        self.path.write_bytes(contents)
+        with self.assertRaisesRegex(OSError, "CRC check failed"):
+            checker.validate(self.path)
+
+    def test_post_tar_padding_counts_toward_stream_budget(self):
+        self.make_archive()
+        self.append_post_tar_padding(128 * 1024)
+        with mock.patch.object(checker, "MAX_STREAM_BYTES", 64 * 1024):
+            with self.assertRaisesRegex(ValueError, "decompressed"):
+                checker.validate(self.path)
+
+    def test_valid_small_post_tar_padding_accepted(self):
+        self.make_archive()
+        self.append_post_tar_padding(4096)
+        with mock.patch.object(checker, "MAX_STREAM_BYTES", 16 * 1024):
+            checker.validate(self.path)
+
+    def test_truncated_gzip_footer_after_tar_end_is_rejected(self):
+        self.make_archive()
+        self.append_post_tar_padding(128 * 1024)
+        self.path.write_bytes(self.path.read_bytes()[:-4])
+        with self.assertRaises(EOFError):
+            checker.validate(self.path)
 
     def test_corrupt_gzip_fails_closed(self):
         self.path.write_bytes(b"not a gzip or tar archive")
