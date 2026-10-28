@@ -45,7 +45,8 @@ reader after TAR's end marker, so a CRC-corrupt/truncated gzip footer or
 oversized post-TAR padding cannot falsely pass structural validation.
 Four real gzip/tar fixtures were added to the existing stream-bound suite.
 Executed on a partial local checkout reconstructed byte-for-byte from GitHub
-blobs: Python suite 8/8 PASS, py_compile PASS; exact pre-fix source reproduced
+blobs: Python suite 19/19 PASS (stream/path/resource), py_compile PASS;
+exact pre-fix source reproduced
 three new fixture failures. Updated source and test Git blob hashes match
 the GitHub branch. This is host archive-validator evidence ONLY: complete
 `make check`, linked GPX/storage/SpicaBike integration and ARM build NOT RUN
