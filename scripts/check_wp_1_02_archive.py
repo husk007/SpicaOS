@@ -16,6 +16,10 @@ MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_MEMBER_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_MEMBERS = 20000
+# A PAX pathname can be huge even when file payloads and member count are
+# small. Bound byte length and nesting before quadratic parent-path checks.
+MAX_PATH_BYTES = 4096
+MAX_PATH_COMPONENTS = 128
 # Bound tar headers, PAX/GNU extensions and zero-padding too. Counting only
 # file members is not enough: a tiny gzip can hold huge PAX metadata that
 # tarfile decodes before returning its first ordinary member.
@@ -61,6 +65,9 @@ def validate(path):
             if count > MAX_MEMBERS:
                 raise ValueError("too many source archive members")
             name = item.name.rstrip("/")
+            if (len(name.encode("utf-8", "surrogateescape")) > MAX_PATH_BYTES or
+                    name.count("/") >= MAX_PATH_COMPONENTS):
+                raise ValueError("source archive path exceeds length/depth limit")
             parts = name.split("/")
             if not parts or parts[0] != "SpicaOS" or any(
                 part in ("", ".", "..") for part in parts
