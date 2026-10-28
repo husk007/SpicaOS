@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Host GPX exporter/C probe numeric agreement (2026-10-28): the Python
+`scripts/gpx_journal.py` exporter used to accept checksum-valid G1P values
+that the C read-only probe refused: signed-zero coordinates, redundant
+elevation leading zeros/negative zero, and elevation beyond the writer's
+rounded endpoints. The exporter now checks bounded integer-scaled values
+after lexical parsing, without host-dependent float comparisons. Eight
+rejected and six accepted writer-grammar cases were added to the checked-in
+host CLI fixtures, for completed and explicit tail-recovery paths. These
+checked-in tests were NOT RUN on the complete private checkout (github.com
+DNS failure). An isolated Python reproduction of the token grammar passed
+5 valid and 7 invalid cases and Python syntax compilation, reproducing
+seven old false acceptances; this is not the linked project suite. Root
+make check, record-package integration and ARM cross-build NOT RUN; Actions
+deliberately omitted (quota), GT-I5700/microSD/power-loss/install evidence
+MANUAL. WP-1-02 remains PARTIAL; next: full trusted-source host tests,
+regression fixes, and reassessment.
+
+
 
 Canonical GPX coordinate replay (2026-10-28): the read-only G1P probe
 now rejects signed zero (-0.0000000) for either coordinate. The GPX
