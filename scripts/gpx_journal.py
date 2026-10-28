@@ -251,6 +251,25 @@ def _assert_pending_unchanged(name: str, staged: os.stat_result) -> None:
         raise JournalError("GPX pending file was replaced or modified")
 
 
+def _assert_published_unchanged(path: Path, staged: os.stat_result) -> None:
+    """Check the published destination still names the staged GPX bytes.
+
+    A link changes ctime/link count; only identity, size and mtime can be
+    compared to the pre-link staging snapshot. This is not a lock against
+    adversarial changes after the final check.
+    """
+    try:
+        current = os.stat(path, follow_symlinks=False)
+    except OSError as exc:
+        raise _unknown_publication() from exc
+    if (not stat.S_ISREG(current.st_mode) or
+            (current.st_dev, current.st_ino, current.st_size,
+             current.st_mtime_ns) !=
+            (staged.st_dev, staged.st_ino, staged.st_size,
+             staged.st_mtime_ns)):
+        raise _unknown_publication()
+
+
 def publish_new(path: Path, content: bytes,
                 before_link: Callable[[], None] | None = None) -> None:
     """Publish once, no overwrite; fsync new file and containing directory.
@@ -320,6 +339,11 @@ def publish_new(path: Path, content: bytes,
         # Preserve the fsynced staging inode when publication is uncertain.
         # Confirmed success still removes staging and syncs the directory.
         if temp is not None and owned is not None and not preserve_pending:
+            # The pending entry can be intact while the published GPX name
+            # was removed, swapped or its inode was modified after link.
+            # Do not unlink our staging evidence on an uncertain outcome.
+            if linked:
+                _assert_published_unchanged(path, staged)
             try:
                 current = os.stat(temp, follow_symlinks=False)
             except FileNotFoundError as exc:
@@ -355,6 +379,9 @@ def publish_new(path: Path, content: bytes,
                                 os.fsync(directory_fd)
                             finally:
                                 os.close(directory_fd)
+                            # A later actor can also change the destination
+                            # during the second directory sync.
+                            _assert_published_unchanged(path, staged)
                     except OSError as exc:
                         # Post-link staging cleanup/sync can fail after the
                         # output has been published. Preserve that ambiguity.
