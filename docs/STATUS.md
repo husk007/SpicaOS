@@ -39,6 +39,18 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 offline source-bundle root check (2026-10-29):
+The Git TAR validator now requires an explicit `SpicaOS/` directory member.
+It formerly accepted an empty TAR or a child-only source tree as structurally
+valid. Four tests on a local exact-blob-matched copy of the actual validator
+passed, including a genuine Git archive; two new negative cases failed on
+pre-change source. The new regression suite is wired to `scripts/check.sh`.
+These are real Python parser host tests, NOT GPX/storage linked C tests;
+full `make check` and ARM cross-build were NOT RUN (private checkout
+unavailable to the test host). GitHub Actions skipped due to quota, and
+GT-I5700/microSD power-loss/installation evidence remains MANUAL. WP-1-02
+continues as PARTIAL; priority next: linked real-source host integration.
+
 WP-1-02 rejected GPS durability through ride owner (2026-10-29):
 Invalid ride-layer GPS events previously returned before the GPX recorder's
 invalid-fix checkpoint logic. The owner now forwards a NULL, always-rejected
