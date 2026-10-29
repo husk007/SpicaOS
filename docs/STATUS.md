@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+GPX Makefile incomplete-test artifact cleanup (2026-10-29):
+The GPX package now installs its EXIT cleanup trap before compilation
+and retains the same shell for compilation and test execution.
+A compiler that writes a partial test binary and exits with an error
+cannot leave that binary behind. A deterministic 4-case mock compiler
+fixture is registered in root make check: success, failure before output,
+failure after creating output, and test runtime failure.
+Actually executed: bash -n PASS; unmodified main Makefile failed
+the new partial-output case as expected, corrected exact Makefile
+passed 4/4 mock cases. These checks did NOT compile GPX C source.
+Root make check, complete linked GPX/storage/ride/record tests, ARM
+cross-build NOT RUN (full private checkout unavailable due to DNS).
+GitHub Actions deliberately not run (quota). Physical GT-I5700,
+microSD power-loss and install/recovery tests remain MANUAL.
+WP-1-02 remains PARTIAL; next: trusted full-source host verification.
+
 WP-1-02 offline verifier Git-configuration isolation (2026-10-29):
 A source archive may legitimately contain a tracked `.gitattributes`
 declaring a filter that runs a host-configured external command when the
