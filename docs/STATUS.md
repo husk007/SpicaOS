@@ -45,12 +45,14 @@ before checking the directory/name or opening the journal. Missing, invalid,
 symlink and FIFO cases cannot return stale positive offsets from an earlier
 scan; a started TORN_TAIL scan may still return its verified prefix, never
 implicit recovery consent. The original full storage C/header files were
-reconstructed with GitHub-blob SHA matches. A standalone real-module host
-test reproduced the baseline stale-output failure, then passed the modified
-full C implementation on GCC/Clang strict C99, Clang ASan, Clang UBSan and
-Clang static analyzer. The expanded in-repository test, full `make check`,
-linked GPX/SpicaBike suite and ARM cross-build were NOT RUN because this
-container cannot fetch the full private checkout. GitHub Actions skipped
+reconstructed with GitHub-blob SHA matches and a standalone real-module
+test reproduced the baseline stale-output failure. The complete storage
+`make test` suite was then run using all exact GitHub-blob-matched files:
+three linked test binaries passed with GCC 14 and Clang 17. The actual
+expanded `test_storage.c` and the standalone regression passed Clang ASan
+and UBSan, and Clang static analysis passed. Root `make check`, linked
+GPX/SpicaBike tests and ARM cross-build were NOT RUN because the full
+private checkout is not available to this container. GitHub Actions skipped
 (quota), with all GT-I5700/microSD power-loss and install/recovery work
 MANUAL. WP-1-02 stays PARTIAL; next execute complete-source linked suites.
 
