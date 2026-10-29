@@ -420,6 +420,13 @@ spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
 
     r = spica_store_log_scan(dirfd, name, &inspected_end, &inspected_records);
     if (r.code == SPICA_STORE_OK) {
+        /* The read-only scan opened the name separately.  A concurrent
+         * rename may leave a different, still-valid journal at that name.
+         * Never return the old file's extent as evidence for the new one. */
+        if (fstatat(dirfd, name, &named, AT_SYMLINK_NOFOLLOW) < 0)
+            return spica_store_from_errno(errno);
+        if (!same_recover_file(&initial, &named))
+            return result(SPICA_STORE_BUSY, EBUSY);
         *good_end = inspected_end; /* Already clean: no mutation needed. */
         return r;
     }
