@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+GPX invalid-argument output-length guard (2026-10-29):
+The GPX header/footer and point encoder now clear non-NULL *written before
+any invalid-argument return, preventing a previous fragment length from
+masquerading as current output. A nine-scenario deterministic real-codec
+regression was added to test_gpx.c; a separate local harness first reproduced
+the old stale-length failure, then passed against the exact GitHub-blob-
+matched codec source on GCC and Clang, with Clang ASan, UBSan and static
+analysis (PASS). The local harness used equivalent reduced service type
+declarations, not the complete repository checkout. In-repository make test,
+root make check, linked GPX/record/storage/ride tests and ARM cross-build
+were NOT RUN (container has no access to private checkout). GitHub Actions
+not used (quota). Physical GT-I5700, microSD power-loss and installation/
+recovery remain MANUAL. WP-1-02 stays PARTIAL; next: linked host tests.
+
 GPX Makefile incomplete-test artifact cleanup (2026-10-29):
 The GPX package now installs its EXIT cleanup trap before compilation
 and retains the same shell for compilation and test execution.

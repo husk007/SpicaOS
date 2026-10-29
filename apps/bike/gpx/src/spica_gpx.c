@@ -12,8 +12,9 @@ static spica_result_t literal(const char *value, char *out, size_t cap,
                               size_t *written)
 {
     size_t len;
+    /* Never expose the size of an earlier successful fragment on error. */
+    if (written) *written = 0;
     if (!out || !written || cap == 0) return SPICA_ERR_INVALID;
-    *written = 0;
     len = strlen(value);
     if (len >= cap) return SPICA_ERR_AGAIN;
     memcpy(out, value, len + 1);
@@ -112,8 +113,9 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     int hour, minute, second, millis;
     uint64_t gap = 0;
     bool new_segment;
+    /* An invalid caller argument must not retain a stale payload length. */
+    if (written) *written = 0;
     if (!writer || !out || !written || cap == 0u) return SPICA_ERR_INVALID;
-    *written = 0;
     if (!recording) {
         spica_gpx_break_segment(writer);
         return SPICA_ERR_AGAIN;

@@ -188,9 +188,54 @@ static void test_config_alias_reinit(void)
                             sizeof(xml), &written) == SPICA_OK);
 }
 
+/* An invalid call after a successful encode must not return its old length.
+ * This applies to both literal fragments and the stateful point encoder. */
+static void test_invalid_arguments_clear_written(void)
+{
+    char xml[512];
+    size_t written;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, START_UTC);
+
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    written = 777u;
+    assert(spica_gpx_header(NULL, sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(written == 0u);
+    written = 777u;
+    assert(spica_gpx_header(xml, 0u, &written) == SPICA_ERR_INVALID);
+    assert(written == 0u);
+    written = 777u;
+    assert(spica_gpx_footer(NULL, sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(written == 0u);
+    written = 777u;
+    assert(spica_gpx_footer(xml, 0u, &written) == SPICA_ERR_INVALID);
+    assert(written == 0u);
+    written = 777u;
+    assert(spica_gpx_encode(NULL, &f, true, 1000u,
+                            xml, sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(written == 0u);
+    written = 777u;
+    assert(spica_gpx_encode(&w, &f, true, 1000u,
+                            NULL, sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(written == 0u);
+    written = 777u;
+    assert(spica_gpx_encode(&w, &f, true, 1000u,
+                            xml, 0u, &written) == SPICA_ERR_INVALID);
+    assert(written == 0u && w.points == 0u && !w.have_point);
+    assert(spica_gpx_encode(&w, &f, true, 1000u,
+                            xml, sizeof(xml), NULL) == SPICA_ERR_INVALID);
+    assert(w.points == 0u && !w.have_point);
+    written = 777u;
+    assert(spica_gpx_encode(&w, &f, true, 1000u,
+                            xml, sizeof(xml), &written) == SPICA_OK);
+    assert(written > 0u && w.points == 1u);
+}
+
 int main(void)
 {
     test_config_alias_reinit();
+    test_invalid_arguments_clear_written();
     test_basics();
     test_rejections_and_gaps();
     test_edge_cases();
