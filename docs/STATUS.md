@@ -39,6 +39,19 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 terminal close-error state (2026-10-29):
+A failed GPX journal close now latches `recorder.failed` after the store
+invalidates its fd, avoiding an apparently healthy consumed recorder after
+an uncertain close. A deterministic temporary-host EBADF regression is
+checked in. An isolated C99 extraction with actual POSIX close passed GCC,
+Clang, Clang ASan, Clang UBSan and Clang static analysis; the unpatched
+version reproduced a failing assertion. The checked-in test, actual linked
+record/ride/GPX/storage suite, full make check and ARM cross-build were
+NOT RUN (complete private checkout unavailable to execution container).
+GitHub Actions deliberately skipped due to quota. GT-I5700/microSD
+power-loss and install/recovery evidence remains MANUAL. WP-1-02 stays
+PARTIAL; next is complete-source linked host verification and repair.
+
 WP-1-02 record Makefile runtime fail-fast regression (2026-10-29):
 The existing record Makefile fixture now checks test-binary runtime failure
 propagation and clean-up, in addition to compiler failures. Nine deterministic

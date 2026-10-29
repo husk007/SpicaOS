@@ -6,6 +6,23 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Recorder close-failure latch (WP-1-02; 2026-10-29)
+
+If the SRL1 journal close reports an error, the recorder now retains a
+terminal `failed` flag even though its underlying store has already
+invalidated the file descriptor. The owner must treat the outcome as I/O
+failure and inspect the unfinished journal rather than infer durability or
+reuse that recorder. A deterministic host-only regression deliberately
+invalidates a temporary journal fd to exercise the error path.
+
+Executed: an isolated POSIX C99 extraction of the close/fault contract with
+real `close(2)` passed GCC, Clang, Clang ASan, Clang UBSan and Clang static
+analysis; the previous guard failed its fault-latch assertion. The checked-in
+real record C test, full linked integration, root `make check` and ARM
+cross-build were NOT run (private checkout unavailable to execution host).
+GitHub Actions skipped due to quota. Actual GT-I5700/microSD power-loss and
+installation/recovery evidence remains MANUAL.
+
 ## Checkpoint and finish monotonic order (WP-1-02; 2026-10-27)
 
 The last durable checkpoint is not necessarily the last accepted GPS point:

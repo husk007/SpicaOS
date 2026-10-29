@@ -193,6 +193,11 @@ spica_record_result_t spica_record_close(spica_recorder_t *recorder)
     if (!recorder || !recorder->open) return ok(SPICA_ERR_INVALID);
     s = spica_store_log_close(&recorder->journal);
     recorder->open = false;
-    if (s.code != SPICA_STORE_OK) return storage_error(s);
+    if (s.code != SPICA_STORE_OK) {
+        /* A failed close has an uncertain outcome. The store releases its
+         * handle even on error; preserve a terminal recorder fault too. */
+        recorder->failed = true;
+        return storage_error(s);
+    }
     return ok(SPICA_OK);
 }
