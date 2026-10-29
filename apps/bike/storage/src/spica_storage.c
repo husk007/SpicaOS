@@ -406,9 +406,11 @@ spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
     size_t inspected_records = 0u, locked_records = 0u;
     int fd, err;
 
-    if (!valid_dir(dirfd) || !valid_name(name) || !good_end)
-        return result(SPICA_STORE_INVALID, 0);
+    if (!good_end) return result(SPICA_STORE_INVALID, 0);
+    /* Invalid path arguments must not expose an earlier verified offset. */
     *good_end = 0u;
+    if (!valid_dir(dirfd) || !valid_name(name))
+        return result(SPICA_STORE_INVALID, 0);
     if (fstatat(dirfd, name, &initial, AT_SYMLINK_NOFOLLOW) < 0)
         return spica_store_from_errno(errno);
     if (!S_ISREG(initial.st_mode) || initial.st_size < 0)
