@@ -221,9 +221,10 @@ journal reopen now verifies its opened single-link inode matches the
 caller-relative filename before and after the locked checksum scan. A
 hardlink alias or name swapped mid-read is rejected instead of exposing a
 writer for an unexpected inode. The storage package adds a deterministic
-GNU/Linux wrapped-read swap fixture and hardlink cases. This run performed
-a GitHub-source and diff review only: the checked-in fixture, full host
-integration, make check and ARM cross-build are NOT RUN because a complete
+GNU/Linux wrapped-read swap fixture and hardlink cases. An independent five-case POSIX predicate harness extracted from this
+guard passed strict GCC/Clang C99, Clang ASan/UBSan and static analysis.
+The checked-in fixture, full host integration, make check and ARM
+cross-build remain NOT RUN because a complete
 private checkout is unavailable in the isolated container (github.com
 DNS). GitHub Actions omitted (quota); physical GT-I5700/microSD and
 install/recovery evidence remains MANUAL. WP-1-02 stays PARTIAL.
