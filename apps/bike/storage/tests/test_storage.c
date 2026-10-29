@@ -40,6 +40,33 @@ static void test_errno_mapping(void)
     assert(spica_store_from_errno(ENOSPC).sys_errno == ENOSPC);
 }
 
+/* Rejected generic recovery must not return a stale verified offset, even
+ * when argument validation fails before any journal is opened. */
+static void test_recover_failure_clears_outputs(int dirfd)
+{
+    uint64_t end;
+    spica_store_status_t r;
+
+    end = 101u;
+    r = spica_store_log_recover(-1, "missing.srl", &end);
+    assert(r.code == SPICA_STORE_INVALID && end == 0u);
+
+    end = 102u;
+    r = spica_store_log_recover(dirfd, "../unsafe", &end);
+    assert(r.code == SPICA_STORE_INVALID && end == 0u);
+
+    end = 103u;
+    r = spica_store_log_recover(dirfd, NULL, &end);
+    assert(r.code == SPICA_STORE_INVALID && end == 0u);
+
+    end = 104u;
+    r = spica_store_log_recover(dirfd, "missing.srl", &end);
+    assert(r.code == SPICA_STORE_MISSING && end == 0u);
+
+    assert(spica_store_log_recover(dirfd, "missing.srl", NULL).code ==
+           SPICA_STORE_INVALID);
+}
+
 /* A failed scan must not leave a previously populated prefix/count that a
  * caller could mistake for fresh evidence. Successful scans still report the
  * real verified extent (covered by test_log). */
@@ -311,6 +338,7 @@ int main(void)
     assert(dirfd >= 0);
     test_errno_mapping();
     test_scan_failure_clears_outputs(dirfd);
+    test_recover_failure_clears_outputs(dirfd);
     test_atomic(dirfd);
     test_log(dirfd);
     test_new_log_exclusive(dirfd);

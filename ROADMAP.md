@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Generic recovery stale-offset guard (2026-10-29):
+`spica_store_log_recover` now clears a supplied `good_end` before validating
+its directory/name, matching the fail-closed scan contract. A stale positive
+verified offset can no longer survive INVALID; MISSING still clears the
+value, NULL output remains INVALID. Added five focused in-repository
+assertions to the real storage suite (not run on complete checkout).
+Actually executed: isolated four-case C99 entry-contract regression with
+GCC, Clang, Clang ASan, Clang UBSan and Clang static analysis (PASS);
+previous entry order reproduced its stale-output failure. This harness
+models only the validation entry path, NOT a linked storage test.
+Complete `make check`, linked GPX/storage/SpicaBike integration and ARM
+cross-build remain NOT RUN because the private checkout is inaccessible
+from the test container (GitHub DNS/network); Actions not used (quota).
+GT-I5700, microSD power-loss and installation/recovery stay MANUAL.
+WP-1-02 remains PARTIAL; next: full-source linked host checks and fixes.
+
 Scan output stale-evidence guard (2026-10-29): `spica_store_log_scan`
 now clears its caller-provided verified-prefix offset and record count before
 path validation and open. A missing, invalid, symlink or FIFO path can no
