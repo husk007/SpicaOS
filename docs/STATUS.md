@@ -39,6 +39,27 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 generic SRL1 read-only scan close-EIO guard (2026-10-29):
+A verified torn-prefix scan used to ignore a failed descriptor close and
+return TORN_TAIL with candidate repair offsets. Storage scanning now
+treats a close error after either clean or torn scanning as an I/O
+failure and clears the verified prefix/count, so generic recovery does
+not truncate based on uncertain evidence. A GNU/Linux --wrap=close
+regression covering both scan outcomes, preservation of the torn
+journal and recovery refusal is checked into the real storage package.
+The root storage Makefile runner fixture also handles the third binary.
+Actually executed against branch-matched Makefile and fixture: bash -n
+PASS; 7/7 simulated compiler/test fail-fast + cleanup scenarios PASS.
+Those were mock binaries, NOT actual linked storage tests. The newly
+checked-in C fixture, complete-source linked storage/GPX/ride tests,
+root make check, ARM cross-build were NOT RUN because the container
+cannot retrieve the private GitHub checkout (DNS blocked). Actions
+intentionally skipped (exhausted quota). Physical GT-I5700, microSD
+power-loss and flash/install/recovery acceptance remain MANUAL.
+WP-1-02 remains PARTIAL. Next: run linked real-source tests from
+a trusted full checkout and repair regressions.
+
+
 WP-1-02 terminal close-error state (2026-10-29):
 A failed GPX journal close now latches `recorder.failed` after the store
 invalidates its fd, avoiding an apparently healthy consumed recorder after
