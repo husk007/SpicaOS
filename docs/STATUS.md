@@ -39,6 +39,23 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 invalid GPX output-length guard (2026-10-29):
+A failed GPX header/footer/point-encode call now clears caller-provided
+*written before validating the other arguments; the caller cannot mistake
+the previous successful fragment length for new bytes. Output buffers are
+unchanged on rejection. The in-repository deterministic regression covers
+nine cases, but was NOT RUN as part of a complete checkout. Instead the
+actual GPX C implementation (verified against main Git blob SHA
+3eeb716040f023e8d81b449b43416dbff329a275) was compiled with its
+unaltered GPX header and equivalent reduced service declarations. The
+independent nine-scenario regression failed against unpatched source,
+then passed GCC, Clang, Clang ASan, Clang UBSan and Clang static analysis.
+This is real-module host evidence for the changed contract, not complete
+repository GPX/recorder/storage/ride integration. Root make check, full
+package make test, ARM cross-build and physical GT-I5700/microSD tests are
+NOT RUN; hardware and install/recovery remain MANUAL. Actions skipped
+(quota). WP-1-02 stays PARTIAL; next trusted complete-source integration.
+
 GPX Makefile incomplete-test artifact cleanup (2026-10-29):
 The GPX package now installs its EXIT cleanup trap before compilation
 and retains the same shell for compilation and test execution.

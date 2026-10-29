@@ -29,7 +29,9 @@ typedef struct {
 spica_gpx_config_t spica_gpx_default_config(void);
 spica_result_t spica_gpx_init(spica_gpx_writer_t *writer,
                               const spica_gpx_config_t *config);
-/* Header/footer must be emitted exactly once by the owning persistence layer. */
+/* Header/footer must be emitted exactly once by the owning persistence layer.
+ * All functions accepting written set *written=0 on failure when non-NULL;
+ * rejected output must never be treated as a GPX fragment. */
 spica_result_t spica_gpx_header(char *out, size_t cap, size_t *written);
 spica_result_t spica_gpx_footer(char *out, size_t cap, size_t *written);
 /* Call on explicit manual/automatic pause; the next point starts a segment. */

@@ -1,5 +1,18 @@
 # WP-1-02 — bounded GPX 1.1 codec (first subpackage)
 
+## Rejected GPX output-length contract (2026-10-29)
+
+Header, footer and point encoding now clear a non-NULL `*written` even
+when another argument is invalid (missing output buffer, missing writer
+or zero capacity). This prevents a stale length from a previous successful
+call from being mistaken for newly encoded GPX. The output buffer itself
+is not cleared; callers must consume bytes **only** on `SPICA_OK`.
+A deterministic nine-scenario regression is included in `test_gpx.c`.
+The source-matched GPX C module passed a separate local nine-scenario test
+on GCC, Clang, Clang ASan/UBSan and Clang static analysis; the complete
+in-repository `make test` and linked recorder suite remain unexecuted here.
+There is no ARM or physical-device evidence from this change.
+
 ## Host GPX test cleanup (WP-1-02; 2026-10-29)
 
 The GPX codec `make test` now starts cleanup before invoking the
