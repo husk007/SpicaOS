@@ -39,6 +39,26 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-03 out-of-order dashboard input guard (2026-10-29):
+The 320x480 page presenter previously accepted delayed input events whose
+timestamp preceded a newer processed input. A stale release could rearm a
+still-held PAGE_NEXT/PREV key, and a later fresh press could skip a page;
+a stale press could also navigate unexpectedly. The presenter now tracks
+input-event timestamps separately from service-clock time and ignores
+older events without mutating page or held-key state. Equal timestamps
+are allowed; future-dated inputs and service-clock rollbacks still fail
+closed. Two regressions are checked into the existing presenter fixture,
+but that in-repository test and full `make check` have NOT RUN (private
+checkout unavailable to the host via GitHub DNS). An independent C99
+reproduction using the same input/clock control flow passed GCC and Clang
+strict, Clang ASan, Clang UBSan and Clang static analysis; a baseline
+reproduction failed as expected on the stale-release assertion. This is
+isolated control-flow evidence, NOT a real linked dashboard/record/service
+test or ARM build. GitHub Actions deliberately not invoked (quota).
+WP-1-03 remains PARTIAL pending complete-source verification and owning
+UI integration; physical GT-I5700 key/display evidence remains MANUAL.
+WP-1-02 remains PARTIAL pending its separate linked integration evidence.
+
 WP-1-03 host dashboard low-battery warning (2026-10-29):
 the 320x480 ride data renderer now labels a fresh, normalized battery
 reading of 15% or less as LOW BAT (with visible text in sunlight mode),

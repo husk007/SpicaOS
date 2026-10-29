@@ -115,6 +115,14 @@ static void verify_frames(spica_dashboard_loop_t *l,
            == SPICA_OK);
     assert(last_config.upper_field == SPICA_DASH_AVG_SPEED);
     assert(last_config.lower_field == SPICA_DASH_MAX_SPEED);
+    /* Two input edges may share a millisecond without faulting. */
+    assert(input(l, SPICA_INPUT_PAGE_NEXT, true, false, 1504u, 1505u)
+           == SPICA_ERR_AGAIN);
+    assert(!l->faulted && l->page == 1u);
+    /* Out-of-order release must not rearm the held page key. */
+    assert(input(l, SPICA_INPUT_PAGE_NEXT, false, false, 1503u, 1505u)
+           == SPICA_ERR_AGAIN);
+    assert(l->next_held && l->page == 1u);
     assert(input(l, SPICA_INPUT_PAGE_NEXT, true, false, 1505u, 1505u)
            == SPICA_ERR_AGAIN);
     assert(input(l, SPICA_INPUT_PAGE_NEXT, true, true, 1506u, 1506u)
@@ -129,6 +137,10 @@ static void verify_frames(spica_dashboard_loop_t *l,
            == SPICA_OK);
     assert(last_config.upper_field == SPICA_DASH_ELAPSED_TIME);
     assert(last_config.lower_field == SPICA_DASH_DISTANCE);
+    /* An old press cannot jump to another page. */
+    assert(input(l, SPICA_INPUT_PAGE_PREV, true, false, 1507u, 1509u)
+           == SPICA_ERR_AGAIN);
+    assert(l->page == 2u && !l->prev_held);
     assert(input(l, SPICA_INPUT_PAGE_PREV, true, false, 1509u, 1509u)
            == SPICA_OK && l->page == 1u);
     assert(input(l, SPICA_INPUT_PAGE_PREV, false, false, 1510u, 1510u)

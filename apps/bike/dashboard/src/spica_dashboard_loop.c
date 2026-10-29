@@ -32,6 +32,13 @@ spica_result_t spica_dashboard_loop_input(spica_dashboard_loop_t *loop,
         loop->faulted = true;
         return SPICA_ERR_INVALID;
     }
+    /* A delayed release must not rearm an already held page key; likewise
+     * a delayed press must never navigate the current view backwards. */
+    if (loop->have_input_timestamp &&
+        event->monotonic_ms < loop->last_input_timestamp_ms)
+        return SPICA_ERR_AGAIN;
+    loop->have_input_timestamp = true;
+    loop->last_input_timestamp_ms = event->monotonic_ms;
     if (event->action == SPICA_INPUT_PAGE_NEXT) held = &loop->next_held;
     else if (event->action == SPICA_INPUT_PAGE_PREV) held = &loop->prev_held;
     else return SPICA_ERR_AGAIN;
