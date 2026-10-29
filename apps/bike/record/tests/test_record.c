@@ -463,6 +463,31 @@ static void test_stale_nonrecording_clock_does_not_split(void)
     assert(rmdir(folder) == 0);
 }
 
+/* A failed close is terminal, even though storage has invalidated the fd.
+ * Force EBADF only on an owned temporary-host journal (no phone I/O). */
+static void test_close_failure_latches_recorder_fault(void)
+{
+    char folder[] = "/tmp/spica-record-close-XXXXXX";
+    int dirfd = temp_dir(folder);
+    spica_recorder_t recorder;
+    spica_record_result_t result;
+    spica_gpx_config_t config = spica_gpx_default_config();
+
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "close.srl",
+                              &config, 5000u, 1000u).code == SPICA_OK);
+    assert(close(recorder.journal.fd) == 0);
+    result = spica_record_close(&recorder);
+    assert(result.code == SPICA_ERR_IO);
+    assert(result.storage.sys_errno == EBADF);
+    assert(recorder.failed && !recorder.open);
+    assert(recorder.journal.fd == -1 && recorder.journal.dirfd == -1);
+    assert(spica_record_close(&recorder).code == SPICA_ERR_INVALID);
+    assert(unlinkat(dirfd, "close.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(folder) == 0);
+}
+
 static void emit_fixture(const char *directory)
 {
     int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -504,6 +529,7 @@ int main(int argc, char **argv)
     test_invalid_fix_checkpoint_deadline();
     test_invalid_fix_checkpoint_failure();
     test_stale_nonrecording_clock_does_not_split();
+    test_close_failure_latches_recorder_fault();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
 }

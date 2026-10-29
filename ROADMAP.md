@@ -216,6 +216,17 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Recorder close-failure latch (2026-10-29): a failed journal
+close now sets `recorder.failed` even after the storage layer invalidates
+the descriptor, instead of leaving a nonterminal-looking recorder. A new
+temporary-file EBADF host regression checks the terminal fault and one-shot
+close. Isolated C99/POSIX extracted-code checks passed GCC, Clang, ASan,
+UBSan and Clang analysis; the exact in-repo test, root make check, linked
+record/ride/storage suites and ARM cross-build were NOT RUN (private checkout
+not accessible locally). Actions skipped (quota); GT-I5700/microSD
+durability/install/recovery remain MANUAL. WP-1-02 stays PARTIAL; next:
+run linked host tests with a complete trusted-source checkout.
+
 Record host test-runner runtime failure regression (2026-10-29):
 the existing Makefile cleanup fixture now checks fail-fast execution
 when mock integration/record test binaries themselves fail, not only when
