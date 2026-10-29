@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Record host test-runner runtime failure regression (2026-10-29):
+the existing Makefile cleanup fixture now checks fail-fast execution
+when mock integration/record test binaries themselves fail, not only when
+compilers fail. Nine controlled success/failure scenarios verify expected
+execution counts, nonzero failure exit and removal of generated artifacts.
+Bash -n and 9/9 scenarios passed on a locally reconstructed representative
+Makefile; the actual GitHub Makefile was inspected for matching 2/23
+compile/run recipes and fail-fast/cleanup controls. This is mock-runner
+evidence only: the newly committed fixture was NOT executed with the
+real repository Makefile, and no linked C suite, root make check or ARM
+cross-build ran (private checkout not accessible in test container).
+GitHub Actions deliberately not used (quota); GT-I5700/microSD power-loss,
+flashing/installation and recovery remain MANUAL. WP-1-02 stays PARTIAL;
+next priority: verified full-source host tests and fixes.
+
 Storage host-test result integrity (2026-10-29): the Gate 0B
 storage `make test` target now builds and executes both test binaries in
 one fail-fast shell with EXIT cleanup. Previously a failed first binary
