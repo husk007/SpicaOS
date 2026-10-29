@@ -188,6 +188,17 @@ spica_owner_result_t spica_ride_owner_fix(spica_ride_owner_t *owner,
          * reason to mutate the recorder's in-memory segment boundary. */
         if (code == SPICA_ERR_INVALID && !owner->ride.metrics.gps_fresh)
             spica_gpx_break_segment(&owner->recorder.codec);
+        /* The ride rejects invalid fixes before the GPX recorder sees them.
+         * Forward only the current clock tick through its invalid-fix path:
+         * NULL is never a track point, but accepted pending G1P records can
+         * still reach their durability deadline. Recorder time guards refuse
+         * stale ticks; a failed checkpoint is a terminal storage error. */
+        if (code == SPICA_ERR_INVALID && before == SPICA_RIDE_RECORDING) {
+            spica_record_result_t observed =
+                spica_record_fix(&owner->recorder, NULL, true, now_ms);
+            if (observed.code != SPICA_ERR_INVALID)
+                return failed(owner, from_record(observed));
+        }
         return plain(code);
     }
     after = owner->ride.metrics.state;

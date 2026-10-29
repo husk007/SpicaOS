@@ -39,6 +39,21 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 rejected GPS durability through ride owner (2026-10-29):
+Invalid ride-layer GPS events previously returned before the GPX recorder's
+invalid-fix checkpoint logic. The owner now forwards a NULL, always-rejected
+GPS sample with the monotonic timestamp while recording, permitting earlier
+accepted pending journal points to checkpoint when due. A rejected point
+is never appended, and a failed file/directory sync faults and closes the
+owner rather than falsely returning INVALID. Added deterministic stub-owner
+and actual real-module integration regressions covering deadline, no early
+or duplicate sync, preservation of point count and directory-fsync error.
+These in-repository tests are NOT RUN against a full checkout because the
+container cannot resolve private GitHub sources. Full make check, linked
+record/ride/GPX/storage suites and ARM cross-build NOT RUN; GitHub Actions
+skipped (quota). Device/microSD power-loss/install/recovery evidence remains
+MANUAL. WP-1-02 stays PARTIAL until the real-source suites are executed.
+
 WP-1-02 invalid GPS durability deadline (2026-10-29): the GPX journal writer
 can now checkpoint pending accepted G1P records when a newer in-recording GPS
 fix is rejected as INVALID and the configured deadline is due. It does not
