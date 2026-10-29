@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+GPS UTC discontinuity segment boundary (2026-10-29):
+The GPX codec now inserts a segment break after a forward GPS UTC gap
+strictly larger than configured `max_gap_ms` even if the monotonic sample
+gap is short; the limit itself is not a break. An actual-source four-point
+regression first failed on the pre-change codec and then passed with
+GCC 14/Clang 17, Clang ASan/UBSan and Clang static analysis. The local
+codec, headers, Makefile, golden fixture and baseline tests matched their
+GitHub blob SHAs. The exact reconstructed GPX package `make test` passed
+under GCC/Clang/ASan/UBSan. Root `make check`, linked record/storage/ride
+tests and ARM cross-build were NOT RUN (full private checkout remains
+inaccessible through host DNS); Actions intentionally not run (quota).
+GT-I5700, microSD power-loss and install/recovery evidence remains MANUAL.
+WP-1-02 stays PARTIAL; next: complete-source cross-module host tests.
+
+
 GPX invalid-argument output-length guard (2026-10-29):
 The GPX header/footer and point encoder now clear non-NULL *written before
 any invalid-argument return, preventing a previous fragment length from

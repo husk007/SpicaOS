@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The GPX track-point codec treats a forward GPS UTC interval longer than
+its configured maximum gap as a track-segment boundary, even when the
+host monotonic timestamp has advanced by only one normal sampling tick.
+This prevents a GNSS timestamp discontinuity from being drawn as a
+continuous ride; a UTC rollback is still rejected. This is deterministic
+host codec behavior, not a claim that the GT-I5700 GPS clock was tested.
+
+
 At the generic SRL1 journal boundary, failure to fsync either the file or
 its containing directory now latches a terminal writer fault: the same open
 handle cannot append or checkpoint again. A later successful sync is not
