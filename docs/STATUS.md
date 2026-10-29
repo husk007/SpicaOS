@@ -30,6 +30,23 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 SRL1 recovery post-truncate close error (2026-10-29):
+The generic torn-tail recovery now reports DURABILITY_UNKNOWN and clears its
+output if its writable descriptor fails close after truncate and successful
+file/directory syncs. Existing checksum/lock/path guards are unchanged.
+The in-repository GNU linker fault fixture injects EIO at the second
+(recovery write-fd) close, checks that the journal was shortened and that
+read-only reinspection succeeds without a destructive retry. The new checked-in
+fixture has NOT RUN on the full source checkout. An isolated host POSIX
+contract using real truncate/fsync and a wrapped close passed strict GCC,
+Clang, Clang ASan, UBSan and static analysis; the old IO classification
+failed the regression. This is not linked storage or GPX/ride evidence.
+Full root make check, actual storage/record integration and ARM cross-build
+NOT RUN (private checkout inaccessible to host DNS). GitHub Actions
+intentionally skipped (quota); GT-I5700/microSD power loss, flashing,
+install/recovery remain MANUAL. WP-1-02 stays PARTIAL; next full-source
+host integration and fixes.
+
 WP-1-02 GPS UTC gap segment boundary (2026-10-29):
 The GPX writer now splits a track segment when accepted GPS UTC timestamps
 advance by more than `max_gap_ms`, even if the supplied monotonic ticks

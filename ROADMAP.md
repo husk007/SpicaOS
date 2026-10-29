@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+SRL1 post-truncation close durability (2026-10-29):
+If generic explicit torn-tail recovery finishes truncation and file/directory
+fsync but the writable descriptor close reports EIO, recovery now returns
+DURABILITY_UNKNOWN (not a plain IO result) and clears the candidate good_end.
+This avoids suggesting a safe blind retry after potentially mutated bytes.
+A deterministic --wrap=close regression in the storage suite skips the clean
+read-only prescan close and fails the post-truncation close. A subsequent
+non-destructive scan confirms the shortened journal is readable. An isolated
+POSIX fault model passed GCC/Clang, ASan, UBSan and Clang static analysis;
+the old policy failed the expected regression. The checked-in storage test,
+root make check, full GPX/storage/ride integration and ARM cross-build
+are NOT RUN because the private complete checkout remains inaccessible
+from the host (github.com DNS). GitHub Actions not invoked (quota).
+Physical GT-I5700, microSD power loss, install/recovery stay MANUAL;
+WP-1-02 remains PARTIAL pending full-source host verification.
+
 GPS UTC discontinuity segment boundary (2026-10-29):
 The GPX codec now inserts a segment break after a forward GPS UTC gap
 strictly larger than configured `max_gap_ms` even if the monotonic sample

@@ -12,6 +12,7 @@
 #include <unistd.h>
 
 static unsigned close_faults;
+static unsigned close_fault_skip;
 static int fsync_fault_fd = -1;
 static unsigned fsync_faults;
 
@@ -21,9 +22,13 @@ int __wrap_close(int fd)
 {
     int result = __real_close(fd);
     if (close_faults > 0u && result == 0) {
-        --close_faults;
-        errno = EIO; /* Descriptor is already closed, as POSIX permits. */
-        return -1;
+        if (close_fault_skip > 0u) {
+            --close_fault_skip; /* Skip the read-only recovery prescan close. */
+        } else {
+            --close_faults;
+            errno = EIO; /* Descriptor is already closed, as POSIX permits. */
+            return -1;
+        }
     }
     return result;
 }
@@ -175,6 +180,27 @@ int main(void)
     result = spica_store_log_scan(dirfd, "ride.srl", &good_end, &count);
     assert(result.code == SPICA_STORE_TORN_TAIL);
     assert(good_end == known_end && count == 1u);
+
+    /* The first close belongs to the read-only prescan. Inject EIO only
+     * after the second, writable recovery fd has truncated and synced.
+     * The bytes may have changed, so an ordinary IO error is insufficient. */
+    close_fault_skip = 1u;
+    close_faults = 1u;
+    good_end = 88u;
+    result = spica_store_log_recover(dirfd, "ride.srl", &good_end);
+    assert(result.code == SPICA_STORE_DURABILITY_UNKNOWN &&
+           result.sys_errno == EIO);
+    assert(close_faults == 0u && close_fault_skip == 0u && good_end == 0u);
+    assert(file_size(dirfd, "ride.srl") == (off_t)known_end);
+
+    /* Inspect the file instead of retrying a destructive tail repair. */
+    good_end = 0u;
+    count = 0u;
+    result = spica_store_log_scan(dirfd, "ride.srl", &good_end, &count);
+    assert(result.code == SPICA_STORE_OK &&
+           good_end == known_end && count == 1u);
+    result = spica_store_log_recover(dirfd, "ride.srl", &good_end);
+    assert(result.code == SPICA_STORE_OK && good_end == known_end);
 
     test_checkpoint_faults(dirfd);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);

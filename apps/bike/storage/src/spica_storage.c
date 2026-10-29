@@ -480,8 +480,12 @@ spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
     }
 done:
     if (close(fd) < 0 && r.code == SPICA_STORE_OK) {
+        /* The torn tail has already been truncated and synced. close() can
+         * still report a delayed write error: treat the outcome as unknown,
+         * not as an ordinary IO failure that might invite a blind retry. */
+        int close_errno = errno;
         *good_end = 0u;
-        r = spica_store_from_errno(errno);
+        r = result(SPICA_STORE_DURABILITY_UNKNOWN, close_errno);
     }
     return r;
 }
