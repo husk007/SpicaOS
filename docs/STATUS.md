@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-28
+Last updated: 2026-10-29
 
 ## Project state
 
@@ -38,6 +38,23 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 Do not infer a successful build or device boot from the existence of scripts/configuration.
 
 ## Current agent-actionable focus
+
+WP-1-02 filtered-fix durability checkpoint (2026-10-29):
+A previously accepted GPX point may remain journal-pending while later valid
+GPS fixes are omitted by the GPX sampling interval. Such in-recording filtered
+fixes now trigger the existing file+directory checkpoint after its configured
+deadline (only when pending data exists), without appending XML or advancing
+the last accepted point. A sync failure latches recorder FAILED and returns IO,
+not a misleading AGAIN. Two checked-in real-source recorder regressions cover
+successful deadline sync, no redundant sync and parent-directory fsync error;
+they were **NOT RUN** in the complete repository, which remains unavailable
+to the container via GitHub DNS. A separate isolated C99 five-check policy
+model reproduced the predecessor's missed sync and passed strict GCC/Clang
+sanitizer/static checks; that model is **not** linked GPX/storage/SpicaBike
+evidence. Full `make check`, linked integration and ARM cross-build NOT RUN;
+GitHub Actions deliberately omitted (quota). Physical GT-I5700, microSD
+power-loss, install/recovery remain MANUAL. WP-1-02 remains PARTIAL; next:
+run complete-source linked suites and fix regressions.
 
 WP-1-02 GPX codec alias-safe reinitialization (2026-10-29):
 `spica_gpx_init()` now copies the validated config before resetting
