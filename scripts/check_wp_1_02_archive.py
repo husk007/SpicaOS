@@ -141,6 +141,10 @@ def validate(path):
                 break
             if any(padding):
                 raise ValueError("nonzero bytes after TAR end marker")
+    # A Git archive with --prefix=SpicaOS/ includes the root directory.
+    # Without it an empty or partial transfer could pass the layout check.
+    if seen.get("SpicaOS") != "directory":
+        raise ValueError("missing SpicaOS root directory")
     for name in seen:
         parents = name.split("/")
         for length in range(1, len(parents)):

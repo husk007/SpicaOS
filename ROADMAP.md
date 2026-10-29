@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline source-archive explicit-root guard (2026-10-29): the bounded
+host validator now rejects valid gzip/TAR containers lacking the explicit
+`SpicaOS/` directory entry, including empty archives and child-only trees.
+A genuine `git archive --prefix=SpicaOS/` still passes. Four deterministic
+Python fixtures ran against the main-blob-verified actual validator locally:
+two new failures reproduced on the previous code, four tests PASS after
+fixing it. The test is registered under root `make check`; full project
+`make check`, linked recorder/ride/GPX/storage checks and ARM cross-build
+NOT RUN because full private checkout remains unavailable from the test
+host. Actions skipped (quota), physical GT-I5700/microSD and installation
+remain MANUAL. WP-1-02 stays PARTIAL; next: complete-source linked tests.
+
 Ride-owner rejected-fix checkpoint bridge (2026-10-29): the ride metrics
 engine rejects invalid GPS fixes before the GPX recorder receives them, so
 the recorder's earlier invalid-fix checkpoint policy could not fire in the
