@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+At the generic SRL1 journal boundary, failure to fsync either the file or
+its containing directory now latches a terminal writer fault: the same open
+handle cannot append or checkpoint again. A later successful sync is not
+evidence that the earlier failed checkpoint was durable. The owner must
+close and inspect/recover explicitly. This is a host-side policy, not proof
+of sudden-power-loss behavior on the GT-I5700 microSD.
+
 The ride engine can reject malformed or stale GPS data before GPX encoding.
 During recording, such rejected fixes still supply their current monotonic
 clock to the journal durability policy: previously accepted dirty track

@@ -12,6 +12,8 @@
 #include <unistd.h>
 
 static unsigned close_faults;
+static int fsync_fault_fd = -1;
+static unsigned fsync_faults;
 
 int __real_close(int fd);
 
@@ -24,6 +26,76 @@ int __wrap_close(int fd)
         return -1;
     }
     return result;
+}
+
+int __real_fsync(int fd);
+
+int __wrap_fsync(int fd)
+{
+    if (fd == fsync_fault_fd && fsync_faults > 0u) {
+        --fsync_faults;
+        errno = EIO;
+        return -1;
+    }
+    return __real_fsync(fd);
+}
+
+static off_t file_size(int dirfd, const char *name);
+
+/* A failed file or directory sync must make the CURRENT writer terminal:
+ * a later good fsync must not re-label earlier uncertain data as durable.
+ * These are simulated host syscall errors, not physical power-loss tests. */
+static void test_checkpoint_faults(int dirfd)
+{
+    spica_store_log_t log = {-1, -1, false};
+    spica_store_status_t status;
+    off_t before;
+
+    assert(spica_store_log_create_new(&log, dirfd, "file-fsync.srl").code ==
+           SPICA_STORE_OK);
+    assert(spica_store_log_append(&log, "one", 3u).code == SPICA_STORE_OK);
+    fsync_fault_fd = log.fd;
+    fsync_faults = 1u;
+    status = spica_store_log_checkpoint(&log);
+    assert(status.code == SPICA_STORE_IO && status.sys_errno == EIO);
+    assert(fsync_faults == 0u && log.failed);
+    before = file_size(dirfd, "file-fsync.srl");
+    assert(spica_store_log_append(&log, "two", 3u).code ==
+           SPICA_STORE_INVALID);
+    assert(spica_store_log_checkpoint(&log).code == SPICA_STORE_INVALID);
+    assert(file_size(dirfd, "file-fsync.srl") == before);
+    fsync_fault_fd = -1;
+    assert(spica_store_log_close(&log).code == SPICA_STORE_OK);
+    assert(unlinkat(dirfd, "file-fsync.srl", 0) == 0);
+
+    assert(spica_store_log_create_new(&log, dirfd, "dir-fsync.srl").code ==
+           SPICA_STORE_OK);
+    assert(spica_store_log_append(&log, "one", 3u).code == SPICA_STORE_OK);
+    fsync_fault_fd = dirfd;
+    fsync_faults = 1u;
+    status = spica_store_log_checkpoint(&log);
+    assert(status.code == SPICA_STORE_DURABILITY_UNKNOWN &&
+           status.sys_errno == EIO);
+    assert(fsync_faults == 0u && log.failed);
+    before = file_size(dirfd, "dir-fsync.srl");
+    assert(spica_store_log_append(&log, "two", 3u).code ==
+           SPICA_STORE_INVALID);
+    assert(spica_store_log_checkpoint(&log).code == SPICA_STORE_INVALID);
+    assert(file_size(dirfd, "dir-fsync.srl") == before);
+    fsync_fault_fd = -1;
+    assert(spica_store_log_close(&log).code == SPICA_STORE_OK);
+    assert(unlinkat(dirfd, "dir-fsync.srl", 0) == 0);
+
+    /* Normal path remains usable before any fault. */
+    assert(spica_store_log_create_new(&log, dirfd, "good-fsync.srl").code ==
+           SPICA_STORE_OK);
+    assert(spica_store_log_append(&log, "one", 3u).code == SPICA_STORE_OK);
+    assert(spica_store_log_checkpoint(&log).code == SPICA_STORE_OK);
+    assert(!log.failed);
+    assert(spica_store_log_append(&log, "two", 3u).code == SPICA_STORE_OK);
+    assert(spica_store_log_checkpoint(&log).code == SPICA_STORE_OK);
+    assert(spica_store_log_close(&log).code == SPICA_STORE_OK);
+    assert(unlinkat(dirfd, "good-fsync.srl", 0) == 0);
 }
 
 static off_t file_size(int dirfd, const char *name)
@@ -104,6 +176,7 @@ int main(void)
     assert(result.code == SPICA_STORE_TORN_TAIL);
     assert(good_end == known_end && count == 1u);
 
+    test_checkpoint_faults(dirfd);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
     assert(close(dirfd) == 0);
     assert(rmdir(folder) == 0);

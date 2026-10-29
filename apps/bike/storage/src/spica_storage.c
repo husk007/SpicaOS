@@ -356,9 +356,16 @@ spica_store_status_t spica_store_log_checkpoint(spica_store_log_t *log)
 {
     if (!log || log->fd < 0 || log->failed)
         return result(SPICA_STORE_INVALID, 0);
-    if (fsync(log->fd) < 0) return spica_store_from_errno(errno);
-    if (fsync(log->dirfd) < 0)
-        return result(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    if (fsync(log->fd) < 0) {
+        int saved_errno = errno;
+        log->failed = true;
+        return spica_store_from_errno(saved_errno);
+    }
+    if (fsync(log->dirfd) < 0) {
+        int saved_errno = errno;
+        log->failed = true;
+        return result(SPICA_STORE_DURABILITY_UNKNOWN, saved_errno);
+    }
     return result(SPICA_STORE_OK, 0);
 }
 

@@ -64,7 +64,9 @@ spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
  * Intended for validated restart/reopen, not for fresh rides. */
 spica_store_status_t spica_store_log_open_existing(spica_store_log_t *log,
                                                    int dirfd, const char *name);
-/* A record is NOT durable until checkpoint returns OK. */
+/* A record is NOT durable until checkpoint returns OK. An fsync failure
+ * poisons the open writer: further appends/checkpoints must fail until
+ * explicit close/inspection, not silently turn uncertainty into success. */
 spica_store_status_t spica_store_log_append(spica_store_log_t *log,
                                             const void *data, size_t len);
 spica_store_status_t spica_store_log_checkpoint(spica_store_log_t *log);
