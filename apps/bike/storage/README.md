@@ -84,6 +84,14 @@ file with **zero verified records** is classified as `CORRUPT` rather than
 being silently truncated to empty. The caller's `good_end` output is
 cleared on failures, including uncertain durability.
 
+If truncation and the two syncs succeed but the writable recovery
+descriptor subsequently reports a delayed close error, the result is
+`DURABILITY_UNKNOWN` and `good_end` is cleared. The caller must inspect the
+possibly shortened journal rather than retrying repair as if nothing changed.
+The storage fault-injection suite skips the read-only prescan close and
+injects EIO at the writable post-truncation close to exercise this case.
+This is a POSIX host fault contract, not physical microSD power-loss evidence.
+
 Locks are cooperative and cannot protect against a deliberately uncooperative
 writer. This low-level SRL1 operation checks record checksums, **not** GPX
 payload semantics. For SpicaBike recording, use the separate read-only GPX
