@@ -216,6 +216,25 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+SRL1 read-only scan close-fault subpackage (2026-10-29): a verified
+torn tail is not actionable if the scanning descriptor reports close EIO.
+The generic storage scan now maps close errors after either a clean scan or
+a TORN_TAIL prefix into an IO result and clears the candidate end/count.
+Consequently the owner-authorized generic recovery refuses to truncate a
+journal after an uncertain prescan. Added an actual-source GNU/Linux
+--wrap=close regression for clean/torn scans, no-truncate recovery and
+subsequent fault-free inspection; wired it into storage make test. Extended
+the storage Makefile's existing fail-fast/cleanup mock to three compiled
+tests and seven failure/success scenarios. The exact branch Makefile plus
+the mock fixture passed bash -n and 7/7 scenarios on the host; those mocks
+do not compile C. Full linked storage and GPX tests, root make check and
+ARM cross-build remain NOT RUN because complete private checkout cannot
+be accessed from the execution host (GitHub DNS). Actions not requested
+(quota). Physical GT-I5700, microSD power-loss, flashing, install and
+recovery remain MANUAL. WP-1-02 stays PARTIAL; next run/fix real linked
+source suites on a complete checkout.
+
+
 Recorder close-failure latch (2026-10-29): a failed journal
 close now sets `recorder.failed` even after the storage layer invalidates
 the descriptor, instead of leaving a nonterminal-looking recorder. A new
