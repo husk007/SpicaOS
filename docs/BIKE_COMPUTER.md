@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+Out-of-order non-recording notifications are ignored by the GPX codec when
+their monotonic time is older than the most recent accepted track point:
+INVALID is returned without a segment break or output. A pause at exactly
+the last accepted timestamp still marks the following point as a new segment.
+This is host-tested serialization policy, not measured GT-I5700 GPS behavior.
+
+
 The GPX track-point codec treats a forward GPS UTC interval longer than
 its configured maximum gap as a track-segment boundary, even when the
 host monotonic timestamp has advanced by only one normal sampling tick.

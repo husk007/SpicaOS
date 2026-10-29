@@ -216,6 +216,17 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Stale GPX pause monotonic guard (2026-10-29): a delayed non-recording event
+older than the last accepted point now returns INVALID without changing
+the segment break or output. A same-time pause still splits the next point.
+Source-matched full GPX package test and new regression: GCC 14, Clang 17,
+Clang ASan, Clang UBSan and static analysis PASS; old source failed new test.
+Root make check, linked recorder/storage/ride tests, ARM cross-build NOT RUN
+(host DNS prevents full private checkout). Actions skipped (quota); physical
+GT-I5700/microSD power loss and install/recovery remain MANUAL.
+WP-1-02 stays PARTIAL; next full trusted-source linked integration.
+
+
 Clean SRL1 recovery path identity (2026-10-29):
 Generic `spica_store_log_recover` now checks that a clean read-only
 checksum scan still belongs to the same named single-link inode and size

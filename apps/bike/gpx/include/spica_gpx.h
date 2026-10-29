@@ -36,10 +36,12 @@ spica_result_t spica_gpx_header(char *out, size_t cap, size_t *written);
 spica_result_t spica_gpx_footer(char *out, size_t cap, size_t *written);
 /* Call on explicit manual/automatic pause; the next point starts a segment. */
 void spica_gpx_break_segment(spica_gpx_writer_t *writer);
-/* Called only after the ride engine has processed this fix. Not-recording is a
- * no-op that also marks a segment break. Rejected samples produce no bytes and
- * do not change the accepted anchor. AGAIN = filtered sample, INVALID = bad
- * arguments, malformed fix or time rollback; buffer errors are AGAIN. */
+/* Called only after the ride engine has processed this fix. Not-recording
+ * marks a segment break unless its clock precedes the last accepted point;
+ * such a delayed pause is INVALID and does not change the segment state.
+ * Rejected samples produce no bytes and do not change the accepted anchor.
+ * AGAIN = filtered sample, INVALID = bad arguments, malformed fix or time
+ * rollback; buffer errors are AGAIN. */
 spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
                                 const spica_gps_fix_t *fix, bool recording,
                                 uint64_t now_ms, char *out, size_t cap,

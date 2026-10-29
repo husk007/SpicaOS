@@ -117,6 +117,9 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     if (written) *written = 0;
     if (!writer || !out || !written || cap == 0u) return SPICA_ERR_INVALID;
     if (!recording) {
+        /* A delayed pause must not split a segment after a newer fix. */
+        if (writer->have_point && now_ms < writer->last_monotonic_ms)
+            return SPICA_ERR_INVALID;
         spica_gpx_break_segment(writer);
         return SPICA_ERR_AGAIN;
     }
