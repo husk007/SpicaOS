@@ -18,6 +18,8 @@ typedef struct {
     unsigned page;
     bool have_clock;
     uint64_t last_monotonic_ms;
+    bool have_input_timestamp;
+    uint64_t last_input_timestamp_ms;
     bool have_frame;
     uint64_t last_present_ms;
     unsigned rendered_page;
@@ -30,7 +32,9 @@ void spica_dashboard_loop_init(spica_dashboard_loop_t *loop);
 /* Only fresh PAGE_NEXT/PAGE_PREV pressed edges change the selected page.
  * Releases clear key latches; repeated/held presses and unrelated actions
  * return AGAIN so that the owning ride controller retains START/STOP etc.
- * A service-clock rollback or future-dated event faults this presenter. */
+ * Events older than the last processed input timestamp are ignored without
+ * changing page/key latches (AGAIN); a service-clock rollback or future-dated
+ * event faults this presenter. */
 spica_result_t spica_dashboard_loop_input(spica_dashboard_loop_t *loop,
                                            const spica_input_event_t *event,
                                            uint64_t now_ms);
