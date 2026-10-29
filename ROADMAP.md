@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Ride-owner rejected-fix checkpoint bridge (2026-10-29): the ride metrics
+engine rejects invalid GPS fixes before the GPX recorder receives them, so
+the recorder's earlier invalid-fix checkpoint policy could not fire in the
+actual owning flow. An invalid fix now supplies its monotonic tick to the
+recorder through a NULL (unrecordable) point while the ride was recording.
+This can checkpoint earlier accepted pending G1P records at the deadline
+without appending the bad sample or moving the accepted anchor. Sync failure
+is terminal IO, not a benign INVALID. Stub-owner and real linked integration
+regressions (normal, pre-deadline, clean and fsync-fault) are checked in;
+they have NOT RUN on full project sources (private checkout unavailable from
+container). Full make check and ARM cross-build NOT RUN; GitHub Actions skipped
+(quota); physical GT-I5700/microSD durability and installation remain MANUAL.
+WP-1-02 remains PARTIAL; next run actual linked tests and repair regressions.
+
 Invalid-fix durability checkpoint (2026-10-29): a current invalid in-recording
 GPS sample now provides the same opportunity as a GPX-throttled sample to
 checkpoint earlier accepted G1P journal records at the configured deadline.

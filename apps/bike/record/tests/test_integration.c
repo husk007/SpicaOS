@@ -513,6 +513,62 @@ static void flow_real_choice_lifecycle(void)
     fixture_close(&f);
 }
 
+/* A rejected fix never reaches GPX encoding through ride_on_fix, but must
+ * still provide a checkpoint clock for earlier accepted, dirty G1P records.
+ * These are real linked ride/recorder/storage/probe tests; no mocked APIs. */
+static void rejected_fix_durability_bridge(void)
+{
+    fixture_t f;
+    spica_ride_owner_t owner;
+    spica_gps_fix_t point = fix_at(INT64_C(1700000000000), 52.0);
+    spica_record_probe_t probe;
+    spica_owner_result_t outcome;
+
+    fixture_open(&f);
+    start(&owner, f.fd);
+    assert(spica_ride_owner_fix(&owner, &point, 200u).code == SPICA_OK);
+    assert(owner.recorder.pending_checkpoint &&
+           owner.recorder.codec.points == 1u &&
+           owner.recorder.last_checkpoint_ms == 100u);
+    point.valid = false;
+    assert(spica_ride_owner_fix(&owner, &point, 1099u).code == SPICA_ERR_INVALID);
+    assert(owner.recorder.pending_checkpoint &&
+           owner.recorder.last_checkpoint_ms == 100u);
+    outcome = spica_ride_owner_fix(&owner, &point, 1100u);
+    assert(outcome.code == SPICA_ERR_INVALID &&
+           owner.state == SPICA_OWNER_ACTIVE &&
+           !owner.recorder.pending_checkpoint &&
+           owner.recorder.last_checkpoint_ms == 1100u &&
+           owner.recorder.codec.points == 1u);
+    assert(spica_ride_owner_fix(&owner, &point, 2200u).code == SPICA_ERR_INVALID);
+    assert(owner.recorder.last_checkpoint_ms == 1100u);
+    assert(spica_ride_owner_interrupt(&owner).code == SPICA_OK);
+    assert(spica_record_probe(f.fd, "ride.srl", &probe).code == SPICA_STORE_OK);
+    assert(probe.points == 1u && !probe.finished);
+    fixture_close(&f);
+
+    /* A parent-directory fsync fault must be terminal, not silently
+     * reported as a harmless bad GPS sample. No GPX is published. */
+    fixture_open(&f);
+    start(&owner, f.fd);
+    point = fix_at(INT64_C(1700000000000), 52.0);
+    assert(spica_ride_owner_fix(&owner, &point, 200u).code == SPICA_OK);
+    point.valid = false;
+    assert(close(f.fd) == 0);
+    f.fd = -1;
+    outcome = spica_ride_owner_fix(&owner, &point, 1100u);
+    assert(outcome.code == SPICA_ERR_IO &&
+           outcome.storage.code == SPICA_STORE_DURABILITY_UNKNOWN &&
+           owner.state == SPICA_OWNER_FAILED && !owner.recorder.open &&
+           owner.recorder.codec.points == 1u);
+    f.fd = open(f.path, O_RDONLY | O_DIRECTORY);
+    assert(f.fd >= 0);
+    assert(spica_record_probe(f.fd, "ride.srl", &probe).code == SPICA_STORE_OK);
+    assert(probe.points == 1u && !probe.finished);
+    assert(!exists(f.fd, "ride.gpx"));
+    fixture_close(&f);
+}
+
 /* A brief invalid/stale GPS sample must not join two valid points with
  * an unearned continuous track line. Uses the real ride, codec, SRL1,
  * publisher and probe implementations rather than mocked APIs. */
@@ -549,6 +605,7 @@ static void rejected_gps_breaks_track(void)
 
 int main(void)
 {
+    rejected_fix_durability_bridge();
     rejected_gps_breaks_track();
     normal_finish();
     clean_restart();

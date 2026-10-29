@@ -75,7 +75,17 @@ spica_record_result_t spica_record_resume(spica_recorder_t *r,int d,const char *
   return rec(SPICA_OK); }
 spica_record_result_t spica_record_fix(spica_recorder_t *r,const spica_gps_fix_t *f,bool recording,uint64_t t)
 { if(!recording){assert(f==NULL || f->valid); paused_samples++;return rec(SPICA_ERR_AGAIN);}
-  assert(f!=NULL);appended++;if(fail_append)return rec(SPICA_ERR_IO);
+  if(!f) {
+    /* Model the real recorder's invalid-fix checkpoint policy. No append. */
+    if(r->pending_checkpoint && t >= r->last_checkpoint_ms &&
+       (!r->codec.have_point || t >= r->codec.last_monotonic_ms) &&
+       t - r->last_checkpoint_ms >= r->checkpoint_interval_ms) {
+      spica_record_result_t sync=spica_record_checkpoint(r,t);
+      if(sync.code != SPICA_OK)return sync;
+    }
+    return rec(SPICA_ERR_INVALID);
+  }
+  appended++;if(fail_append)return rec(SPICA_ERR_IO);
   if(invalid_utc)return rec(SPICA_ERR_INVALID);
   if(!filter_sample){r->codec.have_point=true;r->codec.segment_break=false;r->codec.last_monotonic_ms=t;r->pending_checkpoint=true;}
   return rec(filter_sample?SPICA_ERR_AGAIN:SPICA_OK); }
@@ -196,6 +206,33 @@ int main(void)
     assert(spica_ride_owner_fix(&owner,&f,340).code==SPICA_ERR_INVALID);
     assert(gaps==2);
     assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
+
+    /* Ride-layer invalid GPS must not starve a dirty GPX journal of fsync.
+     * A not-yet-due rejected fix does nothing; the deadline sync keeps
+     * INVALID, never appends the bad sample and is not repeated on a clean
+     * journal. An I/O fault instead closes and fails the owning session. */
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();assert(spica_ride_owner_fix(&owner,&f,200u).code==SPICA_OK);
+    assert(owner.recorder.pending_checkpoint && checkpoints==0);
+    f.valid=false;
+    assert(spica_ride_owner_fix(&owner,&f,1099u).code==SPICA_ERR_INVALID);
+    assert(checkpoints==0 && appended==1 && owner.recorder.pending_checkpoint);
+    assert(spica_ride_owner_fix(&owner,&f,1100u).code==SPICA_ERR_INVALID);
+    assert(checkpoints==1 && !owner.recorder.pending_checkpoint &&
+           owner.recorder.last_checkpoint_ms==1100u && appended==1 &&
+           owner.state==SPICA_OWNER_ACTIVE);
+    assert(spica_ride_owner_fix(&owner,&f,2200u).code==SPICA_ERR_INVALID);
+    assert(checkpoints==1 && appended==1);
+    assert(spica_ride_owner_interrupt(&owner).code==SPICA_OK);
+
+    reset_fake();assert(start(&owner).code==SPICA_OK);
+    f=good_fix();assert(spica_ride_owner_fix(&owner,&f,200u).code==SPICA_OK);
+    f.valid=false;fail_checkpoint=true;
+    outcome=spica_ride_owner_fix(&owner,&f,1100u);
+    assert(outcome.code==SPICA_ERR_IO &&
+           outcome.storage.code==SPICA_STORE_NO_SPACE &&
+           owner.state==SPICA_OWNER_FAILED && checkpoints==1 &&
+           appended==1 && closed==1 && published==0);
 
     reset_fake();spica_ride_owner_init(&owner);
     assert(!spica_ride_owner_has_full_trip_metrics(&owner));

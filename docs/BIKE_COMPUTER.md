@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+The ride engine can reject malformed or stale GPS data before GPX encoding.
+During recording, such rejected fixes still supply their current monotonic
+clock to the journal durability policy: previously accepted dirty track
+points may be checkpointed when due, but rejected fixes never create points
+or move the GPX position anchor. Fsync failure is terminal for the ride owner.
+This is a host-side contract, not measured GT-I5700 microSD power-loss safety.
+
 Invalid in-recording GPS fixes are also a chance to checkpoint earlier accepted G1P journal records once the durability deadline passes. A rejected fix is never logged or counted as a new point; successful sync retains the INVALID result, and a failed sync reports terminal IO. This host-only policy does not add a background timer or guarantee electrical power-loss durability on microSD.
 
 Out-of-order pause/no-recording GPX events are rejected before they can
