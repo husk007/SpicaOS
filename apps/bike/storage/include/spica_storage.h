@@ -53,6 +53,10 @@ spica_store_status_t spica_store_log_create_new(spica_store_log_t *log,
                                                 int dirfd, const char *name);
 
 /* Single-writer append journal; no allocation; caller calls checkpoint. */
+/* Opens take a nonblocking advisory writer lock before checking the journal.
+ * The name must resolve to the same single-link regular inode both before
+ * and after the checksum scan; a changed name or extra hardlink is refused.
+ * A final name check cannot stop a malicious concurrent directory writer. */
 /* Open scans entire bounded-record journal and refuses corrupt/torn tails. */
 spica_store_status_t spica_store_log_open(spica_store_log_t *log, int dirfd,
                                           const char *name);

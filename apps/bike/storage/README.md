@@ -112,3 +112,19 @@ These checks do **not** establish a pass for the changed in-repository
 storage and GPX-resume test binaries, full `make check`, ARM cross-build,
 or physical GT-I5700/microSD durability. Locks remain advisory and cannot
 serialize deliberately uncooperative writers.
+
+## Writer-name identity guard for GPX journal reopen (WP-1-02)
+
+The two generic writable SRL1 open functions now verify that the opened
+regular inode has exactly one link and is still named by the caller-relative
+path **before and after** the checksum scan under an advisory lock. They
+reject an existing hardlink alias and a path replaced during scanning rather
+than installing a writer that would append to a displaced inode. Read-only
+scans remain available for diagnosis. A GNU/Linux deterministic wrapped-read
+regression is wired into the storage package test target. An independently
+compiled five-case POSIX identity helper test passed GCC/Clang strict C99,
+Clang ASan/UBSan and static analysis, but the in-repository tests were NOT run: the complete private checkout cannot be
+reached from the isolated host (github.com DNS). This guard does not prevent
+deliberately malicious name replacement after the final check. No physical
+microSD durability or GT-I5700 evidence is implied.
+

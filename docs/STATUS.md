@@ -39,6 +39,20 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 generic writer-name identity (2026-10-29):
+The SRL1 writable-open APIs now require a single-link regular journal whose
+caller-relative path identifies the same opened inode before and after the
+locked checksum scan. A name swap or additional hardlink is refused rather
+than exposing a writer on the wrong inode. The storage host test target
+adds a wrapped-read pathname-swap fixture and link-alias checks.
+Evidence: GitHub-source review plus a separate five-case POSIX identity
+harness (GCC/Clang strict C99, Clang ASan/UBSan, static analysis: PASS).
+The checked-in fixture, real linked storage/GPX/ride integration, root
+make check and ARM cross-build remain NOT RUN because the isolated host cannot retrieve the private checkout.
+GitHub Actions skipped (exhausted quota), and all physical GT-I5700,
+microSD sudden-power-loss and install/recovery tests remain MANUAL.
+WP-1-02 remains PARTIAL; next: complete-source linked host test execution.
+
 WP-1-02 pre-scan advisory journal locking (2026-10-29):
 The generic SRL1 journal writer APIs now take a nonblocking exclusive lock
 on the opened regular-file descriptor before checksum scanning and retain

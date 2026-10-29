@@ -257,6 +257,24 @@ spica_store_status_t spica_store_log_create_new(spica_store_log_t *log,
     return result(SPICA_STORE_OK, 0);
 }
 
+/* A writable journal must still belong to its caller-relative name.
+ * Reject external hardlinks and a name swapped while a checksum scan runs.
+ * This protects cooperating/controlled directories; the final check is
+ * not a lock against a deliberately hostile writer of directory entries. */
+static spica_store_status_t journal_writer_name(int fd, int dirfd,
+                                               const char *name)
+{
+    struct stat opened, named;
+    if (fstat(fd, &opened) < 0) return spica_store_from_errno(errno);
+    if (fstatat(dirfd, name, &named, AT_SYMLINK_NOFOLLOW) < 0)
+        return spica_store_from_errno(errno);
+    if (!S_ISREG(opened.st_mode) || !S_ISREG(named.st_mode) ||
+        opened.st_nlink != 1 || named.st_nlink != 1 ||
+        opened.st_dev != named.st_dev || opened.st_ino != named.st_ino)
+        return result(SPICA_STORE_BUSY, EBUSY);
+    return result(SPICA_STORE_OK, 0);
+}
+
 static spica_store_status_t log_open_mode(spica_store_log_t *log, int dirfd,
                                            const char *name, bool create)
 {
@@ -280,7 +298,11 @@ static spica_store_status_t log_open_mode(spica_store_log_t *log, int dirfd,
             result(SPICA_STORE_BUSY, err) : spica_store_from_errno(err);
     }
     if (r.code == SPICA_STORE_OK)
+        r = journal_writer_name(fd, dirfd, name);
+    if (r.code == SPICA_STORE_OK)
         r = scan_fd(fd, &end, &count);
+    if (r.code == SPICA_STORE_OK)
+        r = journal_writer_name(fd, dirfd, name);
     if (r.code == SPICA_STORE_OK && lseek(fd, 0, SEEK_END) < 0)
         r = spica_store_from_errno(errno);
     if (r.code != SPICA_STORE_OK) {
