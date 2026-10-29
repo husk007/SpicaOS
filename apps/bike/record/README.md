@@ -177,11 +177,15 @@ journal on failure is left in place for inspection, never silently deleted.
 Pass normalized fixes through the ride state engine before
 `spica_record_fix`. Filtering returns `SPICA_ERR_AGAIN` and does not advance
 the codec's accepted GPS anchor. A false recording state breaks the next GPX
-segment. Accepted fixes append one checksummed record each. Automatic
-checkpoints happen after an accepted fix once the interval elapses.
-Call `spica_record_checkpoint` explicitly on pause/suspend or before
-anticipated power loss; recording gaps with no accepted fixes do not trigger
-a background fsync.
+segment. Accepted fixes append one checksummed record each. If a GPX-filtered
+in-recording fix arrives while earlier records await a checkpoint, the recorder
+also flushes them when the interval elapses, without appending another point
+or advancing the codec's accepted GPS anchor. A filtered fix still returns
+`SPICA_ERR_AGAIN` after a successful checkpoint; a failed checkpoint returns
+`SPICA_ERR_IO` and latches the recorder failure. Checkpoint work is not
+repeated when no records are pending. Call `spica_record_checkpoint`
+explicitly on pause/suspend or before anticipated power loss; recording gaps
+with no incoming fixes still do not trigger a background fsync.
 
 `spica_record_finish` appends exactly one footer and checkpoints it.
 `spica_record_close` releases the journal but does NOT invent a footer.
