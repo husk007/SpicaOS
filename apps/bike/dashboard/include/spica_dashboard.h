@@ -6,6 +6,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define SPICA_DASHBOARD_LOW_BATTERY_PERCENT 15u /* Host default power warning threshold. */
+
 /* Host-testable 320x480 ride display. All values are already normalized by
  * the caller; this renderer never opens a device, file or network service. */
 typedef enum {

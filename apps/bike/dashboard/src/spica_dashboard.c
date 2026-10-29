@@ -133,6 +133,7 @@ bool spica_dashboard_render(spica_canvas_t *canvas,
     char speed[24];
     char battery[24];
     uint16_t background, foreground, accent, warning;
+    bool low_battery;
     if (!canvas || !data || !cfg || !field_valid(cfg->upper_field) ||
         !field_valid(cfg->lower_field) ||
         data->state < SPICA_DASH_READY || data->state > SPICA_DASH_INTERRUPTED)
@@ -153,12 +154,18 @@ bool spica_dashboard_render(spica_canvas_t *canvas,
           !data->gps_fix_available ? "GPS NO FIX" :
           data->gps_stale ? "GPS STALE" : "GPS OK", 2u,
           data->gps_fix_available && !data->gps_stale ? accent : warning);
+    low_battery = data->battery_percent_available &&
+                  data->battery_percent <= SPICA_DASHBOARD_LOW_BATTERY_PERCENT &&
+                  !data->charging;
     if (!data->battery_percent_available || data->battery_percent > 100u)
         (void)snprintf(battery, sizeof(battery), "BAT --");
+    else if (low_battery)
+        (void)snprintf(battery, sizeof(battery), "LOW BAT %u%%",
+                       (unsigned)data->battery_percent);
     else
         (void)snprintf(battery, sizeof(battery), "BAT %u%%",
                        (unsigned)data->battery_percent);
-    label(canvas, 224, 87, battery, 1u, foreground);
+    label(canvas, 224, 87, battery, 1u, low_battery ? warning : foreground);
     if (data->charging) label(canvas, 224, 102, "CHG", 1u, foreground);
     label(canvas, 14, 111, "SPEED", 2u, accent);
     if (data->metrics_available && data->gps_fix_available && !data->gps_stale)
