@@ -216,7 +216,15 @@ spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
                 O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) return spica_store_from_errno(errno);
     r = scan_fd(fd, good_end, records);
-    if (close(fd) < 0 && r.code == SPICA_STORE_OK) r = spica_store_from_errno(errno);
+    /* A verified torn prefix is not trustworthy when descriptor close itself
+     * fails. Do not authorize a later repair from an uncertain scan. */
+    if (close(fd) < 0 && (r.code == SPICA_STORE_OK ||
+                          r.code == SPICA_STORE_TORN_TAIL)) {
+        int close_errno = errno;
+        *good_end = 0u;
+        *records = 0u;
+        r = spica_store_from_errno(close_errno);
+    }
     return r;
 }
 
