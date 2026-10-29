@@ -115,6 +115,10 @@ static void verify_frames(spica_dashboard_loop_t *l,
            == SPICA_OK);
     assert(last_config.upper_field == SPICA_DASH_AVG_SPEED);
     assert(last_config.lower_field == SPICA_DASH_MAX_SPEED);
+    /* Two input edges may share a millisecond without faulting. */
+    assert(input(l, SPICA_INPUT_PAGE_NEXT, true, false, 1504u, 1505u)
+           == SPICA_ERR_AGAIN);
+    assert(!l->faulted && l->page == 1u);
     /* Out-of-order release must not rearm the held page key. */
     assert(input(l, SPICA_INPUT_PAGE_NEXT, false, false, 1503u, 1505u)
            == SPICA_ERR_AGAIN);
