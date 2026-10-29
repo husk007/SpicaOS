@@ -39,6 +39,27 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 storage Makefile fail-fast regression (2026-10-29):
+The storage `make test` target now stops at the first compiler or test
+failure and removes test binaries even if compilation fails after creating
+partial output. Previously, failure of the first storage test was hidden
+by a successful second test; a compiler failure left artifacts behind.
+A new deterministic mock-compiler/test fixture covers five scenarios and
+runs from root `scripts/check.sh`.
+
+Actually executed: the new Bash fixture against the exact checked-in
+Makefile text (matching Git blob SHA), all 5 cases PASS; `bash -n` PASS.
+Replaying the fixture against the old Git-blob-matched Makefile failed
+as expected, revealing both leftover output and a falsely successful
+first-test failure. This is evidence for test-runner behavior only:
+mock binaries were used and NO actual storage C source was compiled.
+Complete checkout `make check`, linked storage/GPX/SpicaBike tests and
+ARM cross-build NOT RUN (private GitHub checkout inaccessible to the
+execution host). GitHub Actions deliberately skipped (exhausted quota).
+GT-I5700, physical microSD power-loss, flash/install/recovery evidence
+remains MANUAL. WP-1-02 remains PARTIAL; next: real linked host test
+execution from a complete trusted source checkout and regression repair.
+
 WP-1-02 generic writer-name identity (2026-10-29):
 The SRL1 writable-open APIs now require a single-link regular journal whose
 caller-relative path identifies the same opened inode before and after the
