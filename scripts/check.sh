@@ -33,6 +33,7 @@ bash "$ROOT/tests/test_storage_make_cleanup.sh"
 make -C "$ROOT/apps/bike/storage" test
 make -C "$ROOT/apps/bike/power" test
 make -C "$ROOT/apps/bike/ride" test
+bash "$ROOT/tests/test_gpx_make_cleanup.sh"
 make -C "$ROOT/apps/bike/gpx" test
 bash "$ROOT/tests/test_record_make_cleanup.sh"
 bash "$ROOT/tests/test_export_wp_1_02_source_bundle.sh"

@@ -1,5 +1,20 @@
 # WP-1-02 — bounded GPX 1.1 codec (first subpackage)
 
+## Host GPX test cleanup (WP-1-02; 2026-10-29)
+
+The GPX codec `make test` now starts cleanup before invoking the
+compiler. A partial output left by a failed compiler is removed,
+just as a failed test binary is removed. The root
+`tests/test_gpx_make_cleanup.sh` fixture checks four independent
+compiler/test outcomes with mock programs.
+
+Verified on the host: unmodified Makefile leaked an incomplete
+test binary; corrected Makefile passed 4/4 mock scenarios and
+the fixture passed Bash syntax checks. No actual codec C
+tests were run by this check; full linked repository tests,
+ARM cross-build and physical-device validation remain pending.
+
+
 This is the **host-only serialization/filtering** portion of WP-1-02. It
 accepts normalized `spica_gps_fix_t` samples after the ride engine has
 processed them, and emits bounded GPX 1.1 XML fragments into caller-owned
