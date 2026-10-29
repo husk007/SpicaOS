@@ -216,6 +216,19 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Storage checkpoint terminal-fault guard (2026-10-29): the generic
+SRL1 writer now latches `log.failed` when either file or directory fsync
+fails, refusing further append/checkpoint on that open handle. The existing
+GNU/Linux close-fault fixture also injects file/directory fsync EIO and
+checks rejection without additional bytes; its linker flags include
+`--wrap=fsync`. An isolated POSIX policy harness passed GCC/Clang C99,
+Clang ASan/UBSan and Clang static analysis. The actual in-repository linked
+storage test, root `make check`, GPX/ride integration and ARM build are NOT
+RUN (private full checkout unavailable from host DNS). GitHub Actions
+intentionally skipped (quota). GT-I5700, microSD power-loss, install and
+recovery remain MANUAL. WP-1-02 stays PARTIAL; next run full-source linked
+tests and repair regressions.
+
 SRL1 read-only scan close-fault subpackage (2026-10-29): a verified
 torn tail is not actionable if the scanning descriptor reports close EIO.
 The generic storage scan now maps close errors after either a clean scan or

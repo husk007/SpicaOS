@@ -14,7 +14,7 @@ test: clean
 	@set -eu; trap 'rm -f $(TEST_BIN) $(NAME_SWAP_BIN) $(SCAN_CLOSE_FAULT_BIN)' EXIT; \
 		$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(SOURCES) -o $(TEST_BIN); \
 		$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(NAME_SWAP_SOURCES) -Wl,--wrap=read -o $(NAME_SWAP_BIN); \
-		$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(SCAN_CLOSE_FAULT_SOURCES) -Wl,--wrap=close -o $(SCAN_CLOSE_FAULT_BIN); \
+		$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(SCAN_CLOSE_FAULT_SOURCES) -Wl,--wrap=close -Wl,--wrap=fsync -o $(SCAN_CLOSE_FAULT_BIN); \
 		./$(TEST_BIN); \
 		./$(NAME_SWAP_BIN); \
 		./$(SCAN_CLOSE_FAULT_BIN)

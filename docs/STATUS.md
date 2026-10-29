@@ -39,6 +39,20 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 storage checkpoint fault containment (2026-10-29):
+A file fsync or directory fsync failure now poisons the generic SRL1
+writer for the remainder of that open descriptor's lifetime. Follow-up
+append/checkpoint requests are rejected; the owner must close and inspect
+instead of silently treating a later sync as durability evidence. GNU/Linux
+wrapper regressions for both failures and the normal path were added to
+the existing storage fault test. An isolated POSIX contract model passed
+GCC/Clang strict C99, Clang ASan/UBSan and Clang static analysis; the new
+real-source fixture, root make check and linked GPX/storage/SpicaBike suite
+were NOT RUN (no accessible private checkout). No GitHub Actions (quota),
+no ARM cross-build and no GT-I5700/microSD power-loss or installation tests.
+Those hardware steps remain MANUAL; WP-1-02 is PARTIAL. Next: real linked
+host checks and regression repairs.
+
 WP-1-02 generic SRL1 read-only scan close-EIO guard (2026-10-29):
 A verified torn-prefix scan used to ignore a failed descriptor close and
 return TORN_TAIL with candidate repair offsets. Storage scanning now
