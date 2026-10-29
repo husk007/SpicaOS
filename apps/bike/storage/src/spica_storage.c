@@ -209,7 +209,11 @@ spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
 {
     spica_store_status_t r;
     int fd;
-    if (!valid_dir(dirfd) || !valid_name(name) || !good_end || !records)
+    if (!good_end || !records) return result(SPICA_STORE_INVALID, 0);
+    /* No stale verified-prefix evidence on invalid/missing/special paths. */
+    *good_end = 0u;
+    *records = 0u;
+    if (!valid_dir(dirfd) || !valid_name(name))
         return result(SPICA_STORE_INVALID, 0);
     /* Refuse FIFO/device paths without waiting for a reader or writer. */
     fd = openat(dirfd, name,

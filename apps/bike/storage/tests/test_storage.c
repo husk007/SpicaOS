@@ -40,6 +40,39 @@ static void test_errno_mapping(void)
     assert(spica_store_from_errno(ENOSPC).sys_errno == ENOSPC);
 }
 
+/* A failed scan must not leave a previously populated prefix/count that a
+ * caller could mistake for fresh evidence. Successful scans still report the
+ * real verified extent (covered by test_log). */
+static void test_scan_failure_clears_outputs(int dirfd)
+{
+    uint64_t end = 91u;
+    size_t count = 19u;
+    spica_store_status_t r;
+
+    r = spica_store_log_scan(dirfd, "missing.srl", &end, &count);
+    assert(r.code == SPICA_STORE_MISSING && end == 0u && count == 0u);
+
+    end = 92u; count = 20u;
+    r = spica_store_log_scan(dirfd, "../unsafe", &end, &count);
+    assert(r.code == SPICA_STORE_INVALID && end == 0u && count == 0u);
+
+    end = 93u; count = 21u;
+    r = spica_store_log_scan(-1, "missing.srl", &end, &count);
+    assert(r.code == SPICA_STORE_INVALID && end == 0u && count == 0u);
+
+    assert(symlinkat("missing.srl", dirfd, "alias.srl") == 0);
+    end = 94u; count = 22u;
+    r = spica_store_log_scan(dirfd, "alias.srl", &end, &count);
+    assert(r.code != SPICA_STORE_OK && end == 0u && count == 0u);
+    assert(unlinkat(dirfd, "alias.srl", 0) == 0);
+
+    assert(mkfifoat(dirfd, "scan.fifo", 0600) == 0);
+    end = 95u; count = 23u;
+    r = spica_store_log_scan(dirfd, "scan.fifo", &end, &count);
+    assert(r.code == SPICA_STORE_INVALID && end == 0u && count == 0u);
+    assert(unlinkat(dirfd, "scan.fifo", 0) == 0);
+}
+
 static void test_atomic(int dirfd)
 {
     const char *old = "v1 settings";
@@ -277,6 +310,7 @@ int main(void)
     dirfd = open(dir, O_RDONLY | O_DIRECTORY);
     assert(dirfd >= 0);
     test_errno_mapping();
+    test_scan_failure_clears_outputs(dirfd);
     test_atomic(dirfd);
     test_log(dirfd);
     test_new_log_exclusive(dirfd);

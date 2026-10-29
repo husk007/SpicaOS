@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Scan output stale-evidence guard (2026-10-29): `spica_store_log_scan`
+now clears its caller-provided verified-prefix offset and record count before
+path validation and open. A missing, invalid, symlink or FIFO path can no
+longer leave positive counters from a prior scan. The old bug was reproduced by a
+standalone test on the GitHub-blob-matched baseline. After modification,
+the complete actual storage `make test` package (three binaries, including
+the in-repository new regression) was reconstructed from exact GitHub blob
+SHA matches and passed with GCC 14 and Clang 17. The standalone test and
+the actual `test_storage.c` also passed Clang ASan/UBSan; Clang static
+analysis passed. Full ROOT `make check`, linked GPX/ride integration and
+ARM cross-build were NOT RUN (full private checkout still unavailable). GitHub
+Actions were not invoked (quota). Physical GT-I5700, microSD sudden-power-loss
+and installation/recovery remain MANUAL; WP-1-02 remains PARTIAL.
+
 Storage checkpoint terminal-fault guard (2026-10-29): the generic
 SRL1 writer now latches `log.failed` when either file or directory fsync
 fails, refusing further append/checkpoint on that open handle. The existing
