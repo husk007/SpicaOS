@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Invalid-fix durability checkpoint (2026-10-29): a current invalid in-recording
+GPS sample now provides the same opportunity as a GPX-throttled sample to
+checkpoint earlier accepted G1P journal records at the configured deadline.
+The rejected fix does not append a point or advance the codec anchor; a
+successful checkpoint preserves INVALID and an fsync fault reports terminal
+IO. Two real-source C regression cases (deadline and fault) are checked in,
+but NOT RUN on a complete repository checkout (container cannot resolve
+private GitHub). A six-case isolated policy reproduction passed GCC/Clang,
+Clang ASan/UBSan and Clang static analysis; the old predicate failed.
+Root `make check`, linked record/ride/GPX/storage integration, ARM cross-build
+NOT RUN. GitHub Actions skipped (quota); physical GT-I5700/microSD durability
+and install/recovery remain MANUAL. WP-1-02 remains PARTIAL until the real
+linked integration and root checks are executed.
+
 Stale non-recording clock guard (2026-10-29): A pause/non-recording
 GPX call whose monotonic timestamp lies after the last checkpoint but before
 the last accepted point previously returned AGAIN and set segment_break,
