@@ -48,7 +48,10 @@ presenter. It uses the existing runtime snapshot adapter and `display.present`
 service interface; it does not start services, poll GPS or touch the journal.
 Three speed-first secondary layouts are selected using only normalized
 PAGE_NEXT/PAGE_PREV actions. Only new pressed edges count; repeats and
-held presses do not skip pages. START/STOP, CONFIRM and BACK remain for the
+held presses do not skip pages. Out-of-order input timestamps are ignored
+without changing the page or held-key state: a delayed release cannot
+rearm a held key, and a delayed press cannot navigate backwards. Equal
+input timestamps remain valid; future-dated events still fault closed. START/STOP, CONFIRM and BACK remain for the
 owning ride controller to handle. An explicit setting changes the sunlight
 theme without changing the recording state.
 
