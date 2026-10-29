@@ -39,6 +39,20 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 pre-scan advisory journal locking (2026-10-29):
+The generic SRL1 journal writer APIs now take a nonblocking exclusive lock
+on the opened regular-file descriptor before checksum scanning and retain
+it until close. Contending writers are rejected as BUSY, even when a live
+writer has a partially appended tail. The GPX continuation owner preserves
+its existing one-shot semantics on a BUSY lock conflict. In-repository
+storage regression cases are checked in but NOT RUN on the complete source
+checkout (private GitHub unavailable to execution container). A separate
+small POSIX lock contract fixture passed GCC/Clang strict, Clang ASan,
+Clang UBSan and static analysis; it did not link SpicaOS source. Full
+`make check`, GPX/storage/SpicaBike integration and ARM cross-build NOT
+RUN; Actions skipped (quota); phone/microSD/power-loss/installation MANUAL.
+WP-1-02 remains PARTIAL; next trusted-source linked host verification.
+
 WP-1-02 offline source-bundle root check (2026-10-29):
 The Git TAR validator now requires an explicit `SpicaOS/` directory member.
 It formerly accepted an empty TAR or a child-only source tree as structurally

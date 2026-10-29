@@ -155,6 +155,49 @@ static void test_new_log_exclusive(int dirfd)
     assert(unlinkat(dirfd, "new.log", 0) == 0);
 }
 
+/* The generic and existing-only writer openers must serialize on the same
+ * SRL1 inode BEFORE scanning it. An active writer can have an incomplete
+ * record at EOF; a competitor must see BUSY rather than inspecting a moving
+ * or torn journal, and no competing descriptor may remain installed. */
+static void test_open_writer_lock(int dirfd)
+{
+    spica_store_log_t first = {.fd = -1, .dirfd = -1, .failed = false};
+    spica_store_log_t second = {.fd = -1, .dirfd = -1, .failed = false};
+    spica_store_status_t attempt;
+    uint64_t end = 0u;
+    size_t count = 0u;
+
+    assert_ok(spica_store_log_open(&first, dirfd, "locked.log"));
+    assert_ok(spica_store_log_append(&first, "one", 3u));
+    attempt = spica_store_log_open_existing(&second, dirfd, "locked.log");
+    assert(attempt.code == SPICA_STORE_BUSY);
+    assert(attempt.sys_errno == EWOULDBLOCK || attempt.sys_errno == EAGAIN);
+    assert(second.fd == -1 && second.dirfd == -1);
+    assert(spica_store_log_open(&second, dirfd, "locked.log").code ==
+           SPICA_STORE_BUSY);
+    assert(second.fd == -1 && second.dirfd == -1);
+    assert_ok(spica_store_log_checkpoint(&first));
+    assert_ok(spica_store_log_close(&first));
+    assert_ok(spica_store_log_open_existing(&second, dirfd, "locked.log"));
+    assert_ok(spica_store_log_append(&second, "two", 3u));
+    assert_ok(spica_store_log_checkpoint(&second));
+    assert_ok(spica_store_log_close(&second));
+    assert_ok(spica_store_log_scan(dirfd, "locked.log", &end, &count));
+    assert(end == 26u && count == 2u);
+    assert(unlinkat(dirfd, "locked.log", 0) == 0);
+
+    assert_ok(spica_store_log_open(&first, dirfd, "locked-torn.log"));
+    assert_ok(spica_store_log_append(&first, "one", 3u));
+    assert(write(first.fd, "SRL", 3u) == 3);
+    assert(spica_store_log_open_existing(&second, dirfd, "locked-torn.log").code ==
+           SPICA_STORE_BUSY);
+    assert(second.fd == -1 && second.dirfd == -1);
+    assert_ok(spica_store_log_close(&first));
+    assert(spica_store_log_scan(dirfd, "locked-torn.log", &end, &count).code ==
+           SPICA_STORE_TORN_TAIL);
+    assert(unlinkat(dirfd, "locked-torn.log", 0) == 0);
+}
+
 /* A journal name can resolve to an unwritten FIFO. A read-only open with
  * no O_NONBLOCK blocks before the type check. Bound this regression so
  * unattended make check cannot hang forever on the old implementation. */
@@ -237,6 +280,7 @@ int main(void)
     test_atomic(dirfd);
     test_log(dirfd);
     test_new_log_exclusive(dirfd);
+    test_open_writer_lock(dirfd);
     test_nonregular_log_paths(dirfd);
     test_recover_writer_guard(dirfd);
     assert(close(dirfd) == 0);

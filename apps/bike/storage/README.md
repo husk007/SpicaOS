@@ -91,3 +91,24 @@ tested with GCC, Clang, ASan, UBSan and Clang analyzer; this repository's
 new test case and full `make check` were **not executed** because a complete
 private checkout remained unreachable from the execution container.
 Physical microSD durability is still MANUAL.
+
+## Lock-before-scan for generic SRL1 writer reopen (WP-1-02)
+
+Both `spica_store_log_open` and `spica_store_log_open_existing` now
+acquire a nonblocking, cooperative exclusive `flock` **before** scanning
+journal records. The lock stays on the exact opened descriptor until
+`spica_store_log_close`. Another cooperating writer gets `BUSY`, not a
+potentially misleading checksum/torn-tail diagnosis from a moving source.
+A nonregular FIFO/device is rejected before attempting to lock it.
+The GPX resume owner preserves its single-use rule for lock contention even
+though the conflict is now reported from the storage opener; its later
+same-fd `flock` remains an idempotent defensive check.
+
+The added storage regression checks two competing writer APIs, clean reopen
+after close, and a competing open while a locked journal has a torn tail.
+Only a separate, small host POSIX `flock` contract fixture ran in this
+runner (GCC/Clang strict C99, Clang ASan/UBSan and static analysis: PASS).
+These checks do **not** establish a pass for the changed in-repository
+storage and GPX-resume test binaries, full `make check`, ARM cross-build,
+or physical GT-I5700/microSD durability. Locks remain advisory and cannot
+serialize deliberately uncooperative writers.
