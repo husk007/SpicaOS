@@ -144,6 +144,16 @@ spica_record_result_t spica_record_fix(spica_recorder_t *recorder,
         recorder->codec = candidate; /* Pause must break the next segment. */
         return ok(code);
     }
+    /* An accepted point may be pending while subsequent good fixes are
+     * throttled by GPX sampling. A filtered fix still gives us a clock tick:
+     * checkpoint at the deadline without appending or advancing the codec.
+     * A failed sync remains terminal, exactly as for an accepted point. */
+    if (code == SPICA_ERR_AGAIN && recording &&
+        recorder->pending_checkpoint &&
+        now_ms - recorder->last_checkpoint_ms >= recorder->checkpoint_interval_ms) {
+        r = spica_record_checkpoint(recorder, now_ms);
+        if (r.code != SPICA_OK) return r;
+    }
     if (code != SPICA_OK) return ok(code);
     r = append_xml(recorder, "G1P:", xml, len);
     if (r.code != SPICA_OK) return r; /* No advancement on failed append. */
