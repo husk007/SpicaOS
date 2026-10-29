@@ -16,6 +16,11 @@ printf 'status fixture\n' > "$REPO/docs/STATUS.md"
 cat > "$REPO/.gitignore" <<'IGNORE'
 out/
 IGNORE
+# A source-controlled attribute can activate a hostile HOST-GLOBAL Git filter.
+# The offline checker must never execute that filter during its synthetic init.
+cat > "$REPO/.gitattributes" <<'ATTR'
+AGENTS.md filter=spica_probe
+ATTR
 cat > "$REPO/Makefile" <<'MAKE_ROOT'
 .PHONY: check
 check:
@@ -60,6 +65,34 @@ grep -q 'linked simulation invoked' "$PASS_DIR"/evidence/*/RECORD_INTEGRATION.lo
 [[ ! "$(grep '^LOCAL_SNAPSHOT_COMMIT=' "$PASS_DIR/bundle.env" | cut -d= -f2)" == "$SHA" ]]
 [[ "$(stat -c '%a' "$PASS_DIR")" == 700 ]]
 [[ "$(stat -c '%a' "$PASS_DIR/bundle.env")" == 600 ]]
+
+# Host-global Git clean filters and Git init templates may contain executable
+# commands. A verified archive's .gitattributes must not activate either.
+mkdir -p "$TMP/evil-git-template/hooks"
+cat > "$TMP/evil-git-template/hooks/post-commit" <<'HOSTILE_HOOK'
+#!/bin/sh
+: > "$SPICA_TEMPLATE_MARKER"
+HOSTILE_HOOK
+chmod +x "$TMP/evil-git-template/hooks/post-commit"
+printf '[filter "spica_probe"]\n\tclean = tee %s/filter-ran\n[init]\n\ttemplateDir = %s/evil-git-template\n' \
+  "$TMP" "$TMP" > "$TMP/hostile-gitconfig"
+GIT_CONFIG_GLOBAL="$TMP/hostile-gitconfig" GIT_CONFIG_NOSYSTEM=1 \
+  SPICA_TEMPLATE_MARKER="$TMP/template-hook-ran" \
+  bash "$RUNNER" "$BUNDLE" "$TMP/results" > "$TMP/hostile-global.log"
+HOSTILE_RUN="$(sed -n 's/^WP-1-02 offline host suite PASS: //p' "$TMP/hostile-global.log")"
+[[ -d "$HOSTILE_RUN" ]]
+grep -qx 'OVERALL=PASS' "$HOSTILE_RUN/bundle.env"
+grep -q 'POSTCHECK=PASS' "$HOSTILE_RUN"/evidence/*/result.env
+[[ ! -e "$TMP/filter-ran" && ! -e "$TMP/template-hook-ran" ]]
+# Git's command-line environment can supply filters independently of the
+# normal global config file. The verifier must strip these parameters too.
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=filter.spica_probe.clean \
+  GIT_CONFIG_VALUE_0="tee $TMP/env-filter-ran" \
+  bash "$RUNNER" "$BUNDLE" "$TMP/results" > "$TMP/hostile-env.log"
+ENV_RUN="$(sed -n 's/^WP-1-02 offline host suite PASS: //p' "$TMP/hostile-env.log")"
+[[ -d "$ENV_RUN" ]]
+grep -qx 'OVERALL=PASS' "$ENV_RUN/bundle.env"
+[[ ! -e "$TMP/env-filter-ran" ]]
 
 if SIMULATE_FAIL_INTEGRATION=1 bash "$RUNNER" "$BUNDLE" "$TMP/results" > "$TMP/fail.log" 2>&1; then
   printf 'Expected simulated integration failure to propagate.\n' >&2

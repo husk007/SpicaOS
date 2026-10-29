@@ -102,10 +102,21 @@ done
 # Git archive deliberately excludes .git. Rehydrate a local, network-free Git
 # snapshot so the existing host verifier can fingerprint staged/worktree bytes.
 # This synthetic commit is NOT the original commit ID recorded in the bundle.
-git -C "$ROOT" init -q
-git -C "$ROOT" add -f -A -- .
+#
+# The archive can contain .gitattributes. If host Git configuration is inherited,
+# git add/status can execute globally configured external clean filters; git init
+# can also install active hooks from init.templateDir. Treat archive content as
+# untrusted even after checksum verification. Keep this isolation in the process
+# environment so the nested host verifier uses the same safe Git configuration.
+unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_TEMPLATE_DIR
+export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+EMPTY_GIT_TEMPLATE="$RUN/empty-git-template"
+mkdir -p "$EMPTY_GIT_TEMPLATE"
+git -C "$ROOT" init -q --template="$EMPTY_GIT_TEMPLATE"
+git -C "$ROOT" -c core.hooksPath=/dev/null add -f -A -- .
 git -C "$ROOT" -c user.name=SpicaOfflineVerifier \
   -c user.email=spica-offline@invalid.local -c commit.gpgsign=false \
+  -c core.hooksPath=/dev/null \
   commit -qm "Offline source snapshot of $ARCHIVED_COMMIT"
 LOCAL_COMMIT="$(git -C "$ROOT" rev-parse HEAD)"
 {

@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Offline synthetic Git isolation (2026-10-29): the transferred source
+archive may contain `.gitattributes` that invokes an external clean filter
+from host-global Git configuration during `git add` or `git status`.
+Host `init.templateDir` can also install executable commit hooks. The
+offline verifier now strips inherited global/system and command-injected Git
+configuration, uses a private empty template and disables hooks while
+rehydrating its synthetic Git snapshot. This isolation is retained by the
+nested source-fingerprint verifier. Added a handoff fixture with hostile
+global filter, template hook and command-injected filter.
+Actually executed: a real local Git two-path reproduction showed both an
+external filter and template hook executing with the old Git invocation,
+and neither executing under the hardened invocation (PASS).
+The new full in-repository handoff fixture, linked recorder tests and root
+`make check` were NOT RUN: complete private checkout remains unavailable to
+this isolated host (GitHub DNS/network). Cross-build NOT RUN, Actions skipped
+(quota), physical GT-I5700/microSD power-loss and install/recovery MANUAL.
+WP-1-02 remains PARTIAL; next: complete-source linked host checks and fixes.
+
 Generic recovery stale-offset guard (2026-10-29):
 `spica_store_log_recover` now clears a supplied `good_end` before validating
 its directory/name, matching the fail-closed scan contract. A stale positive
