@@ -183,7 +183,7 @@ also flushes them when the interval elapses, without appending another point
 or advancing the codec's accepted GPS anchor. A filtered fix still returns
 `SPICA_ERR_AGAIN` after a successful checkpoint; a failed checkpoint returns
 `SPICA_ERR_IO` and latches the recorder failure. Checkpoint work is not
-repeated when no records are pending. Call `spica_record_checkpoint`
+repeated when no records are pending. The same deadline also checkpoints pending accepted points when a newer **invalid** in-recording GPS fix arrives: no invalid point is appended, the last accepted GPS timestamp is preserved, and the function still returns `SPICA_ERR_INVALID` if sync succeeds. A checkpoint failure takes precedence as terminal `SPICA_ERR_IO`. Clock rollback is rejected before any checkpoint, non-recording calls do not use this path, and GPS silence without callbacks still requires explicit sync. Call `spica_record_checkpoint`
 explicitly on pause/suspend or before anticipated power loss; recording gaps
 with no incoming fixes still do not trigger a background fsync.
 

@@ -156,6 +156,8 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+Invalid in-recording GPS fixes are also a chance to checkpoint earlier accepted G1P journal records once the durability deadline passes. A rejected fix is never logged or counted as a new point; successful sync retains the INVALID result, and a failed sync reports terminal IO. This host-only policy does not add a background timer or guarantee electrical power-loss durability on microSD.
+
 Out-of-order pause/no-recording GPX events are rejected before they can
 mark a segment boundary when their monotonic time precedes the latest
 accepted trackpoint (even if it is later than the last file checkpoint).

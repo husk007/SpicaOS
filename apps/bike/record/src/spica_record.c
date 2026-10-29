@@ -148,11 +148,12 @@ spica_record_result_t spica_record_fix(spica_recorder_t *recorder,
         recorder->codec = candidate; /* Pause must break the next segment. */
         return ok(code);
     }
-    /* An accepted point may be pending while subsequent good fixes are
-     * throttled by GPX sampling. A filtered fix still gives us a clock tick:
-     * checkpoint at the deadline without appending or advancing the codec.
-     * A failed sync remains terminal, exactly as for an accepted point. */
-    if (code == SPICA_ERR_AGAIN && recording &&
+    /* Even if GPS is filtered or invalid, its current clock tick can flush
+     * previously accepted journal records at the durability deadline. No
+     * rejected point is appended or used to advance the GPX codec anchor.
+     * A failed sync must override AGAIN/INVALID with terminal IO. */
+    if (recording &&
+        (code == SPICA_ERR_AGAIN || code == SPICA_ERR_INVALID) &&
         recorder->pending_checkpoint &&
         now_ms - recorder->last_checkpoint_ms >= recorder->checkpoint_interval_ms) {
         r = spica_record_checkpoint(recorder, now_ms);
