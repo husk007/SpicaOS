@@ -95,7 +95,13 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
         return store_error(busy());
 
     s = spica_store_log_open_existing(&log, dirfd, journal_name);
-    if (s.code != SPICA_STORE_OK) return store_error(s);
+    if (s.code != SPICA_STORE_OK) {
+        /* The storage opener now locks before scanning. A BUSY rejection
+         * still consumes this recorder, as the former post-open flock did.
+         * Other pre-acquisition failures remain retryable after inspection. */
+        if (s.code == SPICA_STORE_BUSY) recorder->used = true;
+        return store_error(s);
+    }
     /* Acquisition consumes this instance even if the advisory lock,
      * second probe, or initial checkpoint fails. A retry must explicitly
      * reinitialize a new recorder after inspecting the journal. */

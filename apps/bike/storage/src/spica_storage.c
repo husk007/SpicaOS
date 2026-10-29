@@ -270,7 +270,17 @@ static spica_store_status_t log_open_mode(spica_store_log_t *log, int dirfd,
     fd = openat(dirfd, name, O_RDWR | O_NOFOLLOW | O_NONBLOCK |
                 O_CLOEXEC | (create ? O_CREAT : 0), 0600);
     if (fd < 0) return spica_store_from_errno(errno);
-    r = scan_fd(fd, &end, &count);
+    /* A checksum scan must not race a cooperating append writer. Acquire
+     * the nonblocking exclusive lock on THIS open descriptor before scan,
+     * and retain it until log_close. Reject special files before flock. */
+    r = regular_fd(fd);
+    if (r.code == SPICA_STORE_OK && flock(fd, LOCK_EX | LOCK_NB) < 0) {
+        int err = errno;
+        r = (err == EWOULDBLOCK || err == EAGAIN) ?
+            result(SPICA_STORE_BUSY, err) : spica_store_from_errno(err);
+    }
+    if (r.code == SPICA_STORE_OK)
+        r = scan_fd(fd, &end, &count);
     if (r.code == SPICA_STORE_OK && lseek(fd, 0, SEEK_END) < 0)
         r = spica_store_from_errno(errno);
     if (r.code != SPICA_STORE_OK) {

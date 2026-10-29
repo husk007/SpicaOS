@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Generic SRL1 writer lock-before-scan (2026-10-29):
+`spica_store_log_open` and `spica_store_log_open_existing` now obtain a
+nonblocking exclusive advisory lock on the opened regular-file fd before
+checksum scanning. Contending cooperating writers receive BUSY, including
+when the current writer has an incomplete tail; lock remains until close.
+The GPX resume owner preserves its single-use-on-lock-conflict policy.
+Two storage host regressions (clean and torn active journal) are checked in.
+An independent POSIX locking fixture passed strict GCC, Clang, Clang ASan,
+Clang UBSan and Clang static analysis; this is NOT a linked in-repository
+test. The new storage/record test binaries, full make check and ARM build
+were NOT RUN (private checkout inaccessible to container). GitHub Actions
+skipped due to quota; GT-I5700/microSD/power-loss/install evidence MANUAL.
+WP-1-02 remains PARTIAL; next: run the linked tests on trusted sources.
+
 Offline source-archive explicit-root guard (2026-10-29): the bounded
 host validator now rejects valid gzip/TAR containers lacking the explicit
 `SpicaOS/` directory entry, including empty archives and child-only trees.
