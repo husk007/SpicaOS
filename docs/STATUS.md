@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 record Makefile runtime fail-fast regression (2026-10-29):
+The existing record Makefile fixture now checks test-binary runtime failure
+propagation and clean-up, in addition to compiler failures. Nine deterministic
+mock cases exercise both test and integration targets, including first,
+middle and last test failures, success, and partial compiler outputs.
+Actually executed: Bash syntax check PASS; 9/9 mock scenarios PASS against
+a local representative Makefile reproducing the GitHub target recipes
+(2 integration binaries, 23 test binaries, fail-fast and cleanup traps).
+The exact repository Makefile was reviewed statically via GitHub.
+The updated checked-in fixture against the exact repository Makefile,
+actual linked C modules, full make check, and ARM cross-build were NOT RUN:
+the private checkout is still unavailable to the local execution host.
+No GitHub Actions were requested (exhausted quota); physical GT-I5700,
+microSD sudden-power-loss and install/recovery evidence stays MANUAL.
+WP-1-02 remains PARTIAL. Next: full trusted-source host tests and repair.
+
 WP-1-02 storage Makefile fail-fast regression (2026-10-29):
 The storage `make test` target now stops at the first compiler or test
 failure and removes test binaries even if compilation fails after creating
