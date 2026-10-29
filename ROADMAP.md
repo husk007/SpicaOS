@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Storage host-test result integrity (2026-10-29): the Gate 0B
+storage `make test` target now builds and executes both test binaries in
+one fail-fast shell with EXIT cleanup. Previously a failed first binary
+could be masked by the passing second binary; an earlier compiler failure
+could leave partial generated binaries. Five deterministic mock-compiler
+and mock-test scenarios on the exact changed Makefile passed locally:
+success, first/second compilation failure and first/second test failure.
+The unchanged baseline reproduced a false-positive exit and leaked output.
+The new regression is wired into root `make check`, but complete-source
+storage/GPX/SpicaBike C tests and ARM cross-build were NOT RUN because the
+private checkout is unreachable from the isolated host. GitHub Actions
+skipped (quota); physical GT-I5700, microSD power-loss, install/recovery
+remain MANUAL. WP-1-02 stays PARTIAL; next: run/fix linked real-source
+host suites from an accessible full checkout.
+
 Generic SRL1 writer-name identity subpackage (2026-10-29): writable
 journal reopen now verifies its opened single-link inode matches the
 caller-relative filename before and after the locked checksum scan. A

@@ -29,6 +29,7 @@ make -C "$ROOT/apps/bike/gps" test
 make -C "$ROOT/apps/bike/input" test
 make -C "$ROOT/apps/bike/render" test
 make -C "$ROOT/apps/bike/dashboard" test
+bash "$ROOT/tests/test_storage_make_cleanup.sh"
 make -C "$ROOT/apps/bike/storage" test
 make -C "$ROOT/apps/bike/power" test
 make -C "$ROOT/apps/bike/ride" test
