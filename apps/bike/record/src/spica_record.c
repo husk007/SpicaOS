@@ -135,8 +135,12 @@ spica_record_result_t spica_record_fix(spica_recorder_t *recorder,
     char xml[SPICA_STORE_MAX_RECORD];
     size_t len;
     if (!recorder || !recorder->open || recorder->finished ||
-        recorder->failed || now_ms < recorder->last_checkpoint_ms)
+        recorder->failed || now_ms < recorder->last_checkpoint_ms ||
+        (recorder->codec.have_point &&
+         now_ms < recorder->codec.last_monotonic_ms))
         return ok(SPICA_ERR_INVALID);
+    /* A stale pause/no-recording call must not set segment_break: that
+     * would split the next accepted GPX point without a valid pause. */
     candidate = recorder->codec;
     code = spica_gpx_encode(&candidate, fix, recording, now_ms,
                             xml, sizeof(xml), &len);

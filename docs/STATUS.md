@@ -39,6 +39,19 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 stale non-recording clock guard (2026-10-29):
+A pause call with a timestamp older than the latest accepted GPX point
+but newer than the last durability checkpoint could previously split a
+future GPX segment despite the out-of-order call. Recorder now refuses it
+with INVALID without mutating codec state. A real-source test checks the
+rejection, point/segment continuity and subsequent valid pause: CHECKED IN,
+NOT RUN on the unavailable complete private checkout. Independent minimal
+C99 predicate model passed 5 cases on GCC/Clang, Clang ASan/UBSan and
+Clang static analysis; no in-repo binary was executed. Full `make check`,
+linked GPX/storage/SpicaBike integration, and ARM cross-build NOT RUN.
+Actions skipped (quota); physical GT-I5700, microSD power loss and
+install/recovery remain MANUAL. WP-1-02 PARTIAL; next: linked host tests.
+
 WP-1-02 filtered-fix durability checkpoint (2026-10-29):
 A previously accepted GPX point may remain journal-pending while later valid
 GPS fixes are omitted by the GPX sampling interval. Such in-recording filtered
