@@ -216,6 +216,18 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Generic SRL1 writer-name identity subpackage (2026-10-29): writable
+journal reopen now verifies its opened single-link inode matches the
+caller-relative filename before and after the locked checksum scan. A
+hardlink alias or name swapped mid-read is rejected instead of exposing a
+writer for an unexpected inode. The storage package adds a deterministic
+GNU/Linux wrapped-read swap fixture and hardlink cases. This run performed
+a GitHub-source and diff review only: the checked-in fixture, full host
+integration, make check and ARM cross-build are NOT RUN because a complete
+private checkout is unavailable in the isolated container (github.com
+DNS). GitHub Actions omitted (quota); physical GT-I5700/microSD and
+install/recovery evidence remains MANUAL. WP-1-02 stays PARTIAL.
+
 Generic SRL1 writer lock-before-scan (2026-10-29):
 `spica_store_log_open` and `spica_store_log_open_existing` now obtain a
 nonblocking exclusive advisory lock on the opened regular-file fd before
