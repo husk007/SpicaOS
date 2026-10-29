@@ -14,6 +14,8 @@ The single-writer, allocation-free journal uses versioned records: `SRL1` magic,
 
 `spica_store_log_scan` provides the last verified byte offset and record count. `spica_store_log_open` refuses damaged journals. Explicit `spica_store_log_recover` truncates **only an incomplete final record** and syncs the result; magic/checksum corruption is reported as `CORRUPT` and is not silently discarded. Multiple concurrent writers are not supported.
 
+A `scan` result is trusted only if the read-only descriptor closed without an error. A close error after either a clean scan or a verified `TORN_TAIL` prefix returns the mapped storage error and clears the reported prefix/count; explicit generic recovery must not truncate a journal after this uncertain prescan. The host-only GNU ld `--wrap=close` regression covers the clean and torn cases, recovery refusal, and a later un-faulted scan. This is a fault-injected host contract, **not** GT-I5700/microSD durability evidence.
+
 ## Removable-storage error contract
 
 Status values preserve `sys_errno`. `ENOSPC`/`EDQUOT` map to `NO_SPACE`; `EROFS`/`EACCES`/`EPERM` to `READ_ONLY`; `ENODEV`/`ENXIO`/`ENOMEDIUM`/`ESTALE` to `UNAVAILABLE`; `ENOENT` to `MISSING`. Others remain `IO`. Hot unplug can also surface as generic `EIO` or `ENOENT`, and even successful fsync may not prove a microSD card honors cache flushes.
