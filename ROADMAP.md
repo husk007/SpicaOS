@@ -224,12 +224,11 @@ and clears `good_end`, instead of returning the old file's valid offset.
 The deterministic GNU --wrap=close storage-suite test swaps two valid
 journals exactly on prescan close, verifies refusal/no mutation, then
 checks stable recovery of the replacement. Baseline real source reproduced
-the failure. Modified real source plus the checked-in regression passed
-GCC/Clang strict C99 execution, Clang ASan, UBSan and static analysis
-on a locally reconstructed subset with GitHub blob-matched baseline.
-This is actual storage-module test evidence, not full storage-package
-`make test` or root `make check`. Complete record/GPX/ride integration
-and ARM cross-build NOT RUN (private full checkout unavailable over DNS).
+the failure. All six complete storage-package files matched their GitHub
+branch blob SHAs. The real three-binary storage `make test` passed GCC 14,
+Clang 17, Clang ASan and Clang UBSan; Clang static analysis of changed
+source/fixture passed. Root `make check`, full record/GPX/ride integration
+and ARM cross-build NOT RUN (private complete checkout unavailable over DNS).
 GitHub Actions skipped (exhausted quota); GT-I5700/microSD power loss,
 install/recovery remain MANUAL. WP-1-02 stays PARTIAL; next: full linked
 host verification and repair of any regressions.
