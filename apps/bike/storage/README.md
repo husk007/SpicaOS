@@ -24,11 +24,14 @@ returns `BUSY` with `good_end=0` instead of exposing the old journal's
 verified extent as evidence for the replacement. The deterministic
 GNU/Linux close-wrapper regression swaps two *valid* journals at precisely
 that boundary and checks both are preserved; normal stable clean recovery
-continues to work. The modified real storage source and in-repository
-fault fixture passed strict GCC/Clang C99 builds and executions, Clang
-ASan, UBSan and static analysis on an exact-source local package subset.
-This is host evidence only: full root `make check`, linked GPX/record/ride
-integration, ARM build and physical microSD durability remain unverified.
+continues to work. The complete six-file storage package was reconstructed from exact
+GitHub branch blob SHAs; its three real linked binaries passed
+`make -C apps/bike/storage test` with GCC 14, Clang 17, Clang ASan
+and Clang UBSan. Clang static analysis of the modified source and
+fault-injection fixture also passed; the original source reproduced the
+stale-extent failure. This is host evidence only: root `make check`,
+linked GPX/record/ride integration, ARM build and physical microSD
+durability remain unverified.
 This last check does not provide an adversarial directory-entry lock.
 
 ## Removable-storage error contract
