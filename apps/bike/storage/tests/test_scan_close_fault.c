@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -15,12 +16,24 @@ static unsigned close_faults;
 static unsigned close_fault_skip;
 static int fsync_fault_fd = -1;
 static unsigned fsync_faults;
+static int clean_swap_dirfd = -1;
+static unsigned clean_swap_on_close;
 
 int __real_close(int fd);
 
 int __wrap_close(int fd)
 {
     int result = __real_close(fd);
+    /* Swap two valid journals exactly when the read-only recovery scan
+     * closes its descriptor, before the public recovery function returns. */
+    if (result == 0 && clean_swap_on_close) {
+        clean_swap_on_close = 0u;
+        assert(clean_swap_dirfd >= 0);
+        assert(renameat(clean_swap_dirfd, "ride.srl",
+                        clean_swap_dirfd, "original.srl") == 0);
+        assert(renameat(clean_swap_dirfd, "replacement.srl",
+                        clean_swap_dirfd, "ride.srl") == 0);
+    }
     if (close_faults > 0u && result == 0) {
         if (close_fault_skip > 0u) {
             --close_fault_skip; /* Skip the read-only recovery prescan close. */
@@ -116,7 +129,7 @@ int main(void)
     int dirfd, fd;
     spica_store_log_t log = {-1, -1, false};
     spica_store_status_t result;
-    uint64_t good_end = 0u, known_end;
+    uint64_t good_end = 0u, known_end, replacement_end;
     size_t count = 0u;
     off_t torn_size;
     static const unsigned char payload[] = {0x47, 0x31, 0x48, 0x3a, 0x78};
@@ -203,6 +216,42 @@ int main(void)
     assert(result.code == SPICA_STORE_OK && good_end == known_end);
 
     test_checkpoint_faults(dirfd);
+
+    /* Clean generic recovery previously reported the verified extent of
+     * the original journal even when its NAME changed during the scan.
+     * The new named journal is independently valid, but its byte extent
+     * has never been verified by that recovery operation. */
+    assert(spica_store_log_create_new(&log, dirfd, "replacement.srl").code ==
+           SPICA_STORE_OK);
+    assert(spica_store_log_append(&log, "alternate-payload",
+                                  sizeof("alternate-payload") - 1u).code ==
+           SPICA_STORE_OK);
+    assert(spica_store_log_checkpoint(&log).code == SPICA_STORE_OK);
+    assert(spica_store_log_close(&log).code == SPICA_STORE_OK);
+    result = spica_store_log_scan(dirfd, "replacement.srl", &replacement_end,
+                                  &count);
+    assert(result.code == SPICA_STORE_OK &&
+           replacement_end != known_end && count == 1u);
+
+    clean_swap_dirfd = dirfd;
+    clean_swap_on_close = 1u;
+    good_end = 88u;
+    result = spica_store_log_recover(dirfd, "ride.srl", &good_end);
+    assert(result.code == SPICA_STORE_BUSY && good_end == 0u);
+    assert(clean_swap_on_close == 0u);
+
+    /* Refusal does not modify either valid journal. Later, stable recovery
+     * of the new name reports the new extent, not the old one. */
+    result = spica_store_log_scan(dirfd, "original.srl", &good_end, &count);
+    assert(result.code == SPICA_STORE_OK &&
+           good_end == known_end && count == 1u);
+    result = spica_store_log_scan(dirfd, "ride.srl", &good_end, &count);
+    assert(result.code == SPICA_STORE_OK &&
+           good_end == replacement_end && count == 1u);
+    good_end = 0u;
+    result = spica_store_log_recover(dirfd, "ride.srl", &good_end);
+    assert(result.code == SPICA_STORE_OK && good_end == replacement_end);
+    assert(unlinkat(dirfd, "original.srl", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
     assert(close(dirfd) == 0);
     assert(rmdir(folder) == 0);
