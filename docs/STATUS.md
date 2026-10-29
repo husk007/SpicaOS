@@ -85,15 +85,15 @@ journals and subsequent successful stable recovery.
 
 **Executed:** unmodified original, SHA-matched GitHub storage C source in
 a deterministic local GNU-linker test failed the new assertion as expected
-(previously returned OK with a stale positive offset). Corrected source
-and the *real checked-in storage fault-test implementation* compiled and
-executed successfully using GCC and Clang strict C99; Clang ASan, UBSan
-and static analyzer PASS. The modified C source and fixture were verified
-from the GitHub branch blobs. This is actual module-plus-fixture host
-evidence, not a complete package or repository checkout.
+(previously returned OK with a stale positive offset). The complete actual
+storage package (six GitHub branch blob-SHA-matched C/header/test/Makefile
+files) ran its three real linked binaries through `make test`: GCC 14 PASS,
+Clang 17 PASS, Clang ASan PASS, Clang UBSan PASS. Static Clang analysis of
+the modified storage source and regression fixture PASS. This is full
+storage-package host evidence, NOT record/GPX/ride integration evidence.
 
-**Not executed:** complete three-binary storage `make test`, combined
-GPX/record/ride/SpicaBike integration, root `make check`, ARM cross-build,
+**Not executed:** combined GPX/record/ride/SpicaBike integration,
+root `make check`, ARM cross-build,
 or physical GT-I5700/microSD power-loss and installation/recovery tests.
 The execution host cannot resolve github.com to obtain the full private
 checkout; GitHub Actions intentionally omitted due to exhausted quota.
