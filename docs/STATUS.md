@@ -39,6 +39,21 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 storage scan output evidence guard (2026-10-29):
+The generic SRL1 read-only scan now resets both supplied output counters
+before checking the directory/name or opening the journal. Missing, invalid,
+symlink and FIFO cases cannot return stale positive offsets from an earlier
+scan; a started TORN_TAIL scan may still return its verified prefix, never
+implicit recovery consent. The original full storage C/header files were
+reconstructed with GitHub-blob SHA matches. A standalone real-module host
+test reproduced the baseline stale-output failure, then passed the modified
+full C implementation on GCC/Clang strict C99, Clang ASan, Clang UBSan and
+Clang static analyzer. The expanded in-repository test, full `make check`,
+linked GPX/SpicaBike suite and ARM cross-build were NOT RUN because this
+container cannot fetch the full private checkout. GitHub Actions skipped
+(quota), with all GT-I5700/microSD power-loss and install/recovery work
+MANUAL. WP-1-02 stays PARTIAL; next execute complete-source linked suites.
+
 WP-1-02 storage checkpoint fault containment (2026-10-29):
 A file fsync or directory fsync failure now poisons the generic SRL1
 writer for the remainder of that open descriptor's lifetime. Follow-up
