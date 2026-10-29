@@ -263,6 +263,86 @@ static void test_reject_inconsistent_idle_journal(void)
     assert(close(dirfd) == 0 && rmdir(folder) == 0);
 }
 
+/* GPX throttling is not a reason to leave earlier appended journal records
+ * pending indefinitely. A filtered in-recording fix may advance the durability
+ * checkpoint without appending a G1P point or changing the accepted anchor. */
+static void test_filtered_fix_checkpoint_deadline(void)
+{
+    char folder[] = "/tmp/spica-filtered-checkpoint-XXXXXX";
+    int dirfd = temp_dir(folder);
+    spica_recorder_t recorder;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+
+    config.min_sample_ms = 10000u; /* Longer than the durability deadline. */
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "filtered.srl",
+                              &config, 2000u, 0u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, true, 1000u).code == SPICA_OK);
+    assert(recorder.pending_checkpoint && recorder.last_checkpoint_ms == 0u);
+    assert(scan_count(dirfd, "filtered.srl") == 2u);
+
+    fix.utc_ms += 1000;
+    assert(spica_record_fix(&recorder, &fix, true, 3000u).code ==
+           SPICA_ERR_AGAIN);
+    assert(!recorder.pending_checkpoint && recorder.last_checkpoint_ms == 3000u);
+    assert(recorder.codec.points == 1u && recorder.codec.segments == 1u);
+    assert(recorder.codec.last_monotonic_ms == 1000u);
+    assert(scan_count(dirfd, "filtered.srl") == 2u);
+    fix.utc_ms += 1000;
+    assert(spica_record_fix(&recorder, &fix, true, 4000u).code ==
+           SPICA_ERR_AGAIN);
+    assert(recorder.last_checkpoint_ms == 3000u);
+    assert(scan_count(dirfd, "filtered.srl") == 2u);
+
+    fix.utc_ms = UTC_0 + 12000;
+    assert(spica_record_fix(&recorder, &fix, true, 12000u).code == SPICA_OK);
+    assert(recorder.codec.points == 2u && recorder.codec.segments == 2u);
+    assert(scan_count(dirfd, "filtered.srl") == 3u);
+    assert(spica_record_finish(&recorder, 13000u).code == SPICA_OK);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    assert(scan_count(dirfd, "filtered.srl") == 4u);
+    assert(unlinkat(dirfd, "filtered.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(folder) == 0);
+}
+
+/* A filtered-fix checkpoint failure must be reported as IO and latch the
+ * recorder, rather than quietly returning AGAIN as if nothing happened. */
+static void test_filtered_fix_checkpoint_failure(void)
+{
+    char folder[] = "/tmp/spica-filtered-fault-XXXXXX";
+    int dirfd = temp_dir(folder);
+    spica_recorder_t recorder;
+    spica_record_result_t result;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+
+    config.min_sample_ms = 10000u;
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "fault.srl",
+                              &config, 2000u, 0u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, true, 1000u).code == SPICA_OK);
+    assert(recorder.pending_checkpoint);
+    /* Inject a parent-directory fsync fault without touching phone storage. */
+    assert(close(dirfd) == 0);
+    fix.utc_ms += 1000;
+    result = spica_record_fix(&recorder, &fix, true, 3000u);
+    assert(result.code == SPICA_ERR_IO);
+    assert(result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(recorder.failed && recorder.pending_checkpoint);
+    assert(recorder.codec.points == 1u);
+    assert(spica_record_fix(&recorder, &fix, true, 4000u).code ==
+           SPICA_ERR_INVALID);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    dirfd = open(folder, O_RDONLY | O_DIRECTORY);
+    assert(dirfd >= 0);
+    assert(scan_count(dirfd, "fault.srl") == 2u);
+    assert(unlinkat(dirfd, "fault.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(folder) == 0);
+}
+
 static void emit_fixture(const char *directory)
 {
     int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -299,6 +379,8 @@ int main(int argc, char **argv)
     test_control_clock_rollback_after_point();
     test_fresh_journal_stays_locked();
     test_reject_inconsistent_idle_journal();
+    test_filtered_fix_checkpoint_deadline();
+    test_filtered_fix_checkpoint_failure();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
 }

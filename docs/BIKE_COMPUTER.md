@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+WP-1-02 host recorder now checkpoints pending GPX journal bytes when an
+in-recording GPS fix is filtered by the GPX sampling interval and the durability
+deadline has elapsed. The filtered fix remains excluded from the GPX track;
+a failed file/directory fsync latches the recorder error instead of returning
+a harmless AGAIN. No background polling or verified microSD durability is
+implied. Deterministic real-module regression cases were added but await
+complete-checkout execution; only an isolated host-policy model ran.
+
 C GPX and ride-summary no-clobber publication now validates link counts
 across both directory synchronization boundaries: two links while its
 pending name exists, and one after removing that name. A competing extra
