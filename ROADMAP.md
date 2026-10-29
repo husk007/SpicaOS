@@ -1902,6 +1902,23 @@ WP-1-02 remains PARTIAL; next: full real-source `make test`/
 
 ### 🟡 WP-1-03 — 320x480 ride data pages
 
+Low-battery readability and refresh (2026-10-29): the existing host
+RGB565 ride dashboard displays an explicit LOW BAT label at a normalized
+battery reading of 15% or lower when not charging, in regular and sunlight
+layouts. Crossing this warning state forces an immediate page refresh
+rather than waiting for the 500 ms telemetry throttle; percent-only
+updates without a warning transition stay rate-limited. Renderer and
+presenter regressions are checked into the existing package test suite.
+A separate isolated six-case C99 warning predicate passed GCC/Clang strict,
+Clang ASan/UBSan, and static analysis, but the actual project fixtures,
+linked package tests, root make check and ARM build were NOT RUN (complete
+private checkout inaccessible to the execution host). Actions deliberately
+skipped (quota); phone battery/display tests remain MANUAL. WP-1-03
+PARTIAL; next verify the dashboard on complete linked sources and attach
+its read-only presenter to the owning simulated ride UI. WP-1-02 remains
+PARTIAL, with full-source linked-test verification blocked by host DNS;
+no physical GPX durability is claimed.
+
 Host logical-key page/refresh presenter (2026-10-26): allocation-free
 `spica_dashboard_loop` now bridges the existing read-only recorder snapshot
 and RGB565 dashboard renderer to a caller-owned display.present service.

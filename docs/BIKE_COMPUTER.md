@@ -377,6 +377,16 @@ This preserves Spica as the display/logger while delegating modern radio compati
 
 ## Power
 
+The initial 320x480 ride pages include a readable LOW BAT warning when
+a supplied, normalized battery percentage is 15% or lower and the
+charger is not reported active. The warning appears or clears immediately
+on a threshold/charging transition; other percentage updates use the
+normal bounded page-refresh cadence. Unavailable or stale battery values
+are shown as unknown, not inferred as low battery. The label is present
+in the high-contrast sunlight layout as text (not color alone). This
+is host/UI policy only: GT-I5700 battery status bindings and physical
+display tests require actual device evidence.
+
 The original battery is small by modern navigation standards and will likely have aged significantly.
 
 Power strategy:

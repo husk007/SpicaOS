@@ -39,6 +39,24 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-03 host dashboard low-battery warning (2026-10-29):
+the 320x480 ride data renderer now labels a fresh, normalized battery
+reading of 15% or less as LOW BAT (with visible text in sunlight mode),
+unless charging is reported. Its caller-owned, hardware-neutral page
+presenter bypasses the normal 500 ms telemetry throttle when the low
+warning appears or clears; ordinary percent-only changes remain throttled.
+Deterministic dashboard renderer and presenter regressions are checked into
+the existing package test target, but those in-repository binaries and
+root make check were NOT RUN on a complete checkout (private GitHub clone
+remains blocked by host DNS). A separate six-case isolated C99 policy
+reproducer passed GCC, Clang, Clang ASan, Clang UBSan and Clang static
+analysis; this is NOT linked SpicaOS host-test evidence. GitHub Actions
+not run (quota); ARM cross-build and physical GT-I5700 display/battery
+verification NOT RUN/MANUAL. WP-1-03 remains PARTIAL; integration with
+the owning runtime/UI loop and full-checkout tests remain. Earlier WP-1-02
+is still PARTIAL because its full linked verification cannot run without
+a complete checkout; its manual microSD/physical checks remain distinct.
+
 WP-1-02 stale non-recording clock guard (2026-10-29):
 A pause call with a timestamp older than the latest accepted GPX point
 but newer than the last durability checkpoint could previously split a

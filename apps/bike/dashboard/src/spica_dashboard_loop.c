@@ -77,6 +77,16 @@ static bool same_data(const spica_dashboard_data_t *a,
            a->moving_ms == b->moving_ms;
 }
 
+/* Warn immediately when the normalized battery crosses the low threshold.
+ * Charging suppresses the warning; a missing/stale percentage never triggers
+ * it. Normal percentage updates still obey the telemetry throttle. */
+static bool low_battery_warning(const spica_dashboard_data_t *data)
+{
+    return data->battery_percent_available &&
+           data->battery_percent <= SPICA_DASHBOARD_LOW_BATTERY_PERCENT &&
+           !data->charging;
+}
+
 /* A safety/availability indicator must not wait for the telemetry throttle. */
 static bool urgent_change(const spica_dashboard_data_t *a,
                           const spica_dashboard_data_t *b)
@@ -87,7 +97,8 @@ static bool urgent_change(const spica_dashboard_data_t *a,
            a->gps_stale != b->gps_stale ||
            a->battery_percent_available != b->battery_percent_available ||
            a->charging != b->charging ||
-           a->full_trip_metrics != b->full_trip_metrics;
+           a->full_trip_metrics != b->full_trip_metrics ||
+           low_battery_warning(a) != low_battery_warning(b);
 }
 
 static spica_dashboard_config_t page_config(const spica_dashboard_loop_t *loop)

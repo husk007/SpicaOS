@@ -144,6 +144,42 @@ static void verify_frames(spica_dashboard_loop_t *l,
            == SPICA_ERR_AGAIN);
 }
 
+static void low_battery_warning_refresh(spica_record_runtime_t *runtime,
+                                         spica_canvas_t *canvas,
+                                         spica_display_service_t *display)
+{
+    spica_dashboard_loop_t loop;
+    unsigned before;
+    spica_dashboard_loop_init(&loop);
+    sample.battery_percent_available = true;
+    sample.battery_percent = 16u;
+    sample.charging = false;
+    assert(spica_dashboard_loop_step(&loop, runtime, NULL, canvas, display,
+                                     2000u) == SPICA_OK);
+    before = presented;
+    sample.battery_percent = 15u;
+    assert(spica_dashboard_loop_step(&loop, runtime, NULL, canvas, display,
+                                     2001u) == SPICA_OK);
+    assert(presented == before + 1u); /* Threshold is urgent. */
+    before = presented;
+    sample.battery_percent = 14u;
+    assert(spica_dashboard_loop_step(&loop, runtime, NULL, canvas, display,
+                                     2002u) == SPICA_ERR_AGAIN);
+    assert(presented == before); /* Ordinary percentage change throttled. */
+    assert(spica_dashboard_loop_step(&loop, runtime, NULL, canvas, display,
+                                     2501u) == SPICA_OK);
+    sample.charging = true;
+    before = presented;
+    assert(spica_dashboard_loop_step(&loop, runtime, NULL, canvas, display,
+                                     2502u) == SPICA_OK);
+    assert(presented == before + 1u); /* Warning clears immediately. */
+    sample.charging = false;
+    before = presented;
+    assert(spica_dashboard_loop_step(&loop, runtime, NULL, canvas, display,
+                                     2503u) == SPICA_OK);
+    assert(presented == before + 1u); /* Warning returns immediately. */
+}
+
 static void failure_matrix(spica_record_runtime_t *runtime,
                             spica_canvas_t *canvas,
                             spica_display_service_t *display)
@@ -210,6 +246,7 @@ int main(void)
                                      &display, 1000u) == SPICA_ERR_INVALID);
     spica_dashboard_loop_init(&loop);
     verify_frames(&loop, &runtime, &canvas, &display);
+    low_battery_warning_refresh(&runtime, &canvas, &display);
     failure_matrix(&runtime, &canvas, &display);
     assert(snapshots >= 12u);
     puts("Spica dashboard logical pages and refresh presenter: PASS");

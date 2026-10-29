@@ -68,6 +68,17 @@ int main(void)
     assert(has("18.0") && has("12.3") && has("1:01"));
     assert(has("TRIP KM") && has("TRIP METRICS") && has("BAT 75%"));
     assert(rects >= 5u);
+    /* The low-battery threshold must be readable in monochrome as text. */
+    reset();
+    s.battery_percent = SPICA_DASHBOARD_LOW_BATTERY_PERCENT;
+    assert(spica_dashboard_render(&canvas, &s, &cfg));
+    assert(has("LOW BAT 15%") && !has("BAT 15%"));
+    reset();
+    s.charging = true;
+    assert(spica_dashboard_render(&canvas, &s, &cfg));
+    assert(has("BAT 15%") && has("CHG") && !has("LOW BAT 15%"));
+    s.charging = false;
+    s.battery_percent = 75u;
     reset();
     s.gps_stale = true;
     s.battery_percent = 250;
