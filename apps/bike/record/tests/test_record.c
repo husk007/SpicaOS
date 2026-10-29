@@ -343,6 +343,50 @@ static void test_filtered_fix_checkpoint_failure(void)
     assert(rmdir(folder) == 0);
 }
 
+/* A non-recording fix is a GPX segment boundary, but only if its clock is
+ * current. An out-of-order pause between the last checkpoint and a newer
+ * accepted point must not change the in-memory segment state or journal. */
+static void test_stale_nonrecording_clock_does_not_split(void)
+{
+    char folder[] = "/tmp/spica-stale-pause-XXXXXX";
+    int dirfd = temp_dir(folder);
+    spica_recorder_t recorder;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "pause.srl",
+                              &config, 10000u, 1000u).code == SPICA_OK);
+    assert(spica_record_fix(&recorder, &fix, true, 4000u).code == SPICA_OK);
+    assert(recorder.pending_checkpoint && recorder.last_checkpoint_ms == 1000u);
+    assert(!recorder.codec.segment_break && recorder.codec.points == 1u);
+    assert(spica_record_fix(&recorder, NULL, false, 2000u).code ==
+           SPICA_ERR_INVALID);
+    assert(!recorder.codec.segment_break && recorder.codec.points == 1u);
+    assert(recorder.codec.last_monotonic_ms == 4000u);
+    assert(recorder.pending_checkpoint && recorder.last_checkpoint_ms == 1000u);
+    assert(scan_count(dirfd, "pause.srl") == 2u);
+
+    fix.utc_ms += 1000;
+    fix.latitude_deg += 0.00002;
+    assert(spica_record_fix(&recorder, &fix, true, 5000u).code == SPICA_OK);
+    assert(recorder.codec.points == 2u && recorder.codec.segments == 1u);
+    /* A real, forward-clock pause must still split the next valid point. */
+    assert(spica_record_fix(&recorder, NULL, false, 5500u).code ==
+           SPICA_ERR_AGAIN);
+    assert(recorder.codec.segment_break);
+    fix.utc_ms += 1000;
+    fix.latitude_deg += 0.00002;
+    assert(spica_record_fix(&recorder, &fix, true, 6000u).code == SPICA_OK);
+    assert(recorder.codec.points == 3u && recorder.codec.segments == 2u);
+    assert(spica_record_finish(&recorder, 7000u).code == SPICA_OK);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    assert(scan_count(dirfd, "pause.srl") == 5u);
+    assert(unlinkat(dirfd, "pause.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(folder) == 0);
+}
+
 static void emit_fixture(const char *directory)
 {
     int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -381,6 +425,7 @@ int main(int argc, char **argv)
     test_reject_inconsistent_idle_journal();
     test_filtered_fix_checkpoint_deadline();
     test_filtered_fix_checkpoint_failure();
+    test_stale_nonrecording_clock_does_not_split();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
 }

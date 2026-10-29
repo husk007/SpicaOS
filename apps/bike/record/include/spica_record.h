@@ -37,7 +37,10 @@ spica_record_result_t spica_record_begin(spica_recorder_t *recorder, int dirfd,
                                          uint32_t checkpoint_interval_ms,
                                          uint64_t now_ms);
 
-/* Recording-state fixes are encoded and appended. AGAIN is a filtered fix,
+/* Recording-state fixes are encoded and appended. A non-recording call marks
+ * a segment break only if its monotonic timestamp is not older than the last
+ * accepted point. Older calls are INVALID and leave recorder state unchanged.
+ * AGAIN is a filtered fix,
  * with no journal mutation. Accepted points are NOT guaranteed durable until
  * an automatic or explicit checkpoint succeeds. The caller must supply fixes
  * already processed by the ride state machine. */

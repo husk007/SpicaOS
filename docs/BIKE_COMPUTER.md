@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+Out-of-order pause/no-recording GPX events are rejected before they can
+mark a segment boundary when their monotonic time precedes the latest
+accepted trackpoint (even if it is later than the last file checkpoint).
+Only a current pause is allowed to split the next track segment. This is
+host-side recorder policy, not proof of physical GT-I5700 timing; the
+checked-in full recorder regression awaits a complete-source test run.
+
 WP-1-02 host recorder now checkpoints pending GPX journal bytes when an
 in-recording GPS fix is filtered by the GPX sampling interval and the durability
 deadline has elapsed. The filtered fix remains excluded from the GPX track;

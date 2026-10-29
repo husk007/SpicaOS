@@ -216,6 +216,20 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Stale non-recording clock guard (2026-10-29): A pause/non-recording
+GPX call whose monotonic timestamp lies after the last checkpoint but before
+the last accepted point previously returned AGAIN and set segment_break,
+creating a spurious segment on the next point. The recorder now rejects
+this with INVALID before copying/altering codec state; a same-time or newer
+pause retains its original behavior. A real-source regression was added to
+`test_record.c` (NOT RUN on a complete checkout). A separate five-case
+minimal C99 predicate reproduction passed GCC, Clang, Clang ASan/UBSan and
+Clang static analysis; this is an isolated model, NOT linked GPX/storage
+integration evidence. Full make check and ARM cross-build remain NOT RUN
+(private repository not reachable from container); Actions skipped (quota),
+GT-I5700/microSD power-loss and installation/recovery remain MANUAL.
+WP-1-02 stays PARTIAL; next: complete-source host linked tests.
+
 Filtered-fix pending-checkpoint policy (2026-10-29): the C recorder now uses
 an in-recording GPS fix filtered by GPX sampling as a chance to checkpoint
 earlier unsynced G1P journal records when the interval is due. No filtered
