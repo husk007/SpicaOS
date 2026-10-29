@@ -216,6 +216,24 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Clean SRL1 recovery path identity (2026-10-29):
+Generic `spica_store_log_recover` now checks that a clean read-only
+checksum scan still belongs to the same named single-link inode and size
+initially inspected. A concurrent journal-name replacement returns BUSY
+and clears `good_end`, instead of returning the old file's valid offset.
+The deterministic GNU --wrap=close storage-suite test swaps two valid
+journals exactly on prescan close, verifies refusal/no mutation, then
+checks stable recovery of the replacement. Baseline real source reproduced
+the failure. Modified real source plus the checked-in regression passed
+GCC/Clang strict C99 execution, Clang ASan, UBSan and static analysis
+on a locally reconstructed subset with GitHub blob-matched baseline.
+This is actual storage-module test evidence, not full storage-package
+`make test` or root `make check`. Complete record/GPX/ride integration
+and ARM cross-build NOT RUN (private full checkout unavailable over DNS).
+GitHub Actions skipped (exhausted quota); GT-I5700/microSD power loss,
+install/recovery remain MANUAL. WP-1-02 stays PARTIAL; next: full linked
+host verification and repair of any regressions.
+
 SRL1 post-truncation close durability (2026-10-29):
 If generic explicit torn-tail recovery finishes truncation and file/directory
 fsync but the writable descriptor close reports EIO, recovery now returns
