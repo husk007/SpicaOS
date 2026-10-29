@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Filtered-fix pending-checkpoint policy (2026-10-29): the C recorder now uses
+an in-recording GPS fix filtered by GPX sampling as a chance to checkpoint
+earlier unsynced G1P journal records when the interval is due. No filtered
+point is appended; no accepted-point clock is advanced; no repeated fsync
+occurs without pending records. Checkpoint faults propagate IO and latch
+FAILED. Two deterministic real-source recorder regressions were committed,
+but **NOT RUN** against the complete checkout (GitHub DNS unavailable to
+the container). An isolated five-check C99 policy model PASS under GCC,
+Clang sanitizer and static checks; it does **not** prove linked-module
+integration. Full `make check`, linked recorder/storage/SpicaBike tests,
+ARM cross-build NOT RUN; Actions skipped (exhausted quota). GT-I5700,
+microSD power-loss and recovery/installation remain MANUAL.
+WP-1-02 stays PARTIAL; next agent scope is complete-source linked integration
+and repair of any regressions.
+
 GPX codec alias-safe in-place reset (2026-10-29): `spica_gpx_init()` now
 snapshots an already validated configuration before clearing the writer, so
 calling it with `&writer->config` retains the sampling/gap/speed limits
