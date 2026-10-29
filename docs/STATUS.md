@@ -39,6 +39,19 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 generic recovery invalid-input output guard (2026-10-29):
+The generic SRL1 recovery function now zeroes supplied `good_end` before
+rejecting invalid directory/name arguments, avoiding stale positive recovery
+offsets. The in-repository storage fixture checks invalid directory,
+unsafe name, NULL name, missing file and NULL output. **Actual execution:**
+isolated four-case C99 entry-control model PASS with GCC, Clang, Clang
+ASan/UBSan and Clang static analysis; the old entry order failed as expected.
+The changed real storage C and its in-repository test were NOT compiled
+or executed together (unavailable full checkout). Root `make check`, linked
+record/GPX/SpicaBike suites, ARM cross-build and physical GT-I5700/microSD
+power-loss remain NOT RUN/MANUAL as applicable. Actions skipped (quota).
+WP-1-02 stays PARTIAL; next: full trusted-source integration and fixes.
+
 WP-1-02 storage scan output evidence guard (2026-10-29):
 The generic SRL1 read-only scan now resets both supplied output counters
 before checking the directory/name or opening the journal. Missing, invalid,
