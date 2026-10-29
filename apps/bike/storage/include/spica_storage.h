@@ -78,6 +78,8 @@ spica_store_status_t spica_store_log_close(spica_store_log_t *log);
 spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
                                           uint64_t *good_end, size_t *records);
 /* Explicitly truncate only a torn tail after at least one verified record.\n * Require a single-link regular inode, nonblocking exclusive advisory writer\n * lock and revalidation before mutation. BUSY means no truncation; failed\n * durability requires inspection. Not sufficient for GPX semantic repair. */
+/* When good_end is supplied, clear stale caller evidence even for invalid
+ * directory/name arguments. Only SPICA_STORE_OK reports an accepted extent. */
 spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
                                              uint64_t *good_end);
 
