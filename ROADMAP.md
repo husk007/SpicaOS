@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+GPX codec alias-safe in-place reset (2026-10-29): `spica_gpx_init()` now
+snapshots an already validated configuration before clearing the writer, so
+calling it with `&writer->config` retains the sampling/gap/speed limits
+instead of silently replacing them with zeros. A deterministic test first
+failed on the exact pre-fix GitHub blob and then passed on the fixed code.
+The real checked-in GPX codec suite passed GCC and Clang strict C99,
+Clang AddressSanitizer, UndefinedBehaviorSanitizer and Clang static analysis
+on a Git-blob-verified six-file host subset. This is GPX codec host evidence
+ONLY; full repository `make check`, linked recorder/storage integration and
+ARM cross-build remain NOT RUN (no private full checkout due to DNS).
+GitHub Actions intentionally not run (quota). Physical GT-I5700/microSD
+power-loss, installation and recovery evidence remains MANUAL.
+WP-1-02 remains PARTIAL; next agent scope: complete linked recorder suites.
+
+
 
 Verified linked recorder-probe host subpackage (2026-10-28):
 the *actual* GitHub-main `spica_record_probe.c` and

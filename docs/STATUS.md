@@ -39,6 +39,21 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 GPX codec alias-safe reinitialization (2026-10-29):
+`spica_gpx_init()` now copies the validated config before resetting
+the writer. In-place reset using `&writer->config` previously returned OK
+but zeroed its own sampling, gap and speed constraints. An added regression
+first failed on the pre-fix verified GitHub blob, then passed with the fix.
+The existing + new real GPX codec tests passed GCC/Clang strict C99 and
+separate Clang ASan/UBSan; Clang static analysis passed. Six fetched
+source/header/test/fixture/Makefile files matched their Git blob SHAs.
+Only this isolated real-source host package was tested: full `make check`,
+linked recorder/storage/SpicaBike suites and ARM cross-build NOT RUN due
+to the unavailable private checkout (container GitHub DNS). GitHub Actions
+skipped (quota); GT-I5700, microSD power-loss, install/recovery MANUAL.
+WP-1-02 remains PARTIAL; continue linked recorder host integration.
+
+
 
 WP-1-02 linked read-only GPX probe host verification (2026-10-28):
 six original source/header/test files from main
