@@ -39,6 +39,22 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 invalid GPS durability deadline (2026-10-29): the GPX journal writer
+can now checkpoint pending accepted G1P records when a newer in-recording GPS
+fix is rejected as INVALID and the configured deadline is due. It does not
+append the rejected point, move its accepted codec anchor, or checkpoint
+without pending data. A successful sync returns INVALID; a failed sync is
+terminal IO with latched failure. Two deterministic real-source recorder
+regressions (normal and directory-fsync fault) are checked in, but have NOT
+RUN against the full private checkout because GitHub DNS is unavailable to
+this container. An isolated six-case C99 predicate reproducer first failed
+with the prior guard, then passed GCC/Clang strict, Clang ASan/UBSan and Clang
+static analysis with the changed guard. This is **not** linked repository test
+evidence. Full `make check`, recorder/GPX/storage/SpicaBike integration and
+ARM cross-build NOT RUN; GitHub Actions intentionally skipped due to quota.
+GT-I5700, microSD power-loss and install/recovery evidence remain MANUAL.
+WP-1-02 stays PARTIAL; next execute and repair trusted full-source tests.
+
 WP-1-03 out-of-order dashboard input guard (2026-10-29):
 The 320x480 page presenter previously accepted delayed input events whose
 timestamp preceded a newer processed input. A stale release could rearm a
