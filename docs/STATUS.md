@@ -73,6 +73,33 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 clean recovery journal-name revalidation (2026-10-29):
+A clean SRL1 recovery prescan previously accepted the extent of the scanned
+file even when another valid journal replaced its pathname during the
+read-only descriptor close. `spica_store_log_recover` now rechecks the
+initial named single-link inode and size before returning OK; a changed
+name returns BUSY with `good_end=0`, leaving both journals untouched.
+The added GNU --wrap=close fixture atomically swaps two valid files at the
+prescan-close boundary and verifies refusal, independently readable intact
+journals and subsequent successful stable recovery.
+
+**Executed:** unmodified original, SHA-matched GitHub storage C source in
+a deterministic local GNU-linker test failed the new assertion as expected
+(previously returned OK with a stale positive offset). The complete actual
+storage package (six GitHub branch blob-SHA-matched C/header/test/Makefile
+files) ran its three real linked binaries through `make test`: GCC 14 PASS,
+Clang 17 PASS, Clang ASan PASS, Clang UBSan PASS. Static Clang analysis of
+the modified storage source and regression fixture PASS. This is full
+storage-package host evidence, NOT record/GPX/ride integration evidence.
+
+**Not executed:** combined GPX/record/ride/SpicaBike integration,
+root `make check`, ARM cross-build,
+or physical GT-I5700/microSD power-loss and installation/recovery tests.
+The execution host cannot resolve github.com to obtain the full private
+checkout; GitHub Actions intentionally omitted due to exhausted quota.
+Physical/destructive acceptance remains MANUAL. WP-1-02 remains PARTIAL,
+next: full trusted-source linked host test suite and regression repair.
+
 WP-1-02 invalid GPX output-length guard (2026-10-29):
 A failed GPX header/footer/point-encode call now clears caller-provided
 *written before validating the other arguments; the caller cannot mistake

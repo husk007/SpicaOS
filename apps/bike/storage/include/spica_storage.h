@@ -81,6 +81,8 @@ spica_store_status_t spica_store_log_scan(int dirfd, const char *name,
  * Require a single-link regular inode, nonblocking exclusive advisory writer
  * lock and revalidation before mutation. BUSY means no truncation; failed
  * durability requires inspection. Not sufficient for GPX semantic repair.
+ * A clean read-only prescan also rechecks the named single-link inode and
+ * size before returning an accepted extent: a changed name returns BUSY.
  * Once truncate succeeds, a later close error is DURABILITY_UNKNOWN. */
 /* When good_end is supplied, clear stale caller evidence even for invalid
  * directory/name arguments. Only SPICA_STORE_OK reports an accepted extent. */

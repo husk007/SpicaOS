@@ -16,6 +16,24 @@ The single-writer, allocation-free journal uses versioned records: `SRL1` magic,
 
 A `scan` result is trusted only if the read-only descriptor closed without an error. A close error after either a clean scan or a verified `TORN_TAIL` prefix returns the mapped storage error and clears the reported prefix/count; explicit generic recovery must not truncate a journal after this uncertain prescan. The host-only GNU ld `--wrap=close` regression covers the clean and torn cases, recovery refusal, and a later un-faulted scan. This is a fault-injected host contract, **not** GT-I5700/microSD durability evidence.
 
+A clean result from `spica_store_log_recover` is only accepted after
+rechecking that the caller-relative journal name still identifies the
+original single-link regular inode and unchanged file size. A concurrent
+rename between the initial lookup and the read-only checksum scan's close
+returns `BUSY` with `good_end=0` instead of exposing the old journal's
+verified extent as evidence for the replacement. The deterministic
+GNU/Linux close-wrapper regression swaps two *valid* journals at precisely
+that boundary and checks both are preserved; normal stable clean recovery
+continues to work. The complete six-file storage package was reconstructed from exact
+GitHub branch blob SHAs; its three real linked binaries passed
+`make -C apps/bike/storage test` with GCC 14, Clang 17, Clang ASan
+and Clang UBSan. Clang static analysis of the modified source and
+fault-injection fixture also passed; the original source reproduced the
+stale-extent failure. This is host evidence only: root `make check`,
+linked GPX/record/ride integration, ARM build and physical microSD
+durability remain unverified.
+This last check does not provide an adversarial directory-entry lock.
+
 ## Removable-storage error contract
 
 Status values preserve `sys_errno`. `ENOSPC`/`EDQUOT` map to `NO_SPACE`; `EROFS`/`EACCES`/`EPERM` to `READ_ONLY`; `ENODEV`/`ENXIO`/`ENOMEDIUM`/`ESTALE` to `UNAVAILABLE`; `ENOENT` to `MISSING`. Others remain `IO`. Hot unplug can also surface as generic `EIO` or `ENOENT`, and even successful fsync may not prove a microSD card honors cache flushes.
