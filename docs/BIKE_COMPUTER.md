@@ -632,3 +632,11 @@ The exact modified entrypoint C modules passed a six-case isolated host
 harness with mocked adapters under GCC/Clang, ASan, UBSan and static analysis.
 In-repository linked host suites, ARM cross-build and physical GT-I5700
 storage tests are still unverified; this is not device durability evidence.
+
+## GPX codec in-place reset (WP-1-02 partial, 2026-10-29)
+
+The host-testable GPX encoder permits reinitialization using its existing
+`writer->config` as the config argument. The validated configuration is
+copied before the writer is reset, preserving sampling interval, segment
+gap and maximum point-speed limits. This is a domain-layer contract;
+it does not prove durability on microSD or device-specific GPS behavior.

@@ -30,13 +30,17 @@ spica_gpx_config_t spica_gpx_default_config(void)
 spica_result_t spica_gpx_init(spica_gpx_writer_t *writer,
                               const spica_gpx_config_t *config)
 {
+    spica_gpx_config_t checked;
     if (!writer || !config || config->max_gap_ms == 0u ||
         !isfinite(config->max_step_speed_mps) ||
         config->max_step_speed_mps <= 0.0f ||
         config->max_step_speed_mps > 100.0f)
         return SPICA_ERR_INVALID;
+    /* The caller may reuse writer->config when resetting an existing writer.
+     * Snapshot it before clearing the writer, or the reset zeroes its input. */
+    checked = *config;
     memset(writer, 0, sizeof(*writer));
-    writer->config = *config;
+    writer->config = checked;
     return SPICA_OK;
 }
 

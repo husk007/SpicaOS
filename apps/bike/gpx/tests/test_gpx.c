@@ -167,8 +167,30 @@ static void test_post_2038_utc(void)
     assert(strstr(xml, "2040-01-01T00:00:00.001Z") != NULL);
 }
 
+static void test_config_alias_reinit(void)
+{
+    char xml[512];
+    size_t written;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, START_UTC);
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, &f, true, 1000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.have_point && w.points == 1u);
+    /* Reinitializing from our own stored configuration must not erase it. */
+    assert(spica_gpx_init(&w, &w.config) == SPICA_OK);
+    assert(w.config.min_sample_ms == cfg.min_sample_ms);
+    assert(w.config.max_gap_ms == cfg.max_gap_ms);
+    assert(w.config.max_step_speed_mps == cfg.max_step_speed_mps);
+    assert(!w.have_point && w.points == 0u && w.segments == 0u);
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+}
+
 int main(void)
 {
+    test_config_alias_reinit();
     test_basics();
     test_rejections_and_gaps();
     test_edge_cases();
