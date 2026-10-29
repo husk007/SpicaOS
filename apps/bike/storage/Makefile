@@ -9,9 +9,11 @@ NAME_SWAP_SOURCES := src/spica_storage.c tests/test_open_name_swap.c
 .PHONY: test clean
 
 test: clean
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(SOURCES) -o $(TEST_BIN)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(NAME_SWAP_SOURCES) -Wl,--wrap=read -o $(NAME_SWAP_BIN)
-	@trap 'rm -f $(TEST_BIN) $(NAME_SWAP_BIN)' EXIT; ./$(TEST_BIN); ./$(NAME_SWAP_BIN)
+	@set -eu; trap 'rm -f $(TEST_BIN) $(NAME_SWAP_BIN)' EXIT; \
+		$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(SOURCES) -o $(TEST_BIN); \
+		$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude $(NAME_SWAP_SOURCES) -Wl,--wrap=read -o $(NAME_SWAP_BIN); \
+		./$(TEST_BIN); \
+		./$(NAME_SWAP_BIN)
 
 clean:
 	rm -f $(TEST_BIN) $(NAME_SWAP_BIN)
