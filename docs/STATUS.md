@@ -73,6 +73,20 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 GPX stale pause guard (2026-10-29):
+A non-recording event older than the last accepted monotonic point no longer
+creates a phantom GPX segment. The prior implementation failed the new
+deterministic regression; unchanged same-clock pause semantics are covered.
+Executed: real linked GPX package on SHA-matched source/header/service-header/
+test/golden files: GCC 14 PASS, Clang 17 PASS, Clang ASan PASS, Clang UBSan
+PASS, Clang static analysis PASS. This is GPX-only host evidence, NOT
+GPX/record/storage/ride integration, root make check or ARM cross-build.
+The complete private checkout is inaccessible to host GitHub DNS, and Actions
+were intentionally not invoked (quota). GT-I5700/microSD physical durability,
+flash/install/recovery remain MANUAL. WP-1-02 stays PARTIAL; next full
+trusted-source linked tests and repairs.
+
+
 WP-1-02 clean recovery journal-name revalidation (2026-10-29):
 A clean SRL1 recovery prescan previously accepted the extent of the scanned
 file even when another valid journal replaced its pathname during the

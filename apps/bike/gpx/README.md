@@ -1,5 +1,22 @@
 # WP-1-02 — bounded GPX 1.1 codec (first subpackage)
 
+## Stale pause clock guard (2026-10-29)
+
+When a non-recording GPX event arrives with a monotonic timestamp older
+than the last accepted point, the codec returns INVALID instead of marking
+a new track segment. A pause at the same timestamp is still accepted.
+No output bytes, point counters or accepted anchors change on rejection.
+This complements the recorder-owner clock guard without requiring hardware.
+
+Actual GPX source/header, test source, services header and golden fixture
+were reconstructed with matching main Git blob IDs. The new regression failed
+against the previous codec. After the fix, the real linked GPX package
+suite passed on GCC 14, Clang 17, Clang ASan and Clang UBSan; Clang static
+analysis passed. Root make check, combined GPX/record/storage/ride integration
+and ARM cross-build were not run (private full checkout unavailable to host
+DNS). GitHub Actions omitted (quota); physical GT-I5700/microSD durability,
+installation and recovery remain MANUAL.
+
 ## GPS UTC gap segment boundary (2026-10-29)
 
 A GPX track segment now ends when the interval between successive accepted
