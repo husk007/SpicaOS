@@ -1902,6 +1902,20 @@ WP-1-02 remains PARTIAL; next: full real-source `make test`/
 
 ### 🟡 WP-1-03 — 320x480 ride data pages
 
+Out-of-order logical input guard (2026-10-29): the host-only page presenter
+now ignores a key event older than its last processed input timestamp,
+without clearing a held key or triggering a page change. Equal timestamps
+remain legal, and future-dated input still faults closed. A regression was
+added to the dashboard presenter fixture (NOT RUN on complete project
+sources). An isolated C99 reproduction of the presenter input/clock functions
+passed GCC, Clang, Clang ASan, Clang UBSan and Clang static analysis; restoring
+the previous input policy failed the stale-release assertion. Full package
+make test, root make check and ARM cross-build remain NOT RUN because the
+private checkout cannot be obtained by the test host (GitHub DNS). Actions
+skipped (quota); GT-I5700 display/key evidence is MANUAL. WP-1-03 remains
+PARTIAL: next complete-source linked dashboard checks and owning UI wiring.
+Earlier WP-1-02 stays PARTIAL awaiting its full-source linked suites.
+
 Low-battery readability and refresh (2026-10-29): the existing host
 RGB565 ride dashboard displays an explicit LOW BAT label at a normalized
 battery reading of 15% or lower when not charging, in regular and sunlight
