@@ -39,6 +39,23 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
+WP-1-02 offline verifier Git-configuration isolation (2026-10-29):
+A source archive may legitimately contain a tracked `.gitattributes`
+declaring a filter that runs a host-configured external command when the
+verifier reconstructs its synthetic Git checkout. A host init template
+can also plant a post-commit hook. The offline verifier now ignores
+global/system and command-injected Git configuration, chooses an empty
+private Git template and disables hooks for staging/commit; the nested
+host reporter inherits that isolated environment. The handoff fixture
+now asserts that hostile filter and hook markers never appear. **Actual
+execution:** standalone real-Git baseline reproduced both the filter
+and hook execution, then the hardened Git commands blocked both (PASS).
+The complete updated handoff fixture, linked recorder/GPX/storage/SpicaBike
+tests, root `make check` and ARM cross-build were NOT RUN (private full
+checkout cannot be fetched via GitHub DNS/network). Actions omitted
+(quota); GT-I5700, microSD power-loss and install/recovery stay MANUAL.
+WP-1-02 remains PARTIAL; next: execute trusted complete-source host suites.
+
 WP-1-02 generic recovery invalid-input output guard (2026-10-29):
 The generic SRL1 recovery function now zeroes supplied `good_end` before
 rejecting invalid directory/name arguments, avoiding stale positive recovery
