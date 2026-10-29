@@ -232,6 +232,42 @@ static void test_invalid_arguments_clear_written(void)
     assert(written > 0u && w.points == 1u);
 }
 
+/* GNSS UTC can jump forward even when the host monotonic clock does not.
+ * A missing UTC interval must not be drawn as a continuous track segment. */
+static void test_utc_gap_separates_track(void)
+{
+    char xml[512];
+    size_t written;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, START_UTC);
+
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, &f, true, 1000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 1u && w.segments == 1u);
+    f.latitude_deg += 0.00001;
+    f.utc_ms += (int64_t)cfg.max_gap_ms; /* Exactly the threshold: no split. */
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 2u && w.segments == 1u);
+    assert(strstr(xml, "</trkseg>") == NULL);
+
+    f.latitude_deg += 0.00001;
+    f.utc_ms += (int64_t)cfg.max_gap_ms + 1;
+    assert(spica_gpx_encode(&w, &f, true, 3000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 3u && w.segments == 2u);
+    assert(strncmp(xml, "</trkseg>\n<trkseg>\n", 19u) == 0);
+
+    f.latitude_deg += 0.00001;
+    f.utc_ms += 1000;
+    assert(spica_gpx_encode(&w, &f, true, 4000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 4u && w.segments == 2u);
+    assert(strstr(xml, "</trkseg>") == NULL);
+}
+
 int main(void)
 {
     test_config_alias_reinit();
@@ -241,6 +277,7 @@ int main(void)
     test_edge_cases();
     test_golden_document();
     test_post_2038_utc();
+    test_utc_gap_separates_track();
     puts("Spica GPX codec host tests: OK");
     return 0;
 }

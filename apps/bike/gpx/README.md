@@ -1,5 +1,25 @@
 # WP-1-02 — bounded GPX 1.1 codec (first subpackage)
 
+## GPS UTC gap segment boundary (2026-10-29)
+
+A GPX track segment now ends when the interval between successive accepted
+GPS UTC timestamps exceeds `max_gap_ms`, even if the host monotonic clock
+advanced by less than that threshold. Previously only the monotonic gap and
+an explicit pause caused segmentation, which could connect points across a
+missing GNSS time interval. UTC rollbacks remain invalid. At exactly the
+threshold no additional break is inserted; the next normally spaced point
+stays in its new segment.
+
+The real GPX codec, header, service header, package Makefile, existing test
+and golden fixture were reconstructed from exact GitHub blob matches.
+The existing package suite plus the new four-point boundary regression
+passed GCC 14, Clang 17, Clang AddressSanitizer and UndefinedBehaviorSanitizer;
+Clang static analysis also passed. The new regression failed against the
+previous codec as expected. This verifies the GPX package on a trusted
+reconstructed source subset, **not** the root `make check`, full linked
+GPX/record/storage/ride integration, ARM target or GT-I5700/microSD.
+
+
 ## Rejected GPX output-length contract (2026-10-29)
 
 Header, footer and point encoding now clear a non-NULL `*written` even

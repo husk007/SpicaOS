@@ -134,8 +134,12 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
         gap = now_ms - writer->last_monotonic_ms;
         if (gap < writer->config.min_sample_ms) return SPICA_ERR_AGAIN;
     }
+    /* GNSS UTC may skip an interval even while the host monotonic clock
+     * advances normally. Do not bridge that missing time in one track segment. */
     new_segment = writer->have_point &&
-                  (writer->segment_break || gap > writer->config.max_gap_ms);
+                  (writer->segment_break || gap > writer->config.max_gap_ms ||
+                   fix->utc_ms - writer->last_utc_ms >
+                       (int64_t)writer->config.max_gap_ms);
     if (writer->have_point && !new_segment &&
         distance_m(writer->last_latitude_deg, writer->last_longitude_deg,
                    fix->latitude_deg, fix->longitude_deg) >

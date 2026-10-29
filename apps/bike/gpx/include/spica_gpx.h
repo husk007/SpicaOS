@@ -10,7 +10,7 @@
 /* WP-1-02 codec: bounded, allocation-free GPX 1.1 output. No storage I/O. */
 typedef struct {
     uint32_t min_sample_ms;     /* Zero means no sampling throttle. */
-    uint32_t max_gap_ms;        /* A longer interval starts a new segment. */
+    uint32_t max_gap_ms;        /* Monotonic or GPS UTC gap starts a new segment. */
     float max_step_speed_mps;   /* Discard physically impossible jumps. */
 } spica_gpx_config_t;
 

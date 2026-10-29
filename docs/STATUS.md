@@ -30,6 +30,23 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 GPS UTC gap segment boundary (2026-10-29):
+The GPX writer now splits a track segment when accepted GPS UTC timestamps
+advance by more than `max_gap_ms`, even if the supplied monotonic ticks
+are evenly spaced. Before this change the deterministic four-point
+regression failed on the third point; after the change, the identical
+source-matched GPX package passed GCC 14, Clang 17, Clang ASan and Clang
+UBSan `make test`, plus Clang static analysis. The source, headers,
+Makefile, existing suite and golden fixture were reproduced locally with
+GitHub-matching blob identities. This is actual GPX package host-test
+evidence, not linked record/storage/ride integration. Root `make check`
+and ARM cross-build were NOT RUN because full private source checkout
+cannot resolve github.com from the local execution host. GitHub Actions
+skipped due to quota; physical GT-I5700, microSD power-loss and install/
+recovery remain MANUAL. WP-1-02 remains PARTIAL; next: full linked host
+integration when a complete trusted checkout becomes available.
+
+
 - Repository/static evidence: present for the checked-in bootstrap/configuration and toolchain policy.
 - Host build evidence: the WP-0B-01 service package compiles and its deterministic host test passes; a clean rootfs + kernel cross-build is still not recorded.
 - Physical GT-I5700 evidence: limited non-destructive USB evidence exists. Normal Android boot enumerated as Samsung `04e8:681c` with `ttyACM0`; Download Mode enumerated as `04e8:6601`. Heimdall detected the device but its PIT/protocol initialization failed with `Unexpected handshake response!`. No SpicaOS boot is claimed.
