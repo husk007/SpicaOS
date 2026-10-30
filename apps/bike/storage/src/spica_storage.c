@@ -381,7 +381,10 @@ spica_store_status_t spica_store_log_close(spica_store_log_t *log)
     log->fd = -1;
     log->dirfd = -1;
     log->failed = false;
-    return close(fd) < 0 ? spica_store_from_errno(errno) : result(SPICA_STORE_OK, 0);
+    /* close() may report delayed writeback failure even after a checkpoint.
+     * The fd has been consumed; never suggest a safe automatic retry. */
+    return close(fd) < 0 ? result(SPICA_STORE_DURABILITY_UNKNOWN, errno)
+                         : result(SPICA_STORE_OK, 0);
 }
 
 /* Recovery is the ONLY generic SRL1 operation that discards bytes.

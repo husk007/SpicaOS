@@ -123,6 +123,45 @@ static off_t file_size(int dirfd, const char *name)
     return st.st_size;
 }
 
+/* A journal owner cannot distinguish a delayed close writeback failure from
+ * a harmless close status. Even when close actually consumed the descriptor,
+ * report UNKNOWN, never suggest a blind retry. */
+static void test_writer_close_uncertainty(int dirfd)
+{
+    const char *names[2] = {"checkpoint-close.srl", "pending-close.srl"};
+    unsigned i;
+    for (i = 0u; i < 2u; ++i) {
+        spica_store_log_t log = {-1, -1, false};
+        spica_store_status_t status;
+        uint64_t end = 0u;
+        size_t count = 0u;
+        int owned_fd;
+
+        assert(spica_store_log_create_new(&log, dirfd, names[i]).code ==
+               SPICA_STORE_OK);
+        assert(spica_store_log_append(&log, "point", 5u).code ==
+               SPICA_STORE_OK);
+        if (i == 0u)
+            assert(spica_store_log_checkpoint(&log).code == SPICA_STORE_OK);
+        owned_fd = log.fd;
+        close_fault_skip = 0u;
+        close_faults = 1u;
+        status = spica_store_log_close(&log);
+        assert(status.code == SPICA_STORE_DURABILITY_UNKNOWN &&
+               status.sys_errno == EIO);
+        assert(close_faults == 0u && log.fd == -1 && log.dirfd == -1);
+        errno = 0;
+        assert(fcntl(owned_fd, F_GETFD) == -1 && errno == EBADF);
+        assert(spica_store_log_close(&log).code == SPICA_STORE_INVALID);
+
+        /* Inspection is possible, but a successful host scan cannot prove
+         * persisted microSD contents across a real power cut. */
+        status = spica_store_log_scan(dirfd, names[i], &end, &count);
+        assert(status.code == SPICA_STORE_OK && end > 0u && count == 1u);
+        assert(unlinkat(dirfd, names[i], 0) == 0);
+    }
+}
+
 int main(void)
 {
     char folder[] = "/tmp/spica-srl1-close-scan-XXXXXX";
@@ -216,6 +255,7 @@ int main(void)
     assert(result.code == SPICA_STORE_OK && good_end == known_end);
 
     test_checkpoint_faults(dirfd);
+    test_writer_close_uncertainty(dirfd);
 
     /* Clean generic recovery previously reported the verified extent of
      * the original journal even when its NAME changed during the scan.

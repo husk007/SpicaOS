@@ -479,6 +479,7 @@ static void test_close_failure_latches_recorder_fault(void)
     assert(close(recorder.journal.fd) == 0);
     result = spica_record_close(&recorder);
     assert(result.code == SPICA_ERR_IO);
+    assert(result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN);
     assert(result.storage.sys_errno == EBADF);
     assert(recorder.failed && !recorder.open);
     assert(recorder.journal.fd == -1 && recorder.journal.dirfd == -1);

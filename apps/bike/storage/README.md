@@ -34,6 +34,23 @@ linked GPX/record/ride integration, ARM build and physical microSD
 durability remain unverified.
 This last check does not provide an adversarial directory-entry lock.
 
+## Writable journal close uncertainty (WP-1-02; 2026-10-30)
+
+A failed close of an acquired SRL1 writable descriptor is reported as
+`DURABILITY_UNKNOWN`, not as an ordinary mapped IO outcome. Some filesystems
+report delayed writeback errors on close, so neither an earlier checkpoint
+nor a host-only readback proves the latest bytes are power-loss durable.
+The descriptor is consumed exactly once, including on error; callers must
+inspect the journal through a fresh read-only scan instead of retrying close.
+The recorder's existing close-fault latch preserves the same terminal policy.
+
+The GNU-linker `--wrap=close` host fixture now injects an EIO after real
+close for both a checkpointed journal and an uncheckpointed pending append.
+The in-repository fixture has not yet run against the full source checkout;
+an isolated two-case extracted C99/POSIX close-contract harness passed GCC,
+Clang, Clang ASan/UBSan and Clang static analysis. ARM cross-build and
+physical GT-I5700/microSD durability evidence remain unavailable/MANUAL.
+
 ## Removable-storage error contract
 
 Status values preserve `sys_errno`. `ENOSPC`/`EDQUOT` map to `NO_SPACE`; `EROFS`/`EACCES`/`EPERM` to `READ_ONLY`; `ENODEV`/`ENXIO`/`ENOMEDIUM`/`ESTALE` to `UNAVAILABLE`; `ENOENT` to `MISSING`. Others remain `IO`. Hot unplug can also surface as generic `EIO` or `ENOENT`, and even successful fsync may not prove a microSD card honors cache flushes.
