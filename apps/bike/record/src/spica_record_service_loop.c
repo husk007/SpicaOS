@@ -118,11 +118,20 @@ static spica_result_t accept_input(spica_record_service_loop_t *loop,
         event->monotonic_ms > now_ms)
         return SPICA_ERR_INVALID;
     action = (unsigned)event->action;
+    /* Preserve input-event order for each logical key. A late old release
+     * cannot clear a newer press or authorize abandoning ride evidence.
+     * The trusted service clock still timestamps any permitted write. */
+    if (loop->have_key_timestamp[action] &&
+        event->monotonic_ms < loop->last_key_timestamp_ms[action])
+        return SPICA_ERR_AGAIN;
+    loop->have_key_timestamp[action] = true;
+    loop->last_key_timestamp_ms[action] = event->monotonic_ms;
     if (!event->pressed) {
+        bool was_held = loop->key_held[action];
         loop->key_held[action] = false;
-        /* The core flow must witness a CONFIRM release after displaying
-         * the unfinished-ride warning, not just two pressed events. */
-        if (state == SPICA_RUNTIME_AWAITING_CHOICE &&
+        /* Only a release paired with an observed press may satisfy the
+         * warning; an unmatched release after restart is not consent. */
+        if (was_held && state == SPICA_RUNTIME_AWAITING_CHOICE &&
             event->action == SPICA_INPUT_CONFIRM &&
             loop->flow->confirm_abandon) {
             clocked_event = *event;

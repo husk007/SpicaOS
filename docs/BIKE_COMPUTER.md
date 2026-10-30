@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+In the service-backed startup flow, logical key presses and releases are
+ordered by their original monotonic event timestamps per key. A late older
+release cannot free a newer held key or count as the release required for
+two-step confirmation before leaving an unfinished ride. An unmatched
+release is never consent. Permitted actions still execute using the current
+validated service clock, not the queued key timestamp. This is a host
+input-safety contract, not verified GT-I5700 key behavior.
+
 An explicit timestamped pause establishes a cutoff even before the first
 recorded GPS point. Queued earlier/equal-time fixes after such a pause must
 not become the first track point; only a strictly later fix can start the
