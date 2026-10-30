@@ -30,6 +30,9 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 current-main SRL1 storage host package evidence (2026-10-30): The real, original six-file storage package at GitHub `main` `eccd8bde` was reconstructed using authenticated file API blobs with six Git SHA checks PASS. Its checked-in Makefile built and executed all **three** storage test binaries with GCC 14.2, Clang 17, Clang ASan and Clang UBSan — all **PASS**; Clang static analyzer PASS; close/fsync fault suite separately executed PASS. These are **host package tests**, not linked GPX/record/ride/SpicaBike tests. Repository `make check`, record integration, ARM cross-build and physical microSD/GT-I5700 remain NOT RUN / MANUAL. GitHub Actions skipped (quota). [Exact source hashes and commands](evidence/WP-1-02-storage-current-main-2026-10-30.md). WP-1-02 **PARTIAL**.
+
+
 WP-1-02 queued stale input release / unfinished-journal consent (2026-10-30):
 The host service-loop ignores logical key events older than the most recently
 accepted event for that key. An unmatched release cannot satisfy two-step
@@ -184,11 +187,11 @@ Do not infer a successful build or device boot from the existence of scripts/con
 
 ## Current agent-actionable focus
 
-**WP-1-02 (PARTIAL):** Prioritize **linked real-source host verification** of GPX, SRL1 storage, recorder, ride engine and simulated SpicaBike services. On an available complete checkout, run `make -C apps/bike/record integration`, `make -C apps/bike/record test` and `make check` (including the codec and storage suites); diagnose and correct failures before considering WP-1-02 DONE or moving to WP-1-03. Attempt `make doctor` and an ARM cross-build only in a suitable environment. Isolated models or individual package tests do **not** substitute for the missing linked-suite evidence.
+**WP-1-02 (PARTIAL):** The **original GPX package and original storage package** now have source-matched, locally executed host tests documented separately: [GPX evidence](evidence/WP-1-02-gpx-current-main-2026-10-30.md) and [storage evidence](evidence/WP-1-02-storage-current-main-2026-10-30.md). The missing agent-actionable acceptance is still **real linked record/ride/SpicaBike tests on trusted complete sources**: `make -C apps/bike/record test`, `make -C apps/bike/record integration` and repository `make check`. Diagnose and fix any regressions. Attempt `make doctor` and an ARM cross-build only when that environment is available. Do not treat isolated contracts, GPX-only or storage-only tests as evidence of linked behavior.
 
-The current execution container cannot fetch the full private checkout through GitHub DNS, so **no new C compilation, full-source integration, `make check` or ARM cross-build is claimed for this documentation-only archival change**. GitHub Actions remain uninvoked because capacity is exhausted. GT-I5700, microSD power-loss, and installation/recovery remain MANUAL.
+The current host cannot clone the private full repository due to GitHub DNS; it can retrieve individual blobs through the authenticated connector. This is a transient infrastructure limitation, **not** a reason to stop the runner or mark incomplete tests as passed. GitHub Actions remain intentionally uninvoked (quota). GT-I5700/microSD power-loss and install/recovery are **MANUAL**.
 
-Chronological evidence previously accumulated under this focus heading is retained verbatim in [the focus history](history/WP-1-02-agent-focus-through-2026-10-30.md). The detailed WP-1-02 status ledger is [archived separately](history/WP-1-02-status-through-2026-10-30.md).
+Chronological evidence previously accumulated under this focus heading remains in [the focus history](history/WP-1-02-agent-focus-through-2026-10-30.md). The detailed WP-1-02 status ledger is [archived separately](history/WP-1-02-status-through-2026-10-30.md).
 
 ## Current manual dependencies
 
