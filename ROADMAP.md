@@ -218,6 +218,13 @@ Scope:
 
 **Status: PARTIAL.** The repository contains a bounded C99 GPX codec, accepted-GPS/pause/UTC segment policy, versioned checksummed SRL1 ride journal, file/directory checkpoints, read-only semantic replay, explicit owner-approved clean continuation/torn-tail handling, no-clobber GPX publication, versioned ride summary, and host-side SpicaBike startup/record/service flow. Individual package tests and isolated regressions have been run in earlier work, but a recent all-source linked acceptance run has **not** been completed. An isolated model does not prove linked application behavior.
 
+**Latest focused change (2026-10-30):** A clean SRL1 recovery scan now
+rejects an observable in-place same-inode/same-size journal rewrite using
+mtime/ctime snapshots. A GNU/Linux read-wrapper regression is checked in;
+only an isolated POSIX metadata contract passed GCC, Clang, ASan, UBSan and
+static analysis. This is **not** evidence of executed in-repository storage
+or linked recorder/SpicaBike tests, so WP-1-02 remains PARTIAL.
+
 **Scope:**
 - record GPX track points only from accepted GPS fixes;
 - checkpoint pending writes periodically and on owner-controlled lifecycle events;
