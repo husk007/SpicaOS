@@ -30,6 +30,23 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 pause before first GPS point / test coherence (2026-10-30):
+Pre-first-fix GPX pause cutoff / stale fixture correction (2026-10-30):
+A timestamped non-recording event now saves its monotonic cutoff even when
+no GPX point exists. Queued fixes at/before that pause are INVALID, do not
+append SRL1 records, and cannot become the first post-pause track point.
+A legacy codec assertion that accepted a same-tick fix after a pause was
+inconsistent with the 2026-10-30 cutoff rule; it now rejects the same tick
+and accepts a strictly newer fix. GPX codec and recorder regressions were
+added. Actually executed: source-matched targeted C99 GPX harness (GCC,
+Clang, Clang ASan, Clang UBSan, Clang static analysis PASS); the pre-change
+real GPX source failed the first-point assertion. The newly checked-in
+GPX/record test binaries, linked GPX/storage/ride integration, root make
+check and ARM cross-build remain NOT RUN (full private checkout unavailable
+to host via github.com DNS); Actions intentionally skipped (quota).
+GT-I5700/microSD power-loss and installation/recovery remain MANUAL.
+WP-1-02 stays PARTIAL; next: run real linked host suites on full sources.
+
 WP-1-02 queued GPS fix after pause (2026-10-30):
 The GPX codec now retains the monotonic time of the latest accepted pause
 until a strictly later GPS point is recorded. Queued pre-pause GPS fixes,

@@ -156,6 +156,11 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+An explicit timestamped pause establishes a cutoff even before the first
+recorded GPS point. Queued earlier/equal-time fixes after such a pause must
+not become the first track point; only a strictly later fix can start the
+track. This is host GPX serialization policy, not evidence from GT-I5700.
+
 An accepted timestamped pause establishes a monotonic cutoff until the
 next GPX point. A buffered GPS fix delivered late with a timestamp at
 or before that pause is rejected without adding a journal record, moving

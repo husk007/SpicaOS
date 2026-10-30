@@ -1,5 +1,24 @@
 # WP-1-02 — bounded GPX 1.1 codec (first subpackage)
 
+## Pre-first-fix pause cutoff and regression consistency (2026-10-30)
+
+Timestamped pauses now establish a monotonic cutoff even when no GPX point
+has yet been recorded. A delayed fix at or before that pause cannot become
+the first point after recording resumes. Repeated older pause events do not
+roll back the cutoff. A previously stale codec test still expected a fix
+at exactly the pause timestamp to be accepted; it now checks the documented
+INVALID result and the next strictly later accepted fix.
+
+Verified against the exact baseline GPX implementation/header/service header
+(blob hashes matched GitHub) in a targeted real-source C99 harness: the
+pre-change implementation failed the pre-first-point test; the changed
+implementation passed GCC, Clang, Clang ASan, Clang UBSan and Clang static
+analysis. The expanded in-repository codec and recorder test binaries,
+combined GPX/storage/ride integration, root make check and ARM cross-build
+were NOT executed (complete private checkout unavailable to the host).
+GitHub Actions skipped due to exhausted quota. GT-I5700, microSD power-loss
+and installation/recovery evidence remain MANUAL.
+
 ## Stale pause clock guard (2026-10-29)
 
 When a non-recording GPX event arrives with a monotonic timestamp older

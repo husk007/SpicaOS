@@ -496,6 +496,34 @@ static void test_close_failure_latches_recorder_fault(void)
     assert(rmdir(folder) == 0);
 }
 
+/* A ride paused before its first fix must not append queued older samples. */
+static void test_pause_before_first_recorded_fix(void)
+{
+    char folder[] = "/tmp/spica-empty-pause-XXXXXX";
+    int dirfd = temp_dir(folder);
+    spica_recorder_t recorder;
+    spica_gpx_config_t config = spica_gpx_default_config();
+    spica_gps_fix_t fix = sample(UTC_0, 52.0);
+
+    spica_record_init(&recorder);
+    assert(spica_record_begin(&recorder, dirfd, "empty.srl",
+                              &config, 10000u, 1000u).code == SPICA_OK);
+    assert(scan_count(dirfd, "empty.srl") == 1u);
+    assert(spica_record_fix(&recorder, NULL, false, 3000u).code == SPICA_ERR_AGAIN);
+    assert(recorder.codec.have_pause && !recorder.codec.have_point);
+    assert(spica_record_fix(&recorder, &fix, true, 2000u).code == SPICA_ERR_INVALID);
+    assert(spica_record_fix(&recorder, &fix, true, 3000u).code == SPICA_ERR_INVALID);
+    assert(recorder.codec.points == 0u && scan_count(dirfd, "empty.srl") == 1u);
+    assert(spica_record_fix(&recorder, &fix, true, 4000u).code == SPICA_OK);
+    assert(recorder.codec.points == 1u && recorder.codec.segments == 1u);
+    assert(spica_record_finish(&recorder, 5000u).code == SPICA_OK);
+    assert(spica_record_close(&recorder).code == SPICA_OK);
+    assert(scan_count(dirfd, "empty.srl") == 3u);
+    assert(unlinkat(dirfd, "empty.srl", 0) == 0);
+    assert(close(dirfd) == 0);
+    assert(rmdir(folder) == 0);
+}
+
 static void emit_fixture(const char *directory)
 {
     int dirfd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -537,6 +565,7 @@ int main(int argc, char **argv)
     test_invalid_fix_checkpoint_deadline();
     test_invalid_fix_checkpoint_failure();
     test_stale_nonrecording_clock_does_not_split();
+    test_pause_before_first_recorded_fix();
     test_close_failure_latches_recorder_fault();
     puts("Spica GPX persistent journal writer host tests: OK");
     return 0;
