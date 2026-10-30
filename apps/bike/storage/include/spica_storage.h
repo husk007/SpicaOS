@@ -70,6 +70,9 @@ spica_store_status_t spica_store_log_open_existing(spica_store_log_t *log,
 spica_store_status_t spica_store_log_append(spica_store_log_t *log,
                                             const void *data, size_t len);
 spica_store_status_t spica_store_log_checkpoint(spica_store_log_t *log);
+/* Consumes the writable fd exactly once, even on close failure. A close
+ * error is DURABILITY_UNKNOWN: do not retry on the old descriptor; inspect
+ * the journal through a fresh read-only operation. */
 spica_store_status_t spica_store_log_close(spica_store_log_t *log);
 /* Analyze journal; outputs last verified byte offset and record count.
  * With both output pointers present, clear stale values before path validation
