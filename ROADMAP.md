@@ -247,9 +247,12 @@ post-link directory sync. It checks that publication returns
 DURABILITY_UNKNOWN without confirmed metadata and preserves pending GPX
 evidence when still linked. This specifically verifies the held-descriptor
 versus named-path comparison, rather than relying on appended bytes. The
-new repository cases have **NOT RUN** without a complete checkout; no
-additional integration, root `make check` or ARM evidence is claimed.
-WP-1-02 stays PARTIAL; physical durability remains MANUAL.
+new repository cases have **NOT RUN** without a complete checkout.
+Only an extracted source-inode swap helper (not the in-repository publisher)
+was compiled and executed successfully with GCC, Clang, Clang ASan/UBSan
+and Clang static analysis. This does **not** prove the regression's linked
+GPX behavior. Integration, root `make check` and ARM evidence remain
+unverified. WP-1-02 stays PARTIAL; physical durability remains MANUAL.
 
 **Scope:**
 - record GPX track points only from accepted GPS fixes;

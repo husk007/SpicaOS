@@ -52,9 +52,13 @@ publisher must not certify this changed inode: both cases require
 DURABILITY_UNKNOWN, cleared publication metadata and the correct staging
 evidence. The committed regression cases have **NOT RUN** on the complete
 repository because the local execution container cannot fetch the private
-checkout. No new host-test, integration, root `make check`, cross-build or
-device PASS is claimed; GitHub Actions skipped (quota), microSD/power-loss
-and install/recovery still MANUAL. WP-1-02 remains PARTIAL.
+checkout. An extracted source-inode replacement helper was compiled and
+executed separately: GCC, Clang, Clang AddressSanitizer, Clang
+UndefinedBehaviorSanitizer and Clang static analysis **PASS**. This was
+**not** the original publisher fixture or linked integration; root `make
+check`, cross-build and device tests remain unverified. GitHub Actions
+skipped (quota), microSD/power-loss and install/recovery still MANUAL.
+WP-1-02 remains PARTIAL.
 
 ## Evidence currently available
 
