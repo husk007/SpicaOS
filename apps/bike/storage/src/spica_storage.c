@@ -397,7 +397,13 @@ static bool same_recover_file(const struct stat *a, const struct stat *b)
     return S_ISREG(a->st_mode) && S_ISREG(b->st_mode) &&
            a->st_nlink == 1 && b->st_nlink == 1 &&
            a->st_size >= 0 && a->st_size == b->st_size &&
-           a->st_dev == b->st_dev && a->st_ino == b->st_ino;
+           a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
+           /* A clean scan is evidence about the inspected bytes, not just
+            * the pathname/length. Reject same-inode rewrites during replay. */
+           a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+           a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+           a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+           a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
 }
 
 spica_store_status_t spica_store_log_recover(int dirfd, const char *name,
