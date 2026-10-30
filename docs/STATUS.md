@@ -1,6 +1,6 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-29
+Last updated: 2026-10-30
 
 ## Project state
 
@@ -37,7 +37,7 @@ that advances only 100 ms cannot justify a 22 m movement merely because the
 host clock advanced one second. A genuine >max_gap_ms break in either clock
 still starts a new segment and is not interpreted as connected motion.
 A deterministic in-repository codec regression was added but NOT RUN in the
-complete checkout. An isolated C99/POSIX movement-policy reproducer
+complete checkout. An isolated C99 movement-policy reproducer
 demonstrated the predecessor failure and passed four cases with GCC, Clang,
 Clang ASan, Clang UBSan and Clang static analysis. This is not actual
 linked SpicaBike/GPX/storage/ride or ARM cross-build evidence. Full make check
