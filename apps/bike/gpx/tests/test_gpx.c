@@ -316,6 +316,48 @@ static void test_stale_pause_does_not_split_track(void)
     assert(w.segments == 2u && strstr(xml, "</trkseg>\n<trkseg>\n") == xml);
 }
 
+/* A later UTC fix can cover less time than the host monotonic clock.
+ * Use the tighter interval to reject a physically impossible connected
+ * displacement, without moving the accepted point or segment anchor. */
+static void test_utc_compressed_motion_rejected(void)
+{
+    char xml[512];
+    size_t written;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, START_UTC);
+
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, &f, true, 1000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+
+    /* 22 m in 100 ms GNSS time exceeds the 40 m/s plausibility cap.
+     * The older monotonic-only check would incorrectly allow it. */
+    f.latitude_deg += 0.0002;
+    f.utc_ms += 100;
+    written = 777u;
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml,
+                            sizeof(xml), &written) == SPICA_ERR_AGAIN);
+    assert(written == 0u && w.points == 1u && w.segments == 1u);
+    assert(w.last_monotonic_ms == 1000u && w.last_utc_ms == START_UTC);
+    assert(w.last_latitude_deg == 52.0 && !w.segment_break);
+
+    /* A consistent 1 s GNSS interval allows the same 22 m movement. */
+    f.utc_ms = START_UTC + 1000;
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 2u && w.segments == 1u);
+    assert(strstr(xml, "</trkseg>") == NULL);
+
+    /* A large UTC gap is already a new segment, not a connected jump. */
+    f.latitude_deg = 52.1;
+    f.utc_ms += (int64_t)cfg.max_gap_ms + 1;
+    assert(spica_gpx_encode(&w, &f, true, 3000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 3u && w.segments == 2u);
+    assert(strstr(xml, "</trkseg>\n<trkseg>\n") == xml);
+}
+
 int main(void)
 {
     test_config_alias_reinit();
@@ -326,6 +368,7 @@ int main(void)
     test_golden_document();
     test_post_2038_utc();
     test_utc_gap_separates_track();
+    test_utc_compressed_motion_rejected();
     test_stale_pause_does_not_split_track();
     puts("Spica GPX codec host tests: OK");
     return 0;

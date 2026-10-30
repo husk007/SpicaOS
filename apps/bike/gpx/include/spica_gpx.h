@@ -41,7 +41,9 @@ void spica_gpx_break_segment(spica_gpx_writer_t *writer);
  * such a delayed pause is INVALID and does not change the segment state.
  * Rejected samples produce no bytes and do not change the accepted anchor.
  * AGAIN = filtered sample, INVALID = bad arguments, malformed fix or time
- * rollback; buffer errors are AGAIN. */
+ * rollback; buffer errors are AGAIN. On a continuous segment, movement
+ * plausibility uses the shorter of positive monotonic and GNSS UTC intervals;
+ * a large gap in either clock already starts a new segment. */
 spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
                                 const spica_gps_fix_t *fix, bool recording,
                                 uint64_t now_ms, char *out, size_t cap,

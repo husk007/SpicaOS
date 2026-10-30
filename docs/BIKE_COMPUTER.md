@@ -156,6 +156,13 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+For points on the same GPX track segment, plausibility compares displacement
+against the shorter elapsed interval reported by the monotonic clock and the
+receiver's UTC time. A slowly advancing UTC clock cannot license a spatial
+jump. Large gaps in either clock instead start a new track segment. This
+is a host-side serialization rule, not tested GT-I5700 GPS behavior.
+
+
 Out-of-order non-recording notifications are ignored by the GPX codec when
 their monotonic time is older than the most recent accepted track point:
 INVALID is returned without a segment break or output. A pause at exactly
