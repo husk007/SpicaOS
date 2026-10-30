@@ -218,6 +218,8 @@ Scope:
 
 **Status: PARTIAL.** The repository contains a bounded C99 GPX codec, accepted-GPS/pause/UTC segment policy, versioned checksummed SRL1 ride journal, file/directory checkpoints, read-only semantic replay, explicit owner-approved clean continuation/torn-tail handling, no-clobber GPX publication, versioned ride summary, and host-side SpicaBike startup/record/service flow. Individual package tests and isolated regressions have been run in earlier work, but a recent all-source linked acceptance run has **not** been completed. An isolated model does not prove linked application behavior.
 
+**Verified linked recorder core host tests (2026-10-30):** Eight original GitHub `main` `34353c80` files were SHA-verified, then the checked-in `test_record.c` was compiled and run against unchanged original `spica_record.c` + `spica_gpx.c` + `spica_storage.c` (not mocked project APIs). GCC 14.2, Clang 17, Clang AddressSanitizer, Clang UndefinedBehaviorSanitizer and Clang static analysis all **PASS**. `--emit` produced both original SRL1 fixture types. This is a **real linked core host test**, not the entire record test target, owner/ride/SpicaBike live integration, repository `make check` or ARM cross-build. [Exact verified source hashes, executed commands and boundaries](docs/evidence/WP-1-02-record-core-current-main-2026-10-30.md). WP-1-02 remains **PARTIAL**.
+
 **Latest focused change (2026-10-30):** A clean SRL1 recovery scan now
 rejects an observable in-place same-inode/same-size journal rewrite using
 mtime/ctime snapshots. A GNU/Linux read-wrapper regression is checked in;
