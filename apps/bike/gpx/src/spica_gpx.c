@@ -118,14 +118,13 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     if (!writer || !out || !written || cap == 0u) return SPICA_ERR_INVALID;
     if (!recording) {
         /* Pause events must be ordered against both fixes and pauses. */
-        if (writer->have_point &&
-            (now_ms < writer->last_monotonic_ms ||
-             (writer->have_pause && now_ms < writer->last_pause_monotonic_ms)))
+        if ((writer->have_point && now_ms < writer->last_monotonic_ms) ||
+            (writer->have_pause && now_ms < writer->last_pause_monotonic_ms))
             return SPICA_ERR_INVALID;
-        if (writer->have_point) {
-            writer->last_pause_monotonic_ms = now_ms;
-            writer->have_pause = true;
-        }
+        /* Keep a timestamped pause even before the first recorded point:
+         * a queued pre-pause GPS fix must not become the first track point. */
+        writer->last_pause_monotonic_ms = now_ms;
+        writer->have_pause = true;
         spica_gpx_break_segment(writer);
         return SPICA_ERR_AGAIN;
     }

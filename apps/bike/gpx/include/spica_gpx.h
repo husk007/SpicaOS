@@ -25,7 +25,7 @@ typedef struct {
     uint32_t segments;
     bool have_point;
     bool segment_break;
-    bool have_pause; /* Reject fixes that arrive late from before a pause. */
+    bool have_pause; /* Timestamped pause cutoff, even before first point. */
 } spica_gpx_writer_t;
 
 spica_gpx_config_t spica_gpx_default_config(void);

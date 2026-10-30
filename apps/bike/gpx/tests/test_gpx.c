@@ -78,9 +78,13 @@ static void test_rejections_and_gaps(void)
     f.utc_ms += 1000;
     assert(spica_gpx_encode(&w, &f, false, 3000u, xml, sizeof(xml), &len) == SPICA_ERR_AGAIN);
     assert(w.segment_break);
-    assert(spica_gpx_encode(&w, &f, true, 3000u, xml, sizeof(xml), &len) == SPICA_OK);
-    assert(w.segments == 2u);
+    /* Same-timestamp GPS after an accepted pause is stale, not a point.
+     * This legacy assertion must agree with the newer pause-cutoff policy. */
     assert(spica_gpx_encode(&w, &f, true, 3000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
+    assert(w.points == 1u && w.segments == 1u && w.segment_break);
+    assert(spica_gpx_encode(&w, &f, true, 4000u, xml, sizeof(xml), &len) == SPICA_OK);
+    assert(w.segments == 2u);
+    assert(spica_gpx_encode(&w, &f, true, 4000u, xml, sizeof(xml), &len) == SPICA_ERR_INVALID);
     f.utc_ms += 11000;
     f.altitude_m = NAN;
     assert(spica_gpx_encode(&w, &f, true, 14000u, xml, sizeof(xml), &len) == SPICA_OK);
@@ -414,6 +418,37 @@ static void test_pause_cutoff_rejects_late_fix(void)
     assert(!w.segment_break);
 }
 
+/* A pause before GPS lock must also reject already queued GPS fixes. */
+static void test_pause_before_first_point_rejects_queued_fix(void)
+{
+    char xml[512];
+    size_t written = 77u;
+    spica_gpx_writer_t w;
+    spica_gpx_config_t cfg = spica_gpx_default_config();
+    spica_gps_fix_t f = fixture(52.0, 21.0, START_UTC);
+
+    assert(spica_gpx_init(&w, &cfg) == SPICA_OK);
+    assert(spica_gpx_encode(&w, NULL, false, 3000u, xml,
+                            sizeof(xml), &written) == SPICA_ERR_AGAIN);
+    assert(written == 0u && !w.have_point && !w.segment_break);
+    assert(w.have_pause && w.last_pause_monotonic_ms == 3000u);
+    strcpy(xml, "UNCHANGED");
+    written = 77u;
+    assert(spica_gpx_encode(&w, &f, true, 2000u, xml,
+                            sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(written == 0u && strcmp(xml, "UNCHANGED") == 0);
+    assert(w.points == 0u && w.segments == 0u);
+    assert(spica_gpx_encode(&w, NULL, false, 2500u, xml,
+                            sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(w.last_pause_monotonic_ms == 3000u);
+    assert(spica_gpx_encode(&w, &f, true, 3000u, xml,
+                            sizeof(xml), &written) == SPICA_ERR_INVALID);
+    assert(spica_gpx_encode(&w, &f, true, 4000u, xml,
+                            sizeof(xml), &written) == SPICA_OK);
+    assert(w.points == 1u && w.segments == 1u);
+    assert(!w.have_pause && !w.segment_break);
+}
+
 int main(void)
 {
     test_config_alias_reinit();
@@ -427,6 +462,7 @@ int main(void)
     test_utc_compressed_motion_rejected();
     test_stale_pause_does_not_split_track();
     test_pause_cutoff_rejects_late_fix();
+    test_pause_before_first_point_rejects_queued_fix();
     puts("Spica GPX codec host tests: OK");
     return 0;
 }
