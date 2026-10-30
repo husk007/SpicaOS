@@ -37,14 +37,14 @@ This last check does not provide an adversarial directory-entry lock.
 ## Writable journal close uncertainty (WP-1-02; 2026-10-30)
 
 A failed close of an acquired SRL1 writable descriptor is reported as
-\`DURABILITY_UNKNOWN\`, not as an ordinary mapped IO outcome. Some filesystems
+`DURABILITY_UNKNOWN`, not as an ordinary mapped IO outcome. Some filesystems
 report delayed writeback errors on close, so neither an earlier checkpoint
 nor a host-only readback proves the latest bytes are power-loss durable.
 The descriptor is consumed exactly once, including on error; callers must
 inspect the journal through a fresh read-only scan instead of retrying close.
 The recorder's existing close-fault latch preserves the same terminal policy.
 
-The GNU-linker \`--wrap=close\` host fixture now injects an EIO after real
+The GNU-linker `--wrap=close` host fixture now injects an EIO after real
 close for both a checkpointed journal and an uncheckpointed pending append.
 The in-repository fixture has not yet run against the full source checkout;
 an isolated two-case extracted C99/POSIX close-contract harness passed GCC,
