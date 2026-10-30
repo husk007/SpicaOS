@@ -42,7 +42,9 @@ typedef enum {
     POSTLINK_HARDLINK_FIRST,
     POSTLINK_HARDLINK_SECOND,
     POSTLINK_SOURCE_APPEND_FIRST,
-    POSTLINK_SOURCE_APPEND_SECOND
+    POSTLINK_SOURCE_APPEND_SECOND,
+    POSTLINK_SOURCE_REPLACE_FIRST,
+    POSTLINK_SOURCE_REPLACE_SECOND
 } postlink_fault_t;
 static postlink_fault_t postlink_fault;
 static const char *postlink_name;
@@ -80,6 +82,44 @@ static void append_record(int dirfd, const char *prefix, const char *xml)
     assert(write(fd, header, sizeof(header)) == (ssize_t)sizeof(header));
     assert(write(fd, payload, n) == (ssize_t)n);
     assert(close(fd) == 0);
+}
+
+/* Swap the journal pathname for a byte-identical, same-size new inode.
+ * The old inode remains alive under another name while the publisher holds
+ * its flock, so this specifically exercises post-link pathname identity
+ * rather than catching an append, torn record or changed byte count. */
+static void replace_source_inode(int dirfd)
+{
+    unsigned char chunk[1024];
+    struct stat original, replacement;
+    ssize_t got;
+    int from, to;
+
+    assert(renameat(dirfd, "ride.srl", dirfd, "ride-original.srl") == 0);
+    from = openat(dirfd, "ride-original.srl",
+                  O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    to = openat(dirfd, "ride.srl",
+                O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    assert(from >= 0 && to >= 0);
+    while ((got = read(from, chunk, sizeof(chunk))) > 0) {
+        ssize_t offset = 0;
+        while (offset < got) {
+            ssize_t put = write(to, chunk + offset,
+                                (size_t)(got - offset));
+            assert(put > 0);
+            offset += put;
+        }
+    }
+    assert(got == 0);
+    assert(close(to) == 0);
+    assert(close(from) == 0);
+    assert(fstatat(dirfd, "ride-original.srl", &original,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(fstatat(dirfd, "ride.srl", &replacement,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(original.st_dev == replacement.st_dev &&
+           original.st_ino != replacement.st_ino &&
+           original.st_size == replacement.st_size);
 }
 
 spica_store_status_t __real_spica_record_probe(int dirfd, const char *name,
@@ -128,16 +168,21 @@ int __wrap_fsync(int fd)
     ++directory_syncs;
     if (((postlink_fault == POSTLINK_REMOVE_SECOND ||
           postlink_fault == POSTLINK_HARDLINK_SECOND ||
-          postlink_fault == POSTLINK_SOURCE_APPEND_SECOND) &&
+          postlink_fault == POSTLINK_SOURCE_APPEND_SECOND ||
+          postlink_fault == POSTLINK_SOURCE_REPLACE_SECOND) &&
          directory_syncs == 2u) ||
         (postlink_fault != POSTLINK_REMOVE_SECOND &&
          postlink_fault != POSTLINK_HARDLINK_SECOND &&
          postlink_fault != POSTLINK_SOURCE_APPEND_SECOND &&
+         postlink_fault != POSTLINK_SOURCE_REPLACE_SECOND &&
          directory_syncs == 1u)) {
         if (postlink_fault == POSTLINK_SOURCE_APPEND_FIRST) {
             append_record(fd, "G1P:", P3);
         } else if (postlink_fault == POSTLINK_SOURCE_APPEND_SECOND) {
             append_record(fd, "G1P:", P4);
+        } else if (postlink_fault == POSTLINK_SOURCE_REPLACE_FIRST ||
+                   postlink_fault == POSTLINK_SOURCE_REPLACE_SECOND) {
+            replace_source_inode(fd);
         } else if (postlink_fault == POSTLINK_APPEND_FIRST) {
             int out = openat(fd, postlink_name, O_WRONLY | O_APPEND |
                             O_NOFOLLOW | O_CLOEXEC);
@@ -424,6 +469,53 @@ int main(void)
     assert(unlinkat(dirfd, "source-second.gpx", 0) == 0);
     assert(spica_record_probe(dirfd, "ride.srl", &inspected).code ==
            SPICA_STORE_OK && inspected.points == 4u);
+
+    /* Source replacement after publication must be treated as uncertain
+     * even if the replacement has identical bytes and size. The old locked
+     * inode survives as ride-original.srl: only the named path changes.
+     * Check both sync boundaries and restore the original between cases. */
+    {
+        static const char *const output[] = {
+            "source-replace-first.gpx", "source-replace-second.gpx"
+        };
+        static const char *const pending[] = {
+            ".source-replace-first.gpx.pending",
+            ".source-replace-second.gpx.pending"
+        };
+        unsigned mode;
+        for (mode = 0u; mode < 2u; ++mode) {
+            arm_postlink(mode == 0u ? POSTLINK_SOURCE_REPLACE_FIRST
+                                    : POSTLINK_SOURCE_REPLACE_SECOND,
+                         "ride.srl");
+            r = spica_record_publish(dirfd, "ride.srl", output[mode],
+                                     true, &published);
+            assert(postlink_injected && directory_syncs == mode + 1u);
+            assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+            assert(published.source.points == 0u && !published.recovered);
+            assert(fstatat(dirfd, output[mode], &pending_stat,
+                           AT_SYMLINK_NOFOLLOW) == 0);
+            assert(S_ISREG(pending_stat.st_mode));
+            if (mode == 0u) {
+                assert(pending_stat.st_nlink == 2);
+                assert(fstatat(dirfd, pending[mode], &pending_stat,
+                               AT_SYMLINK_NOFOLLOW) == 0);
+                assert(S_ISREG(pending_stat.st_mode) &&
+                       pending_stat.st_nlink == 2);
+            } else {
+                assert(pending_stat.st_nlink == 1);
+                absent(dirfd, pending[mode]);
+            }
+            disarm_postlink();
+            assert(unlinkat(dirfd, output[mode], 0) == 0);
+            if (mode == 0u)
+                assert(unlinkat(dirfd, pending[mode], 0) == 0);
+            assert(unlinkat(dirfd, "ride.srl", 0) == 0);
+            assert(renameat(dirfd, "ride-original.srl",
+                            dirfd, "ride.srl") == 0);
+            assert(spica_record_probe(dirfd, "ride.srl", &inspected).code ==
+                   SPICA_STORE_OK && inspected.points == 4u);
+        }
+    }
 
     assert(unlinkat(dirfd, "fresh.gpx", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);

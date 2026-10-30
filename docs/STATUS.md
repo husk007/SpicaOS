@@ -44,6 +44,18 @@ and ARM cross-build were NOT RUN** (complete private checkout unavailable
 to this host). Actions skipped due quota; device/microSD power-loss and
 install/recovery remain MANUAL. WP-1-02 stays PARTIAL.
 
+WP-1-02 post-link journal pathname replacement regression (2026-10-30):
+Expanded the actual GNU/Linux `test_publish_probe_swap.c` fixture to rename
+the original locked SRL1 source and place a byte-identical, same-size copy
+under `ride.srl` after the first **or** second directory fsync. A successful
+publisher must not certify this changed inode: both cases require
+DURABILITY_UNKNOWN, cleared publication metadata and the correct staging
+evidence. The committed regression cases have **NOT RUN** on the complete
+repository because the local execution container cannot fetch the private
+checkout. No new host-test, integration, root `make check`, cross-build or
+device PASS is claimed; GitHub Actions skipped (quota), microSD/power-loss
+and install/recovery still MANUAL. WP-1-02 remains PARTIAL.
+
 ## Evidence currently available
 
 WP-1-02 current-main SRL1 storage host package evidence (2026-10-30): The real, original six-file storage package at GitHub `main` `eccd8bde` was reconstructed using authenticated file API blobs with six Git SHA checks PASS. Its checked-in Makefile built and executed all **three** storage test binaries with GCC 14.2, Clang 17, Clang ASan and Clang UBSan — all **PASS**; Clang static analyzer PASS; close/fsync fault suite separately executed PASS. These are **host package tests**, not linked GPX/record/ride/SpicaBike tests. Repository `make check`, record integration, ARM cross-build and physical microSD/GT-I5700 remain NOT RUN / MANUAL. GitHub Actions skipped (quota). [Exact source hashes and commands](evidence/WP-1-02-storage-current-main-2026-10-30.md). WP-1-02 **PARTIAL**.
