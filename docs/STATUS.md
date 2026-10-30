@@ -30,6 +30,20 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 WP-1-02 original **linked recorder/GPX/storage core** evidence (2026-10-30): Eight GitHub `main` `34353c80` source, header and test blobs matched their Git SHA-1. The unchanged repository `test_record.c` executed against the **real linked** record, GPX and storage C implementations under GCC 14.2, Clang 17, Clang ASan and Clang UBSan: all **PASS** (original test output observed four times). Clang analysis of the three implementations **PASS**; original `--emit` generated both SRL1 fixtures. This is stronger than standalone package/model evidence but **not** full recorder `make test`, linked SpicaBike/owner/ride integration, root `make check`, ARM build or physical GT-I5700/microSD testing. GitHub Actions skipped due quota; physical durability/installation/recovery still MANUAL. [Exact manifest and commands](evidence/WP-1-02-record-core-current-main-2026-10-30.md). WP-1-02 **PARTIAL**.
 
+WP-1-02 C GPX post-link journal source guard (2026-10-30): The publisher
+now checks the held and named SRL1 source after each directory fsync,
+returning DURABILITY_UNKNOWN with cleared result metadata when a concurrent
+writer changes the journal after the GPX hardlink becomes visible. A
+checked-in GNU/Linux --wrap=fsync regression injects valid appended source
+points at both sync boundaries, checking whether staging evidence remains
+and whether the output is treated as uncertain. The extracted four-case
+POSIX stat/snapshot contract passed GCC 14.2, Clang 17, Clang ASan, Clang
+UBSan and Clang static analysis. **The modified in-repository publisher
+fixture, full record suite, linked SpicaBike integration, root make check
+and ARM cross-build were NOT RUN** (complete private checkout unavailable
+to this host). Actions skipped due quota; device/microSD power-loss and
+install/recovery remain MANUAL. WP-1-02 stays PARTIAL.
+
 ## Evidence currently available
 
 WP-1-02 current-main SRL1 storage host package evidence (2026-10-30): The real, original six-file storage package at GitHub `main` `eccd8bde` was reconstructed using authenticated file API blobs with six Git SHA checks PASS. Its checked-in Makefile built and executed all **three** storage test binaries with GCC 14.2, Clang 17, Clang ASan and Clang UBSan — all **PASS**; Clang static analyzer PASS; close/fsync fault suite separately executed PASS. These are **host package tests**, not linked GPX/record/ride/SpicaBike tests. Repository `make check`, record integration, ARM cross-build and physical microSD/GT-I5700 remain NOT RUN / MANUAL. GitHub Actions skipped (quota). [Exact source hashes and commands](evidence/WP-1-02-storage-current-main-2026-10-30.md). WP-1-02 **PARTIAL**.

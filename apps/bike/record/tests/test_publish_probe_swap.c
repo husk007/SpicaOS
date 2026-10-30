@@ -21,6 +21,8 @@
              "<trk><name>SpicaBike</name><trkseg>\n"
 #define P1 "<trkpt lat=\"52.0000000\" lon=\"21.0000000\"><time>2026-10-23T09:00:00.123Z</time></trkpt>\n"
 #define P2 "<trkpt lat=\"52.0000100\" lon=\"21.0000000\"><time>2026-10-23T09:00:01.123Z</time></trkpt>\n"
+#define P3 "<trkpt lat=\"52.0000200\" lon=\"21.0000000\"><time>2026-10-23T09:00:02.123Z</time></trkpt>\n"
+#define P4 "<trkpt lat=\"52.0000300\" lon=\"21.0000000\"><time>2026-10-23T09:00:03.123Z</time></trkpt>\n"
 
 static unsigned probe_calls;
 static bool inject_after_second_probe;
@@ -38,7 +40,9 @@ typedef enum {
     POSTLINK_PENDING_SYMLINK_FIRST,
     POSTLINK_PENDING_REGULAR_FIRST,
     POSTLINK_HARDLINK_FIRST,
-    POSTLINK_HARDLINK_SECOND
+    POSTLINK_HARDLINK_SECOND,
+    POSTLINK_SOURCE_APPEND_FIRST,
+    POSTLINK_SOURCE_APPEND_SECOND
 } postlink_fault_t;
 static postlink_fault_t postlink_fault;
 static const char *postlink_name;
@@ -123,12 +127,18 @@ int __wrap_fsync(int fd)
         return rc;
     ++directory_syncs;
     if (((postlink_fault == POSTLINK_REMOVE_SECOND ||
-          postlink_fault == POSTLINK_HARDLINK_SECOND) &&
+          postlink_fault == POSTLINK_HARDLINK_SECOND ||
+          postlink_fault == POSTLINK_SOURCE_APPEND_SECOND) &&
          directory_syncs == 2u) ||
         (postlink_fault != POSTLINK_REMOVE_SECOND &&
          postlink_fault != POSTLINK_HARDLINK_SECOND &&
+         postlink_fault != POSTLINK_SOURCE_APPEND_SECOND &&
          directory_syncs == 1u)) {
-        if (postlink_fault == POSTLINK_APPEND_FIRST) {
+        if (postlink_fault == POSTLINK_SOURCE_APPEND_FIRST) {
+            append_record(fd, "G1P:", P3);
+        } else if (postlink_fault == POSTLINK_SOURCE_APPEND_SECOND) {
+            append_record(fd, "G1P:", P4);
+        } else if (postlink_fault == POSTLINK_APPEND_FIRST) {
             int out = openat(fd, postlink_name, O_WRONLY | O_APPEND |
                             O_NOFOLLOW | O_CLOEXEC);
             assert(out >= 0);
@@ -379,6 +389,41 @@ int main(void)
     disarm_postlink();
     assert(unlinkat(dirfd, "linked-second.gpx", 0) == 0);
     assert(unlinkat(dirfd, "external.gpx.copy", 0) == 0);
+
+    /* A non-cooperating writer may append to the source after GPX link.
+     * On the first directory sync, retain pending evidence instead of
+     * certifying a GPX derived from a stale journal snapshot. */
+    arm_postlink(POSTLINK_SOURCE_APPEND_FIRST, "ride.srl");
+    r = spica_record_publish(dirfd, "ride.srl", "source-first.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 1u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    assert(fstatat(dirfd, ".source-first.gpx.pending", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(pending_stat.st_mode) && pending_stat.st_nlink == 2);
+    disarm_postlink();
+    assert(unlinkat(dirfd, "source-first.gpx", 0) == 0);
+    assert(unlinkat(dirfd, ".source-first.gpx.pending", 0) == 0);
+    assert(spica_record_probe(dirfd, "ride.srl", &inspected).code ==
+           SPICA_STORE_OK && inspected.points == 3u);
+
+    /* After the second directory sync the pending name is already gone,
+     * but a newly appended journal record must still invalidate success. */
+    arm_postlink(POSTLINK_SOURCE_APPEND_SECOND, "ride.srl");
+    r = spica_record_publish(dirfd, "ride.srl", "source-second.gpx",
+                             true, &published);
+    assert(postlink_injected && directory_syncs == 2u);
+    assert(r.code == SPICA_STORE_DURABILITY_UNKNOWN);
+    assert(published.source.points == 0u);
+    absent(dirfd, ".source-second.gpx.pending");
+    assert(fstatat(dirfd, "source-second.gpx", &pending_stat,
+                   AT_SYMLINK_NOFOLLOW) == 0);
+    assert(S_ISREG(pending_stat.st_mode) && pending_stat.st_nlink == 1);
+    disarm_postlink();
+    assert(unlinkat(dirfd, "source-second.gpx", 0) == 0);
+    assert(spica_record_probe(dirfd, "ride.srl", &inspected).code ==
+           SPICA_STORE_OK && inspected.points == 4u);
 
     assert(unlinkat(dirfd, "fresh.gpx", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
