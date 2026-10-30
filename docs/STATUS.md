@@ -30,6 +30,17 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 queued stale input release / unfinished-journal consent (2026-10-30):
+The host service-loop ignores logical key events older than the most recently
+accepted event for that key. An unmatched release cannot satisfy two-step
+confirmation before leaving an unfinished journal. Deterministic mock and
+linked real-source replay regressions have been checked in but NOT RUN.
+Actually executed: isolated hand-extracted C99 key-edge contract with GCC,
+Clang, combined Clang ASan/UBSan and Clang static analysis PASS; old logic
+failed the stale-release assertion. This is NOT in-repository linked test
+evidence. Full make check, ARM build and GT-I5700 key testing NOT RUN;
+Actions intentionally skipped (quota). WP-1-02 stays PARTIAL.
+
 WP-1-02 clean SRL1 recovery in-place rewrite guard (2026-10-30):
 A clean scan's verified byte offset is no longer returned when a same-inode,
 same-length journal rewrite becomes visible in mtime or ctime before the

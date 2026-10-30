@@ -254,6 +254,18 @@ static void test_abandon_requires_fresh_confirmation(void)
     queue_key(SPICA_INPUT_CONFIRM);
     assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
     assert(test.flow.confirm_abandon && !test.flow.dispatched);
+    /* A stale queued release predating the warning press is not the
+     * physical release required to abandon the existing SRL1 journal. */
+    test.sim.monotonic_ms = 4100u;
+    {
+        spica_input_event_t stale_release = {
+            SPICA_INPUT_CONFIRM, false, false, 3900u
+        };
+        assert(spica_sim_push_input(&test.sim, &stale_release) == SPICA_OK);
+    }
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);
+    assert(!test.flow.confirm_released && !test.flow.dispatched);
+    assert(test.loop.key_held[SPICA_INPUT_CONFIRM]);
     /* A second pressed event without a release is not fresh consent. */
     queue_key(SPICA_INPUT_CONFIRM);
     assert(spica_record_service_loop_step(&test.loop) == SPICA_ERR_AGAIN);

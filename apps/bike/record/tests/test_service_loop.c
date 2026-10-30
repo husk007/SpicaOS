@@ -370,6 +370,42 @@ static void test_no_mutation_on_display_fault(void)
     assert(!loop.started && service_stops==1u && confirmations==0u);
 }
 
+/* An old queued release must not unlock a newer held CONFIRM. Unmatched
+ * releases must not count as fresh approval either. Event time orders keys,
+ * while the service clock remains the time of any permitted write. */
+static void test_stale_release_cannot_confirm(void)
+{
+    initialize();
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+                                           &canvas, &request) == SPICA_OK);
+    enqueue(SPICA_INPUT_CONFIRM, false, false); /* Unmatched release. */
+    consume();
+    assert(confirm_releases == 0u && !loop.key_held[SPICA_INPUT_CONFIRM]);
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    consume();
+    assert(confirmations == 1u && flow.confirm_abandon && !flow.dispatched);
+    assert(loop.key_held[SPICA_INPUT_CONFIRM]);
+
+    now_ms = 2000u;
+    enqueue(SPICA_INPUT_CONFIRM, false, false);
+    events[event_count - 1u].monotonic_ms = 999u; /* Older than press. */
+    consume();
+    assert(confirm_releases == 0u && loop.key_held[SPICA_INPUT_CONFIRM]);
+    enqueue(SPICA_INPUT_CONFIRM, true, false); /* Still the same hold. */
+    consume();
+    assert(confirmations == 1u && !flow.dispatched);
+
+    enqueue(SPICA_INPUT_CONFIRM, false, false); /* Real later release. */
+    consume();
+    assert(confirm_releases == 1u && !loop.key_held[SPICA_INPUT_CONFIRM]);
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    now_ms = 2100u;
+    consume();
+    assert(confirmations == 2u && flow.dispatched);
+    assert(flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    stop_safely();
+}
+
 /* Old buffered keys do not backdate the first checkpoint. The service clock
  * (not the input queue timestamp) is authoritative for a new ride. */
 static void test_queued_input_uses_service_clock(void)
@@ -861,6 +897,7 @@ int main(void)
     test_no_mutation_on_display_fault();
     test_live_start_display_fault_keeps_services();
     test_runtime_io_halts_and_no_retry();
+    test_stale_release_cannot_confirm();
     test_queued_input_uses_service_clock();
     test_fix_error_is_not_masked();
     test_tick_stop_terminal_state_cannot_be_masked();

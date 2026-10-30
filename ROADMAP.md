@@ -232,6 +232,8 @@ or linked recorder/SpicaBike tests, so WP-1-02 remains PARTIAL.
 - publish a complete GPX plus versioned ride summary without overwriting previous data;
 - cover malformed, corrupt and torn-tail streams with deterministic host tests.
 
+**Additional pending linked regression (2026-10-30):** The service-backed flow rejects per-key out-of-order input events; an unmatched release cannot satisfy the unfinished-journal warning. Mock service-loop and real-source live-integration fixtures cover stale CONFIRM release before a second press. These checked-in suites are **NOT RUN** here; isolated contract tests do not substitute for linked evidence.
+
 **Remaining agent-actionable acceptance:** On a complete trusted checkout, run `make -C apps/bike/gpx test`, `make -C apps/bike/storage test`, `make -C apps/bike/record test`, `make -C apps/bike/record integration` and repository `make check`; repair any linked test failures, review the diff and evidence, and attempt `make doctor`/ARM cross-build only if the environment supports them. The repo includes offline evidence-handoff tooling for environments without GitHub network access. Avoid creating another isolated-code regression merely to mask the missing full-source verification. GitHub Actions remain intentionally unused while the quota is exhausted.
 
 **Separate MANUAL acceptance:** Physical GT-I5700 operation, microSD power-loss/durability, safe installation, flashing and recovery are not evidenced by host tests and cannot be marked complete by this runner.

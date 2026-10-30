@@ -19,6 +19,10 @@ typedef struct {
     bool services_started; /* False if start_all already rolled back. */
     bool faulted; /* Sticky: require a fresh inspected flow after service fault. */
     bool key_held[5];
+    /* Each logical key has its own event-time watermark. Equal timestamps
+     * remain legal; older queued events may not alter held/consent state. */
+    bool have_key_timestamp[5];
+    uint64_t last_key_timestamp_ms[5];
     bool have_clock;
     uint64_t last_monotonic_ms;
     bool rendered;
