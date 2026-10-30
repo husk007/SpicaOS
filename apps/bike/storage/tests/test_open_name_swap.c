@@ -8,18 +8,41 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 /* GNU/Linux-only deterministic race: replace the caller-visible name
  * between the journal header read and the final checksum scan. */
 static int directory_fd = -1;
 static int replace_during_read = 0;
+static int rewrite_in_place_during_read = 0;
 
 ssize_t __real_read(int fd, void *buf, size_t len);
 
 ssize_t __wrap_read(int fd, void *buf, size_t len)
 {
     ssize_t n = __real_read(fd, buf, len);
+    if (rewrite_in_place_during_read && len == 5u && n == 5) {
+        char image[15]; /* One complete checksummed SRL1 record (10 + 5). */
+        struct stat st;
+        struct timespec times[2];
+        int source, dest;
+        rewrite_in_place_during_read = 0;
+        source = openat(directory_fd, "replacement.srl", O_RDONLY | O_CLOEXEC);
+        dest = openat(directory_fd, "source.srl",
+                      O_WRONLY | O_NOFOLLOW | O_CLOEXEC);
+        assert(source >= 0 && dest >= 0);
+        assert(pread(source, image, sizeof(image), 0) == (ssize_t)sizeof(image));
+        /* The scanner has read the old payload into its buffer. Replace the
+         * same inode with another *valid*, equal-length record now. */
+        assert(pwrite(dest, image, sizeof(image), 0) == (ssize_t)sizeof(image));
+        assert(fstat(dest, &st) == 0);
+        times[0] = st.st_atim;
+        times[1] = st.st_mtim;
+        times[1].tv_sec -= 2; /* Force a distinct mtime on coarse clocks. */
+        assert(futimens(dest, times) == 0);
+        assert(close(dest) == 0 && close(source) == 0);
+    }
     if (replace_during_read && n > 0) {
         replace_during_read = 0;
         assert(renameat(directory_fd, "source.srl",
@@ -44,12 +67,33 @@ int main(void)
     char path[] = "/tmp/spica-storage-name-XXXXXX";
     spica_store_log_t log = {.fd = -1, .dirfd = -1, .failed = false};
     spica_store_status_t outcome;
-    struct stat original, replacement, now;
+    struct stat original, replacement, now, before_rewrite, after_rewrite;
+    uint64_t good_end = 123u;
+    size_t records = 0u;
     assert(mkdtemp(path) != NULL);
     directory_fd = open(path, O_RDONLY | O_DIRECTORY);
     assert(directory_fd >= 0);
     seed(directory_fd, "source.srl", "first");
     seed(directory_fd, "replacement.srl", "other");
+
+    /* Both complete journals are valid and exactly 15 bytes. Rewriting the
+     * current inode after the final read must invalidate clean-scan evidence,
+     * even though name, device, inode and length are unchanged. */
+    assert(fstatat(directory_fd, "source.srl",
+                   &before_rewrite, AT_SYMLINK_NOFOLLOW) == 0);
+    rewrite_in_place_during_read = 1;
+    outcome = spica_store_log_recover(directory_fd, "source.srl", &good_end);
+    assert(rewrite_in_place_during_read == 0);
+    assert(outcome.code == SPICA_STORE_BUSY && good_end == 0u);
+    assert(fstatat(directory_fd, "source.srl",
+                   &after_rewrite, AT_SYMLINK_NOFOLLOW) == 0);
+    assert(before_rewrite.st_dev == after_rewrite.st_dev &&
+           before_rewrite.st_ino == after_rewrite.st_ino &&
+           before_rewrite.st_size == after_rewrite.st_size);
+    assert(before_rewrite.st_mtim.tv_sec != after_rewrite.st_mtim.tv_sec);
+    assert(spica_store_log_scan(directory_fd, "source.srl",
+                                &good_end, &records).code == SPICA_STORE_OK);
+    assert(good_end == 15u && records == 1u);
 
     /* A hardlinked alias must not become a writable ride journal. */
     assert(linkat(directory_fd, "source.srl",
