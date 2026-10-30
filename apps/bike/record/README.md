@@ -6,6 +6,10 @@ to the Gate 0B checksummed `SRL1` append journal. It uses the established
 `scripts/gpx_journal.py`. No heap, threads, guessed microSD path, device
 firmware, or Python target runtime dependency is introduced.
 
+## Linked recorder/GPX/storage core evidence (2026-10-30)
+
+The original `tests/test_record.c` now has real current-main host execution evidence: GCC 14.2, Clang 17, Clang ASan and Clang UBSan all passed against SHA-verified original `record`, `gpx` and `storage` implementations; Clang static analysis passed. This **does not** prove the full recorder Makefile suite or SpicaBike/ride/service-loop integration. See [source manifest and commands](../../../docs/evidence/WP-1-02-record-core-current-main-2026-10-30.md). WP-1-02 remains PARTIAL.
+
 ## Recorder close-failure latch (WP-1-02; 2026-10-29)
 
 If the SRL1 journal close reports an error, the recorder now retains a
