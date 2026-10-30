@@ -240,6 +240,20 @@ No linked recorder/ride/SpicaBike test, root make check or ARM build is
 claimed. GitHub Actions intentionally skipped (quota). GT-I5700/microSD
 power-loss and installation/recovery remain MANUAL; WP remains PARTIAL.
 
+**Post-link source pathname replacement regression (2026-10-30):**
+The existing real-source `test_publish_probe_swap.c` fixture now injects a
+byte-identical, same-size SRL1 journal under a **different inode** at each
+post-link directory sync. It checks that publication returns
+DURABILITY_UNKNOWN without confirmed metadata and preserves pending GPX
+evidence when still linked. This specifically verifies the held-descriptor
+versus named-path comparison, rather than relying on appended bytes. The
+new repository cases have **NOT RUN** without a complete checkout.
+Only an extracted source-inode swap helper (not the in-repository publisher)
+was compiled and executed successfully with GCC, Clang, Clang ASan/UBSan
+and Clang static analysis. This does **not** prove the regression's linked
+GPX behavior. Integration, root `make check` and ARM evidence remain
+unverified. WP-1-02 stays PARTIAL; physical durability remains MANUAL.
+
 **Scope:**
 - record GPX track points only from accepted GPS fixes;
 - checkpoint pending writes periodically and on owner-controlled lifecycle events;
