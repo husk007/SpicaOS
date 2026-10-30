@@ -30,6 +30,19 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 clean SRL1 recovery in-place rewrite guard (2026-10-30):
+A clean scan's verified byte offset is no longer returned when a same-inode,
+same-length journal rewrite becomes visible in mtime or ctime before the
+final name check. Such a mismatch returns BUSY with zero output, preserving
+both records. A deterministic GNU/Linux read-wrapper regression was added
+to the existing storage suite; it has NOT RUN in the full checkout.
+Actually executed: isolated C99/POSIX timestamp contract with GCC, Clang,
+Clang ASan, Clang UBSan and Clang static analysis PASS; old predicate
+reproduces the acceptance bug. No complete storage suite, linked
+GPX/storage/ride/SpicaBike, repository make check or ARM cross-build ran
+(private GitHub checkout blocked by host DNS). Actions skipped (quota),
+GT-I5700/microSD power-loss and install/recovery MANUAL. WP-1-02 PARTIAL.
+
 WP-1-02 pause before first GPS point / test coherence (2026-10-30):
 Pre-first-fix GPX pause cutoff / stale fixture correction (2026-10-30):
 A timestamped non-recording event now saves its monotonic cutoff even when
@@ -271,6 +284,8 @@ Not claimed: ARM cross-build, real-world GPS accuracy, physical GT-I5700 ride or
 ## WP-1-02 — Crash-resilient GPX ride recording
 
 **Current status: PARTIAL.** Implemented repository-side contracts include bounded GPX 1.1 serialization, sampling/UTC/pause segment controls, checksummed SRL1 journaling and checkpoints, read-only semantic validation, explicit owner-controlled restart or partial-tail repair, no-clobber GPX/summary publication and host-simulated ride-owner/startup/service flow.
+
+**New in-place rewrite guard (2026-10-30):** Clean SRL1 recovery rechecks mtime/ctime as well as single-link inode and size; the new GNU/Linux fault-injection regression is checked in but has not been executed on the complete repository. Isolated POSIX metadata checks passed GCC/Clang/ASan/UBSan/static analysis. No new linked test evidence is claimed.
 
 **Evidence distinction:** Past focused source-matched GPX and storage package tests, selected POSIX fault injections and standalone model checks are recorded in the unmodified historical ledger. They do **not** constitute a successful current linked GPX/storage/ride/SpicaBike integration run. Full repository `make check` and ARM cross-build are still unverified on a complete current checkout. No extra host suites were executed for this history-only reorganization. GitHub Actions intentionally remain unused (exhausted quota).
 
