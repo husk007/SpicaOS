@@ -30,6 +30,26 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 writable journal close outcome (2026-10-30):
+Writer close durability uncertainty (2026-10-30):
+An acquired writable SRL1 journal whose close() reports an error is now
+classified DURABILITY_UNKNOWN rather than an ordinary mapped IO error.
+The descriptor is consumed exactly once; no blind close retry is attempted.
+The recorder reports terminal IO with the underlying UNKNOWN storage status.
+A deterministic GNU --wrap=close regression simulates EIO after the real
+close for both checkpointed and pending journal writes; it checks the
+consumed descriptor and a subsequent read-only scan. The existing recorder
+close-failure fixture also asserts the propagated UNKNOWN status.
+Actually executed: isolated two-case C99/POSIX close-contract harness,
+strict GCC and Clang, Clang ASan, Clang UBSan and Clang static analysis PASS;
+the old mapping failed the new assertion. This is an extracted entrypoint
+contract, NOT an execution of the changed in-repository storage/recorder
+fixtures, linked GPX/storage/ride integration, root make check or ARM
+cross-build (complete private checkout unavailable due to host DNS).
+GitHub Actions intentionally skipped (quota); physical GT-I5700/microSD
+power-loss and installation/recovery evidence stays MANUAL. WP-1-02 remains
+PARTIAL; next: run linked host tests on a verified complete source snapshot.
+
 WP-1-02 resume cleanup-close uncertainty (2026-10-30):
 When a locked journal continuation fails snapshot revalidation, a subsequent
 close EIO now yields SPICA_STORE_DURABILITY_UNKNOWN, not the earlier BUSY.
