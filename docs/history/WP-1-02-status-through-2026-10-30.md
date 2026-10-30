@@ -1,0 +1,2074 @@
+## WP-1-02 — Crash-resilient GPX ride recording (codec subpackage)
+
+Status: PARTIAL. The first small subpackage adds a bounded allocation-free GPX
+1.1 point encoder with the hardware-neutral GPS fix type, caller-owned output,
+per-fix input validation, configurable monotonic sampling, GPS-jump screening,
+pause/gap track-segment splitting and UTC formatting independent of 32-bit
+time_t. A deterministic two-point GPX fixture and edge-case unit tests are
+included in the repository-wide check hook. This is a codec, not yet a logger:
+no persistent GPX file, journal checkpoint, crash recovery or final summary is
+implemented or claimed.
+
+Executed host evidence (2026-10-23): `make -C apps/bike/gpx test` with GCC C99
+PASS and Clang C99 PASS, standalone Clang AddressSanitizer PASS, standalone
+Clang UndefinedBehaviorSanitizer PASS, `clang --analyze` PASS. The implementation,
+header, Makefile, test, README and golden fixture on the feature branch were
+verified byte-identical to the locally tested content using Git blob SHAs. For
+local unit execution only, a compatibility-only copy of the relevant
+`spica_services.h` types was used; the actual GitHub service header was read
+and its relevant definitions match. Full repository `make check` was not
+executed: git checkout in the host container could not resolve github.com.
+GitHub Actions remain deliberately unused due to capacity limits.
+
+Remaining WP-1-02 agent work: integrate existing versioned checksummed Gate 0B
+append journal with explicit periodic checkpoints, resume/replay after torn
+tails, refuse non-tail corruption, GPX file finalization and atomic versioned
+ride summary, and test interrupted writes deterministically. No ARM cross-build,
+physical GT-I5700 GPS/microSD/power-loss test, or flash/install evidence is
+claimed.
+
+## WP-1-02 — GPX journal export/recovery host subpackage (2026-10-23)
+
+The versioned GPX codec from the first subpackage remains in place. This run
+added `scripts/gpx_journal.py` and eight fault-injection host fixtures covering
+completed GPX export, explicit interrupted-tail salvage, checksum/magic/length
+corruption rejection, unknown payload rejection, malformed XML, point bounds,
+post-finalization records, source non-mutation, and no-clobber output. The
+`G1H:/G1P:/G1F:` prefix format is checksummed inside the existing `SRL1`
+record envelope and is documented in the GPX README. The exporter does not
+modify the source journal, invent an on-device path or silently correct a
+corrupted complete record. Metadata printed after successful export is not
+the final ride-summary schema.
+
+Executed **in this run**: `python3 -m unittest discover -s
+/mnt/data/spicaos-wp-1-02/tests -p test_gpx_journal.py -v`:
+8/8 PASS; `python3 -m py_compile` for both new Python files PASS. Both
+new GitHub-committed files were checked against the same tested local bytes via
+Git blob hashes. The complete checkout `make check` could not run locally:
+`git ls-remote` failed DNS resolution for `github.com`; the project script
+has nevertheless been updated to invoke these eight tests. GitHub Actions were
+not run due to exhausted quota. No ARM cross-build, physical GT-I5700, real
+microSD durability, or flash/recovery test was performed.
+
+WP-1-02 remains PARTIAL: a target-side C journal writer using this versioned
+payload schema, periodic fsync/checkpoints, restart/replay handling, durable
+finalization and a versioned ride metrics summary are still TODO. The tool is
+host-only and not proof that a GPX was recorded on the physical phone.
+
+
+## WP-1-02 — Durable C journal writer subpackage (2026-10-23)
+
+Added `apps/bike/record` with an allocation-free C99/POSIX adapter joining
+the existing GPX point encoder to the Gate 0B checksummed SRL1 append journal.
+It exclusively creates new, caller-dirfd-relative journals (never overwrites
+existing files or follows symlinks), checkpoints the GPX header, appends only
+accepted fixes, handles pause segment breaks, performs checkpoint fsync on
+an elapsed monotonic interval or explicit request, and finalizes with an
+fsynced GPX footer. Failure preserves storage code/errno and stops further
+writes; codec anchor is advanced only after a successful journal append.
+The journal is not silently repaired and unfinished close adds no footer.
+
+Evidence actually executed this run: `make -C apps/bike/record test` with
+GCC C99 and Clang C99 PASS (strict warnings); independent Clang ASan and
+UBSan host runs PASS; `clang --analyze` for the new writer PASS; Python
+syntax compilation PASS. Three Python integration tests passed, reading the
+**actual compiled C writer's output** with the previously committed read-only
+host journal exporter, including explicit incomplete recovery and corrupted
+complete-record refusal. The baseline GPX/storage/service source and headers
+in the isolated local build were Git-blob-SHA identical to the GitHub `main`
+versions. The newly authored writer and fixtures were checked against their
+newly created GitHub blobs. A full fresh-checkout `make check` could not be
+run because the host cannot resolve github.com. GitHub Actions were
+intentionally skipped due to the quota.
+
+WP-1-02 remains PARTIAL: the C writer is not yet an in-device restart/replay
+engine and does not publish completed/recovered GPX or a versioned metrics
+summary. No ARM/rootfs cross-build, physical GT-I5700, microSD fault/power
+loss, or flash/recovery evidence is claimed.
+
+## WP-1-02 — Read-only C journal probe subpackage (2026-10-23)
+
+Added allocation-free `apps/bike/record/src/spica_record_probe.c` with an
+independent `spica_record_probe.h` interface. The probe opens a caller-selected
+regular journal read-only through a borrowed directory FD and `O_NOFOLLOW`,
+validates SRL1 checksums and the canonical G1H/G1P/G1F grammar, checks UTC
+dates and increasing timestamps, coordinates and segment transitions, and
+reports finished/unfinished state, point/segment counts, last verified GPS
+anchor and verified byte offset. A torn final record yields a *read-only*
+verified prefix. Corrupt complete records, invalid GPX, duplicate headers,
+post-footer data or a post-footer torn tail are rejected. No journal is
+truncated or repaired by the probe.
+
+Executed **for this subpackage** on an isolated local harness built from
+the GitHub-matched new probe C/header/test sources and a minimal
+`spica_store_from_errno` shim using the same enum/header contract:
+GCC strict C99 PASS; Clang strict C99 PASS; separate Clang AddressSanitizer
+PASS and UndefinedBehaviorSanitizer PASS; `clang --analyze` PASS. The
+deterministic fixture tested clean, incomplete, torn, corrupt and finalized
+journals, invalid dates/positions/time order, symlink and invalid name
+rejection. The newly authored three files were byte-for-byte Git-blob-SHA
+identical to the tested local files. The repository Makefile now includes
+the probe tests, but the full record `make test` and repository `make check`
+were **not** executed on a full fresh checkout because container DNS cannot
+resolve github.com. GitHub Actions intentionally not run (quota exhausted).
+No ARM cross-build, physical GT-I5700, microSD durability or flashing
+evidence exists.
+
+WP-1-02 remains **PARTIAL**: explicit authorized repair of torn tails,
+safe append-resume and monotonic GPS anchor recreation, atomic publication
+of completed/recovered GPX, versioned final/recovered ride metrics summary,
+and fault-injected end-to-end restart tests remain agent TODO.
+Physical GT-I5700 and real microSD power-loss tests remain MANUAL.
+
+## WP-1-02 — Conservative clean GPX journal restart (2026-10-23)
+
+Status: **PARTIAL**. Added `spica_record_resume` for an explicit clean-EOF,
+unfinished `G1H/G1P*` journal. It performs full semantic probe validation,
+nonblocking advisory single-writer locking, inode/size and second-probe
+checks, then checkpoints before allowing append. It restores persisted
+codec counts, last GPS position and UTC, but resets the monotonic sampling
+anchor to the new clock and forces the first new point into a new GPX
+segment. Finished, torn-tail, checksum/semantic-corrupt, symlink and
+missing/changed files are refused without implicit repair. No automatic
+boot-to-ride integration or hardware path is added.
+
+A deterministic integration fixture has been added to
+`apps/bike/record/tests/test_resume.c`, including clean restart, double
+writer refusal, segment continuity, separate explicit Gate 0B tail recovery,
+finished/corrupt/torn refusal and path/symlink validation; the package
+Makefile invokes it as part of `make check`. Verification **performed**:
+branch-matching `spica_record_resume.c` compiled and passed a local,
+dependency-stub C99 host fixture with GCC and Clang, Clang ASan and
+UBSan, and Clang static analysis without findings. The new integration
+test file compiled to an object with strict GCC against matching API
+declarations, but **its real storage/GPX integration was not executed**.
+Both authored C files were matched to their GitHub blob SHA.
+A complete private checkout/`make check` could not run because
+`github.com` DNS lookup failed in the host environment. GitHub Actions
+were deliberately skipped due to exhausted capacity.
+
+Remaining agent TODO: explicit authorized torn-tail workflow in C (no
+blind truncation), safe GPX final/recovered publication and versioned
+persisted ride metrics summary, automatic integration into ride startup,
+and comprehensive fault/restart fixtures. ARM cross-build, physical
+GT-I5700/microSD power-loss, and install/recovery evidence stay MANUAL;
+neither a successful physical restart nor a safely flashable image is
+claimed.
+
+
+## WP-1-02 — Explicit GPX torn-tail repair (2026-10-23)
+
+Status: **PARTIAL**. Added `spica_record_repair_tail`, a separate opt-in
+C99/POSIX tail-salvage function for unfinished GPX journals. It requires
+owner-supplied matching verified-prefix and whole-file sizes, semantic GPX
+probe validation, nonblocking single-writer lock, inode/size stability,
+single-link regular file, and post-truncate file/directory fsync with a
+clean re-probe. No automatic truncation/resume is added; only the incomplete
+trailing record can be dropped after explicit authorization. Failed or
+uncertain durability must be re-inspected, not blindly retried.
+
+Evidence **performed in this run**: the new source compiled and its local
+dependency-shim fault fixture passed with GCC and Clang in strict C99 mode;
+standalone Clang AddressSanitizer and UndefinedBehaviorSanitizer fixtures
+passed; Clang static analysis passed. The shim validates lock, size,
+inode/link, symlink/name, corruption and deliberate-tail transition behavior,
+but **does not exercise the repository's real GPX semantic parser**.
+The integrated C writer/probe/repair/restart test `test_repair.c` is added
+and wired into `apps/bike/record/Makefile`, but was **not executed** against
+real dependencies: the host container cannot resolve `github.com` to fetch
+the full private checkout. No repository-wide `make check` was executed.
+GitHub Actions deliberately not run due to exhausted quota.
+
+Remaining agent TODO: safe final/recovered GPX publication with no-clobber,
+versioned persisted final/recovered ride metrics summary, integration of
+record/resume flow into the bike ride owner/startup, and full end-to-end
+fault/restart validation. ARM cross-build, physical GT-I5700/microSD
+power-loss and installation/recovery evidence remain MANUAL.
+
+## WP-1-02 — Atomic no-clobber GPX publication (2026-10-23)
+
+Status: **PARTIAL**. A seventh coherent subpackage adds the C99/POSIX
+spica_record_publish API, converting a validated completed SRL1/G1* log or
+an explicitly approved unfinished clean/torn verified prefix into an
+independent complete GPX. Journals remain unchanged. The publisher uses
+the existing semantic GPX probe, cooperative lock, source identity and
+timestamps revalidation, per-record checksums, exclusive pending creation,
+atomic linkat no-clobber and file/directory fsync. Duplicate output or
+stale pending files cannot be overwritten. A failed post-link fsync
+returns uncertain durability, not permission to retry blindly.
+
+Executed locally in an isolated test bundle: strict GCC/Clang C99 builds
+and integration fixtures PASS, separate Clang AddressSanitizer and
+UndefinedBehaviorSanitizer runs PASS, Clang static analysis PASS.
+Tests run with the actual GPX semantic probe implementation and header,
+plus the storage header, with exact GitHub blob SHA matches; only
+spica_store_from_errno was a compact test shim. Fixtures exercised
+finished/unfinished/torn/corrupt logs, source preservation, output and
+pending-name collisions, symlinks, hardlinks, advisory lock and path checks.
+
+Full repository make check was not performed: container DNS resolution
+prevents a private GitHub checkout. GitHub Actions were deliberately
+not used due to exhausted capacity. No ARM cross-build, physical GT-I5700,
+microSD power-loss or installation evidence is claimed.
+
+Remaining agent TODO: versioned final/recovered ride metrics summary,
+ride-owner/startup integration, comprehensive cross-module crash/restart
+and fault-injection checks. Physical evidence remains MANUAL.
+
+
+## WP-1-02 — Versioned finished/recovered ride-summary sidecar (2026-10-23)
+
+Status: **PARTIAL**. Eighth coherent subpackage adds the allocation-free
+C99/POSIX `spica_record_summary_save` API, publishing a versioned FNV-1a
+checksummed summary only after a caller-supplied successful GPX publication.
+A normally finished ride requires STOPPED ride metrics; recovered GPX logs
+mark distance/speed/times explicitly unavailable rather than inventing
+crash-lost odometry. Files are created as new regular files through
+exclusive pending, `linkat` no-clobber and file/directory fsync, with
+symlink/name and duplicate guards. The journal and GPX are never modified.
+Durability-unknown post-link errors require inspection before retry.
+
+Executed locally using the new source/header/test with SHA-identical
+GitHub blobs: GCC 14 strict C99 host test PASS; Clang strict C99 host test
+PASS; separate Clang AddressSanitizer PASS; UndefinedBehaviorSanitizer PASS;
+`clang --analyze` PASS without findings. Deterministic host fixtures
+covered normal/recovered schema, invalid/unavailable values, duplicate
+summary, pending file, bad names, symlinks and missing GPX. The local host
+execution used matching contract-only header definitions and a small
+`spica_store_from_errno` shim; it did **not** execute the entire repository's
+record/storage/ride suite. The new real-header record Makefile hook was
+committed but not run on a complete checkout: container DNS still cannot
+resolve github.com for the private repository. GitHub Actions were
+deliberately not used (exhausted capacity).
+
+Remaining agent TODO: integrate the C journal/probe/restart/publish/summary
+flow with the ride lifecycle and add end-to-end interruption/restart tests.
+ARM cross-build, actual GT-I5700 and microSD electrical power-loss
+durability/install evidence remain MANUAL and are not claimed.
+
+## WP-1-02 — One-shot new-ride owner lifecycle (2026-10-23)
+
+Status: **PARTIAL**. Ninth coherent repository subpackage adds
+`apps/bike/record/include/spica_record_owner.h` and
+`src/spica_record_owner.c`, a bounded C99 one-shot owner for **new** rides.
+It validates caller-provided relative filenames, creates and checkpoints the
+SRL1 journal before moving from READY to RECORDING, forwards normalized
+GPS to the ride engine and then the GPX writer, preserves GPX segment breaks
+and checkpoints on manual/automatic pauses, and handles explicit resume,
+monotonic tick, normal stop and interruption. A successful stop orders
+ride STOPPED -> GPX footer/checkpoint -> writer close -> no-clobber GPX
+publication -> versioned finished metrics summary. The borrowed directory
+descriptor remains caller-owned. No target device binding is assumed.
+
+I/O failures fail closed; the original journal and any already-created GPX
+or summary are never silently removed or overwritten. In particular, a
+post-publication or directory-sync failure requires inspection, not an
+automatic second publish attempt. An intentional interruption leaves an
+unfinished journal without inventing a footer. Invalid GPS UTC samples may
+be rejected by GPX without making previously accepted ride metrics durable.
+
+**Checks actually performed:** locally executed the exact newly authored
+header, source and mock-dependency fixture bytes on GCC C99 and Clang C99,
+both PASS. Standalone Clang AddressSanitizer and UndefinedBehaviorSanitizer
+runs PASS, and Clang static analysis PASS. Git blob SHAs were compared with
+the committed feature-branch files (all three equal). The mock fixture
+covers new ride, manual and automatic pause, filtered/invalid GPS samples,
+normal completion, explicit interruption, output-name validation and
+injected failures at journal begin/append/checkpoint/finish/close, GPX
+publish and summary. The repository's real package Makefile now compiles
+this fixture against the real API headers as part of its `test` target,
+but that actual in-repository target was **not executed**. Full
+`make check` likewise could not run: the execution container cannot
+resolve github.com to clone the private repository. GitHub Actions were
+deliberately not run due to exhausted quota. No ARM cross-build, physical
+GT-I5700, microSD electrical power-loss or flash/recovery test is claimed.
+
+**Still agent TODO:** connect read-only startup probe, explicit clean
+restart and owner-authorized torn-tail recovery to the ride owner's
+startup decisions, preserving unknown odometry after a reboot; exercise
+real journal + ride + GPX + publisher + summary cross-module restart
+and failure fixtures. This module is not an installed appliance entrypoint.
+Physical bring-up and durability remain MANUAL.
+
+
+## WP-1-02 — Explicit GPX recovery publication (2026-10-23)
+
+Status: **PARTIAL**. Tenth coherent repository subpackage adds the portable
+`spica_record_recovery` coordinator. It first offers a read-only GPX journal
+inspection; on a separately authorized request, it rechecks the exact
+unfinished/torn-tail inspection snapshot, rejects changed or corrupt journals
+and known summary/pending destination collisions, publishes a new recovered
+GPX without truncating the source, and saves a versioned sidecar with
+`metrics=unavailable`. Only the proven fragment count, segment count and
+last UTC are persisted as recovered metadata; elapsed/moving times, distance
+and speeds are NOT invented. The previous ride writer must be stopped.
+Failures after GPX creation can leave partial outputs; the coordinator will
+not retry or delete them.
+
+**Executed verification:** GCC strict C99 and Clang strict C99 compile/run
+of the exact new recovery source/header/mock fixture PASS; Clang ASan PASS;
+Clang UBSan PASS; Clang static analysis PASS. The isolated fixture exercises
+explicit-consent refusal, valid unfinished/torn recovery, finished/corrupt/
+changed-source refusal, unsafe names, real host POSIX summary and pending
+name conflicts, publisher durability error, summary failure and mismatched
+published metadata. Git blob SHAs matched tested bytes. The dependency
+probe, publisher and summary are mocked by a contract-only adapter; their
+**real linkage and behavior were not integration-tested** in this run.
+
+**Unavailable verification:** fresh private repository checkout failed DNS
+resolution for github.com; full `make check`, actual in-repo target,
+cross-module interruption/restart, ARM cross-build and physical GT-I5700/
+microSD power-loss acceptance were not run. GitHub Actions deliberately
+not used (quota exhausted). No device flash, internal-memory write or
+destructive command occurred.
+
+**Remaining agent work:** connect startup decisions/clean-journal
+continuation to the ride owner without presenting post-restart odometry
+as full-trip metrics; execute real multi-module restart, interruption and
+failure-injection fixtures. Phone bring-up and power-loss evidence remain
+MANUAL.
+
+## WP-1-02 — Read-only startup choice policy (2026-10-23)
+
+Status: **PARTIAL**. Added `spica_record_startup_scan` with bounded
+caller-selected journal names and explicit classification: absent,
+finished, clean-unfinished, torn-unfinished and unsafe. It does not
+open an existing journal for writing, truncate a torn tail or assume a
+GT-I5700 startup path. `spica_record_startup_recover` requires a prior
+valid scan and explicit approval; the existing coordinator revalidates
+the snapshot under its no-clobber semantics. `spica_record_startup_new_ride`
+opens a separate new journal through the existing owner, requiring an
+explicit choice to leave behind a recoverable old one. A corrupt/failed
+inspection refuses both actions. No journal is discarded by this policy.
+
+Verification executed on exact new source/test Git blobs: strict GCC C99
+and Clang C99 mock-contract fixture PASS, separate Clang AddressSanitizer
+and UndefinedBehaviorSanitizer fixture runs PASS, and `clang --analyze`
+PASS. The mock headers match API signatures but the fixture **does not**
+execute the real record owner, probe, publisher or storage modules. The
+new `apps/bike/record/Makefile` target is committed but was not run
+against a complete checkout: container DNS could not resolve github.com.
+Full repository `make check`, cross-module failure/restart tests, ARM
+cross-build, real GT-I5700/microSD power-loss acceptance and recovery/
+flashing are NOT claimed. GitHub Actions intentionally not used (quota).
+
+Remaining: owner-approved clean-journal continuation with explicit
+unknown pre-restart trip metrics, actual cross-module interruption and
+restart fixtures, eventual runtime startup integration, and separate
+MANUAL physical bring-up/durability evidence.
+
+## WP-1-02 — Explicit clean-session continuation after restart (2026-10-23)
+
+Status: **PARTIAL**. Added a guarded `spica_record_startup_continue` path,
+requiring a prior CLEAN unfinished journal inspection and separate approval.
+A fresh inspection compares identity, modification time and semantic GPX
+prefix before `spica_record_resume` performs its own locked revalidation.
+The ride owner now starts a new ride-engine epoch while preserving existing
+GPX track history; a forced GPX segment split prevents continuity across the
+unknown downtime. `spica_ride_owner_metrics` reports only post-restart
+session stats, distinguished by `spica_ride_owner_has_full_trip_metrics`.
+On stop, the versioned summary uses `continued_after_restart` with all
+full-trip metrics explicitly unavailable. Source journal never undergoes
+implicit repair or deletion. A torn tail must use a separate authorized
+repair protocol; this API refuses it.
+
+The owner/startup/summary regression fixtures were expanded to cover
+consent, changed snapshots, resumed owner lifecycle and summary provenance;
+these tests are wired to the existing record Makefile. Repository-wide
+`make check` and full real-module integration are **not claimed** because
+this runtime has no DNS resolution for github.com; GitHub Actions were not
+used due to quota. Physical ARM/GT-I5700/microSD durability and phone
+installation/recovery evidence remain MANUAL.
+
+Remaining agent TODO: actual cross-module power-interruption/restart/fault
+fixtures and application entrypoint attachment, with no invented hardware
+bindings. Continue from WP-1-02; do not advance to WP-1-03 yet.
+
+## WP-1-02 — Cross-module restart/integrity fixture (2026-10-24)
+
+Status: **PARTIAL**. Added `apps/bike/record/tests/test_integration.c`
+to the existing record Makefile as a test linked against the **real** C
+ride, GPX codec, SRL1 storage, recorder, semantic probe, clean resume,
+startup/recovery, GPX publisher and summary modules. Scenarios exercise
+normal finish, approved clean restart, separated post-restart statistics,
+explicit recovery after a simulated torn tail without source truncation,
+changed inspection snapshot, corrupt complete record and no-clobber outputs.
+File mutations are limited to isolated host `mkdtemp` directories.
+
+**Actually executed:** strict GCC C99 `-fsyntax-only` PASS; strict
+Clang C99 `-fsyntax-only` PASS; Clang static analyzer PASS, for the new
+test source against a standalone contract-equivalent API declaration shim.
+Committed source Git blob `7856f822c394002784cab2c93004849d596df76d`
+matches the locally inspected and syntax-checked file.
+
+**Not executed:** all-real-module link/test, package `make test`,
+whole-repository `make check`, integrated ASan/UBSan and cross-build:
+a complete private checkout cannot be obtained here due to failed
+github.com DNS/network access. GitHub Actions intentionally unused (quota).
+Therefore this is new integration coverage, not verified runtime evidence.
+Physical GT-I5700, microSD electrical power-loss, flashing and restore
+remain MANUAL; no device writes were performed.
+
+Next agent work: execute and fix full-source integration on an accessible
+checkout, then attach an explicit startup selection to a host-testable
+SpicaBike runtime call site without inventing GT-I5700 hardware bindings.
+
+## WP-1-02 — One-choice SpicaBike startup hand-off (2026-10-24)
+
+Status: **PARTIAL**. Added `apps/bike/record/include/spica_record_runtime.h`
+and `src/spica_record_runtime.c`, composing the existing read-only journal
+classification with exactly one explicit start-new, clean-continuation or
+GPX-recovery decision. Consent denials do not mutate storage; after a
+delegated mutation fails, the instance cannot retry without a new scan and
+operator inspection. Recovery never starts a ride; continuation retains
+unknown pre-restart odometry. No device startup hook or guessed path added.
+
+**Actually executed:** GCC 14 strict C99 host mock fixture PASS; Clang 17
+strict C99 fixture PASS; separate Clang AddressSanitizer PASS and
+UndefinedBehaviorSanitizer PASS; Clang static analyzer PASS. These local
+checks used the exact new authored source/header/test with a small
+contract-equivalent startup type/declaration shim and simulated dependencies.
+**Not executed:** full source/header compilation from an entire checkout,
+real-module linked integration fixture, package `make test`, root
+`make check`, ARM cross-build, physical GT-I5700/microSD tests; GitHub DNS
+lookup from the test container still fails. GitHub Actions deliberately not
+started (exhausted capacity). Next: real-source verification and a host
+runtime loop/UI consumer; hardware and flash/recovery evidence stay MANUAL.
+
+## WP-1-02 — Host live-ride event bridge and real-source fixture extension (2026-10-24)
+
+Status: **PARTIAL**. The one-shot runtime now forwards host-supplied clock
+ticks, normalized GPS samples, pause, resume, stop and intentional interruption
+to the existing ride owner. It exposes COMPLETE and INTERRUPTED terminal
+states, refuses actions outside a live recording, and moves to FAILED after
+an I/O/storage error. Filtered GPS samples remain non-terminal. No hardware
+device mapping or automatic journal selection is introduced.
+
+The mock-dependent runtime fixture now exercises live event transitions,
+filtering, one-shot stop, interruption and failure gating. The existing
+real-source C99/POSIX integration fixture was extended with runtime-driven
+new ride, approved clean restart and explicit torn-tail GPX recovery
+scenarios. Its Makefile link list now includes the real runtime source.
+
+**Checks actually executed:** exact staged `spica_record_runtime.c`
+Git blob `0e11a528230d35120cc780354fa8ae13509fa7d0` was compiled and
+run with a separate local 12-event mock-contract harness under GCC C99
+and Clang C99: PASS/PASS. Standalone Clang AddressSanitizer and
+UndefinedBehaviorSanitizer runs: PASS/PASS. Clang static analyzer:
+PASS. The local harness is not the committed `test_runtime.c` fixture
+and does not link the real GPX/storage modules.
+
+**Evidence pending:** running the committed updated mock fixture,
+all-real-source integration binary, package `make test` and
+repository `make check` on a complete checkout. This container cannot
+resolve github.com for private cloning; added integration cases are
+not claimed as executed. GitHub Actions remain intentionally unused
+because the quota is exhausted. ARM cross-build, GT-I5700/microSD
+power-loss and install/recovery evidence remain MANUAL.
+
+## WP-1-02 — live-runtime publication collision regressions (2026-10-24)
+
+The linked real-module GPX integration fixture now covers a complete journal
+after runtime stop when either the target GPX or summary name is already
+occupied. Expected invariants: existing destination bytes unchanged;
+source SRL1 journal still valid and finished; GPX may exist if only summary
+publication is blocked; exclusive pending names cleaned; runtime reports a
+terminal write failure and rejects another stop. A standalone
+`make -C apps/bike/record integration` target has been added alongside
+the existing `make test` / root `make check` integration hook.
+
+Evidence this run: GCC and Clang C99 syntax-only PASS for the newly added
+fixture function (identical to the committed code after removing whitespace),
+using isolated API-compatible declarations. This is NOT a
+successful link or execution with the real in-repo implementations. Git
+checkout and full host tests could not run: `github.com` DNS/connectivity
+is unavailable in the execution container. GitHub Actions were not
+started due to exhausted quota. No ARM cross-build, GT-I5700, microSD or
+physical power-loss evidence was collected. WP-1-02 stays PARTIAL;
+the next actionable item is executing and fixing the actual linked
+real-source integration suite, followed by a simulated SpicaBike flow.
+
+## WP-1-02 — Logical-key startup choice consumer (2026-10-24)
+
+Status: **PARTIAL**. Added `spica_record_flow` as a bounded host-testable
+SpicaBike call site. It runs read-only runtime journal inspection and maps
+logical CONFIRM/PAGE_NEXT/PAGE_PREV/BACK input events to explicit new-ride,
+clean-continuation or GPX-recovery choices. Torn or unsafe journals never
+offer continuation. Repeat or release events are ignored. Leaving an
+unfinished journal for a different new ride requires a cancellable second
+CONFIRM; no old bytes are automatically deleted, truncated or replaced.
+A dispatched mutation is one-shot even on failure. A pending consent is
+cancelled by BACK or navigation. Callers supply filenames and configurations;
+no guessed sysfs, input code, microSD path or phone boot hook is introduced.
+
+**Actually executed:** locally authored and committed flow source, header
+and mock-runtime fixture match GitHub blob SHAs; local GCC and Clang strict
+C99 host tests PASS, Clang AddressSanitizer PASS, UBSan PASS and Clang static
+analysis PASS using a contract-equivalent runtime type/declaration shim.
+The mock fixture verifies choice matrix, consent, ignored/repeated input,
+one-shot failure gating and clean/torn/unsafe cases.
+
+**Not executed:** committed full-real-module integration fixture (now includes
+logical-key flows), complete package `make test`, root `make check` and
+cross-build, because the execution container cannot resolve github.com to
+obtain the private repository. GitHub Actions intentionally not used due
+to exhausted quota. This is a host policy test, not proven 320x480 UI or
+physical input/microSD durability. GT-I5700 and flash/install evidence
+remain MANUAL. Next: full-source integration verification and safe simulated
+SpicaBike UI/loop attachment.
+
+## WP-1-02 — Host-rendered startup-choice page (2026-10-24)
+
+Status: **PARTIAL**. Added a bounded RGB565 320x480 `spica_record_screen`
+read-only page and one-event/redraw step on top of the existing
+`spica_record_flow`. The UI displays eligible NEW/CONTINUE/RECOVER choices
+from the journal category, selected action, a distinct second CONFIRM warning
+before leaving an unfinished ride, and no-action/failure/recorded/recovered
+outcomes. A continued ride visibly says SESSION DATA ONLY and OLD METRICS
+UNKNOWN. Invalid canvas dimensions or choice indices are refused before
+delegating any filesystem mutation. The renderer owns no persistent state
+or physical device path.
+
+**Actually executed (2026-10-24):** strict GCC C99 host
+compile+run PASS; strict Clang C99 compile+run PASS; separate
+AddressSanitizer PASS and UndefinedBehaviorSanitizer PASS; Clang
+static analyzer PASS. A deterministic mock-runtime replay links the
+**real GitHub-byte-identical** `spica_record_flow.c` and
+`spica_render.c` (verified blob SHA) with the new screen and test sources.
+Tests cover absent/clean/torn/unsafe journal state, PAGE/NEXT input, ignored
+repeats/releases, BACK cancellation, two-confirm abandonment, one-shot
+non-retry after failed storage action, continuation metric provenance,
+invalid framebuffer dimensions, buffer canaries and two locked RGB565
+FNV64 snapshots. An RGB565 PPM preview was generated and visually inspected.
+The local shim supplies only a contract-equivalent runtime/header boundary;
+there were no real filesystem-dependent record-module calls.
+
+**Not executed:** full real-header/linked-record `make -C apps/bike/record
+test`, root `make check`, ARM cross-build and physical phone tests:
+`github.com` still cannot be resolved from the isolated host, so a full
+private checkout is unavailable. GitHub Actions intentionally skipped
+because capacity is exhausted. No actual framebuffer/input/GPS/microSD
+or recovery evidence is claimed. Next: execute all-real-source tests and
+join the rendered host chooser to a service-backed simulated application
+loop, keeping hardware work MANUAL.
+
+## WP-1-02 — Bounded service-backed SpicaBike host loop (2026-10-24)
+
+Status: **PARTIAL**. Added `spica_record_service_loop` to bridge the
+existing RGB565 320x480 screen and logical choice flow to the abstract
+clock, storage, input, GPS and display service interfaces. A single step
+polls at most one input and one GPS sample, forwards live fixes/ticks or
+a deliberate START_STOP stop, and presents changed screen state only.
+Fresh key edges must be separated by releases; held/repeated keys cannot
+satisfy a second authorization. Read-only/unavailable storage blocks
+CONFIRM. Clock rollback and service I/O faults latch a non-retrying
+fault; no device paths or automatic recovery are introduced. The owner
+must close/interrupt recording explicitly before tearing down services.
+
+**Actually executed:** GCC and Clang strict C99 build/run PASS; Clang
+AddressSanitizer PASS; Clang UndefinedBehaviorSanitizer PASS; Clang
+static analyzer PASS. The new header/source/test bytes match the Git
+blobs verified for this branch. The deterministic host fixture uses
+mock service callbacks and record/runtime/screen functions: it tests
+one-event redraws, duplicate key suppression, release-separated consent,
+read-only denial, recording GPS/tick/stop, invalid surface, clock rollback,
+initial display failure and GPS I/O fault/no retry. This is contract-level
+test evidence, **not** linked real-service/record/GPX integration.
+
+**Not executed:** full `make -C apps/bike/record test`, existing all-real
+GPX restart/integrity suite and repository `make check` because the
+isolated container cannot resolve github.com to clone the private repo.
+GitHub Actions intentionally not run (quota). No ARM cross-build, phone
+framebuffer/input/GPS adapter, microSD power-loss, GT-I5700 installation
+or recovery evidence is claimed. Next: real checkout integration and
+repair, keeping physical/destructive acceptance MANUAL.
+
+## WP-1-02 — Service-loop clock provenance / terminal GPS faults (2026-10-24)
+
+Status: **PARTIAL**. The service-backed startup loop now copies a validated
+input event and substitutes the authoritative monotonic time returned by its
+clock service before dispatching a new/continued ride decision. This keeps
+an old queued CONFIRM from backdating an initial journal checkpoint; future
+events and clock rollback still fail closed. Recording now exposes unexpected
+GPS owner errors or a runtime entering FAILED instead of reporting success
+and continuing. Ordinary rejected GPS fixes (INVALID/AGAIN) remain
+nonterminal while the runtime itself stays healthy. No new hardware,
+storage path, journal format or implicit recovery policy is introduced.
+
+**Actually executed** on an isolated local copy byte-identical to the
+new GitHub blob sources/tests: GCC C99 -Wall -Wextra -Werror -pedantic -O2
+compile+run PASS, Clang C99 compile+run PASS, independent Clang
+AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS, and
+clang --analyze PASS. The fixture covers input queued before clock
+advancement, release-separated consent, future-key refusal, unexpected
+non-I/O GPS failure, a FAILED runtime, a terminal AGAIN-to-IO conversion,
+and nonterminal rejected fixes. Only required service/record types
+and callbacks were supplied through a locally authored
+**contract-equivalent header shim**; the full repository was not compiled.
+
+**Not executed:** full actual-header make -C apps/bike/record test,
+all-real-source POSIX GPX/restart integration, repository make check,
+ARM cross-build, microSD power-loss or physical GT-I5700 checks. An
+attempted git ls-remote could not resolve github.com; GitHub Actions
+were intentionally not invoked (quota). The next agent-actionable work
+is an actual checkout-based integration run and any fixes it exposes,
+without guessing physical adapter paths.
+
+## WP-1-02 — Explicit journal interruption after service faults (2026-10-24)
+
+Status: **PARTIAL**. Added an explicit one-shot service-loop interruption
+entry point usable after a sticky clock/GPS/input/display error if the ride
+runtime is still RECORDING. It calls the existing recorder close/interrupt
+path without GPX finalization, publication, automatic tail repair or device
+storage discovery. Service shutdown remains a separate caller action.
+After a close failure no retry is allowed; on a redraw error after a
+successful close, runtime INTERRUPTED still records the journal outcome.
+
+**Executed locally:** strict GCC and Clang C99 build/run PASS, independent
+Clang AddressSanitizer and UndefinedBehaviorSanitizer PASS, Clang static
+analysis PASS for a standalone isolated helper-contract harness (not the
+complete repository source or real storage modules). Its cases cover
+explicit interruption after a fault, one-shot refusal, close error and
+post-close display error. The committed `test_service_loop.c` mock-service
+fixture adds these cases but was **not run** against the complete repo:
+`github.com` DNS is unavailable to the container. Full package `make test`,
+linked real-module `integration`, root `make check`, cross-build and
+physical GT-I5700/microSD tests are **not claimed**. GitHub Actions were
+intentionally not used (quota exhausted). Next: execute and repair the
+all-real-source host integration suite, then verify safe service teardown.
+
+## WP-1-02 — Safe service teardown while GPX journal is live (2026-10-24)
+
+Status: **PARTIAL**. The abstract service-loop stop now refuses to shut down
+services while the ride runtime remains RECORDING, including when GPS, clock,
+input or display errors latched normal dispatch off. It returns UNAVAILABLE
+without stopping services. The owner must deliberately finish or explicitly
+interrupt the journal before service teardown; failed-startup service cleanup
+remains a separate rollback path. This does not repair, publish, truncate or
+automatically close any GPX file. A FAILED owner still requires inspection.
+
+**Actually executed:** standalone isolated C99 test of the new stop function
+body with contract-equivalent service/flow types: strict GCC compile/run PASS,
+strict Clang compile/run PASS, separate Clang ASan and UBSan runs PASS, and
+`clang --analyze` PASS. The in-repository mock-service test has new cases for
+normal and fault-latched refusal plus explicit interrupt-before-shutdown; it
+was **not** executed against the complete repository sources and headers.
+
+**Not executed:** `make -C apps/bike/record test`, real-source GPX integration,
+root `make check`, ARM cross-build, physical GT-I5700/microSD power-loss and
+installation/recovery. A fresh GitHub checkout still fails because the
+container cannot resolve github.com. GitHub Actions intentionally skipped
+(quota exhausted). Next: run and fix the complete in-repo integration suite
+when a checkout is accessible. No device writes were performed.
+
+## WP-1-02 — Preserve live journal on first-frame startup failure (2026-10-24)
+
+Status: **PARTIAL**. Auditing the service-backed host loop exposed a
+lifecycle hole: if a caller supplied a runtime already RECORDING and the
+initial 320x480 display presentation failed, startup unwound services
+despite the live GPX journal. The first-frame error now leaves the loop
+started but faulted, with services still available for explicit one-shot
+journal interruption before stop. No normal event/GPS polling or implicit
+recovery is allowed after the fault. For AWAITING_CHOICE and other
+non-recording states, failed startup still rolls back services. Tests
+were added for startup faults with display remaining unavailable or
+recovering before explicit interruption; a failed redraw never reverses
+the journal's INTERRUPTED state.
+
+**Actually executed locally:** an isolated C99 lifecycle test of the
+proposed startup control flow with contract-equivalent service/display
+stubs: GCC and Clang strict C99 build/run PASS, separate Clang
+AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS and Clang static
+analysis PASS. The committed complete service-loop regression fixture
+was **not** executed using the complete project headers/sources.
+A direct `git ls-remote` still failed to resolve github.com; full
+`make -C apps/bike/record test`, `integration`, repository `make check`,
+ARM cross-build, GT-I5700 and physical microSD/power-loss tests were
+not executed. GitHub Actions were intentionally skipped due to exhausted
+capacity. No device writes occurred.
+
+Next: obtain a complete accessible checkout, link/run the real-module
+integration and simulated services/loop tests, then fix failures
+before closing WP-1-02. ARM and physical evidence remain MANUAL.
+
+## WP-1-02 — Guard reentrant SpicaBike service start (2026-10-24)
+
+Status: **PARTIAL**. A second `spica_record_service_loop_start` on an
+already-started loop now returns `SPICA_ERR_UNAVAILABLE` before clearing
+the loop or starting services again. This includes the fault-latched
+first-frame failure path with a live GPX journal; its recorder, service
+lifetime, and one-shot interruption path remain intact. Explicitly stopped
+loops and rolled-back non-recording startup failures may be started again.
+The caller must zero-initialize the loop before first use. The in-repo
+`test_service_loop.c` adds deterministic scenarios for live double-start,
+faulted live double-start, and safe retry after non-live rollback.
+
+**Actually executed locally:** an isolated, contract-equivalent C99 startup
+lifecycle fixture covering these three states: strict GCC and Clang
+compile/run PASS, separate Clang AddressSanitizer and UBSan PASS, and
+Clang static analyzer PASS. This fixture is **not** the complete
+`spica_record_service_loop.c` compiled against the actual project headers.
+The committed mock-service test additions were not executed in a full
+checkout.
+
+**Not executed:** actual-source `make -C apps/bike/record test`,
+`integration`, repository `make check`, ARM cross-build and physical
+GT-I5700/microSD power-loss tests. A direct GitHub clone still fails on
+host DNS resolution; GitHub Actions were deliberately skipped (quota).
+There are no automatic device writes or invented hardware bindings.
+Next: obtain a full checkout, execute and repair integrated tests, and
+keep ARM/device/recovery evidence MANUAL.
+
+## WP-1-02 — Real-source service-loop host replay fixture (2026-10-24)
+
+Status: **PARTIAL**. A new `test_live_integration.c` targets the complete
+host-linked recording path, from abstract Gate 0B simulated input/GPS and
+RGB565 display through flow, runtime, ride metrics, SRL1 writer, GPX
+publisher and summary. Fixtures cover normal finish (GPX + complete metrics),
+explicit interrupt after a GPS-service failure and separate owner-selected
+recovery (unknown metrics), and denial of writes on read-only storage.
+`apps/bike/record/Makefile` now builds this executable in both `integration`
+and `test`, without mocking any in-project recording implementation.
+All filesystem mutations in this test use isolated temporary host folders.
+
+**Actually executed:** GCC C99 and Clang C99 `-Wall -Wextra -Werror
+-pedantic -fsyntax-only` on the new fixture with an isolated declaration
+shim reflecting the GitHub service/flow/record API signatures (PASS).
+This is a syntax-level check, **not** a real-header compile/link or runtime
+host integration result. Reviewed Makefile source membership, no target paths
+or physical device operations were added. The integration/test shell
+recipes now use `set -e`; a separate local POSIX shell reproduction
+confirmed a `false; true` sequence exits 0 without fail-fast and 1
+with fail-fast. This checks failure propagation semantics, **not** the
+linked GPX test executables. A direct container `git ls-remote`
+failed with `Could not resolve host: github.com`.
+
+**Not executed:** linked `make -C apps/bike/record integration`, full record
+`test`, root `make check`, host sanitizer runtime checks, ARM cross-build,
+GT-I5700 and microSD/power-loss/installation/recovery. Do not treat the
+new integration scenarios as passed. GitHub Actions intentionally skipped
+(quota exhausted). Next: run/fix the actual all-real-source suite on a
+complete checkout; keep physical/destructive acceptance MANUAL.
+
+## WP-1-02 — Terminal unavailable after dispatched GPX action (2026-10-24)
+
+Status: **PARTIAL**. The service loop distinguishes a missing/read-only
+storage preflight denial (no dispatched operation; safe to retry on a fresh
+key edge) from the same `SPICA_ERR_UNAVAILABLE` code returned after
+dispatch. The latter now latches the loop, including if rendering the
+failure screen also fails. A dispatched action is one-shot and may have
+already changed the journal. Regression scenarios were added to the
+repository's mock-service fixture. No implicit GPX recovery, file deletion
+or physical device operation was added.
+
+**Actually executed:** verified the original `spica_record_service_loop.c`
+and its public loop header matched GitHub `main` blob SHAs. An isolated
+reproducer compiled the real, complete implementation against only
+contract-equivalent dependent types/callback stubs and reproduced a
+previously failing assertion: dispatched `UNAVAILABLE` had left
+`loop.faulted=false`. After the change (modified source Git blob SHA
+`42c9199e2818795f51845513a15895945227295c`), strict GCC C99
+compile/run PASS, strict Clang C99 compile/run PASS, standalone Clang
+AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS, and Clang static
+analysis PASS. Fixtures cover nonterminal read-only denial, terminal
+post-dispatch unavailable, and failure to redraw the error state.
+These are **isolated actual-implementation tests with mocked dependencies**,
+not the full repository suite.
+
+**Not executed:** committed complete-header `test_service_loop.c`,
+real-source recording `integration`, root `make check`, ARM cross-build,
+GT-I5700 or microSD/power-loss tests. `git ls-remote` still reports
+`Could not resolve host: github.com` for the private checkout. GitHub
+Actions deliberately not run (quota exhausted). Next actionable scope:
+execute and fix full linked GPX/SpicaBike tests on an accessible checkout;
+physical and destructive evidence remains MANUAL.
+
+## WP-1-02 — Bounded incremental replay capacity (2026-10-24)
+
+Status: **PARTIAL**. The eight-slot host simulator had an unintended
+**lifetime** capacity limit: after eight total input events or GPS fixes,
+new pushes returned AGAIN even if all older entries were consumed. The
+repaired input/GPS push paths compact only consumed entries when the
+backing buffer fills, keep unconsumed FIFO ordering, preserve full-queue
+backpressure, and allow long streaming/replay sequences without allocation
+or device assumptions. The service fixture now covers initial full queues,
+partial consumption, pending-order preservation and 100 subsequent
+incremental pushes/polls of both types. The real-source SpicaBike/GPX
+integration fixture additionally requests 20 GPS fixes across one ride;
+that **linked** fixture is committed but remains **UNEXECUTED**.
+
+**Actually executed:** reconstructed the complete Gate 0B service
+package source, public headers, original test, source Makefile and service
+manager from GitHub; each original blob SHA matched. On the original
+simulator, an isolated replay reproduced a failed assertion on the first
+push after four of eight consumed input events. On the branch-identical
+fixed simulator (blob 06b61af3836caa3015dd32526127db31c3a7a75e)
+and updated service test (blob c0ffef27aa766f2783cd21e27ec8f2a98a57c314),
+the **actual full service package test** PASSED using strict GCC C99 and
+Clang C99, separate Clang AddressSanitizer and UndefinedBehaviorSanitizer
+runs, and Clang static analyzer. No dependencies were stubbed in this
+service-package check; it used the real service manager/simulator
+and public declarations. This is host+simulation evidence only.
+
+**Not executed:** the expanded linked make -C apps/bike/record integration
+fixture, complete record package test, repository-root make check,
+ARM cross-build or physical GT-I5700/microSD power-loss and installation
+checks. The isolated host still fails git ls-remote with
+Could not resolve host: github.com; this does not block other
+agent-safe work. GitHub Actions were intentionally skipped due to the
+exhausted quota. Next: execute and repair all-real-module GPX/SpicaBike
+integration on an accessible full checkout, leaving ARM/phone evidence
+MANUAL.
+
+## WP-1-02 — Separate-consent unfinished-ride host integration (2026-10-24)
+
+Status: **PARTIAL**. Extended `apps/bike/record/tests/test_live_integration.c`
+with a full-module host replay for leaving an explicitly interrupted,
+clean unfinished journal. Navigation to NEW needs two release-separated
+PAGE_NEXT presses; the first CONFIRM requests consent, an unreleased second
+press cannot dispatch the new ride, and a released fresh CONFIRM writes
+only a separate `fresh.srl` journal. The scenario verifies the old journal
+is still unfinished, a new GPX journal is finalized, and no old GPX was
+silently published. All files are confined to an isolated temporary host
+folder, not the GT-I5700.
+
+**Actually performed:** checked the current `main` SHA and open PR/working
+branches via the GitHub connection; compared recent historical branches
+with `main`; read current AGENTS/ROADMAP/design documents. Statically
+verified the exact changed test blob and GitHub recursive file tree:
+all 33 C source paths named by record-package Makefile source variables
+exist, the release-separated consent fixture is registered in main(),
+the old/new journal assertions and cleanup names are present, and the
+current real loop/flow implementation contains the expected one-shot
+consent guards. This is **static/repository evidence only**, not a C
+compile or runtime test.
+
+**NOT executed:** `make -C apps/bike/record integration`,
+`make -C apps/bike/record test`, `make check`, sanitizer runtime,
+ARM cross-build or GT-I5700/microSD physical test; the isolated host
+reports `Could not resolve host: github.com`, preventing a complete
+private checkout. GitHub Actions were not started or awaited because the
+quota is exhausted. No phone operations were performed. Next: execute
+and repair the complete linked C99 real-source suite when a checkout
+is available; keep physical and destructive evidence MANUAL.
+
+## WP-1-02 — Live simulated-service clean continuation (2026-10-24)
+
+Status: **PARTIAL**. Added a real-module host integration scenario to
+`apps/bike/record/tests/test_live_integration.c` for an owner-approved
+CONTINUE after explicitly interrupting a one-point ride. The fixture
+reopens the clean unfinished journal after resetting the simulated
+service clock, records one more fix, then stops and verifies a finished
+two-point, two-segment journal. It also checks the new GPX exists and
+the summary reports `status=continued_after_restart` with
+`metrics=unavailable`, rather than claiming whole-trip odometry.
+
+**Actually performed:** fetched the current `main`, AGENTS, roadmap,
+status and area documentation through the connected GitHub API; verified
+no open PR; compared the prior working branch against `main`; checked
+the new fixture's API usage against current record/flow/resume/GPX sources
+and recorded the exact branch diff. This is **static source review only**.
+A direct container `git ls-remote` failed with
+`Could not resolve host: github.com`.
+
+**NOT executed:** the new linked C fixture, package `integration`/`test`,
+root `make check`, sanitizers, ARM cross-build or any GT-I5700/microSD
+power-loss/installation tests. GitHub Actions deliberately not run
+(exhausted quota). Next: obtain an accessible checkout and run/repair
+the complete real-source host integration suite. Physical evidence
+remains MANUAL; no phone commands or destructive writes occurred.
+
+## WP-1-02 — Startup-choice index/bounds fail-closed (2026-10-24)
+
+Status: **PARTIAL**. The caller-owned startup decision flow now rejects
+zero or oversized option counts and out-of-range selected indices before
+dereferencing options, navigating, arming abandonment consent, or
+dispatching an action that can change a GPX journal. A deterministic
+regression was added to `apps/bike/record/tests/test_flow.c`: invalid
+selected index, four-option count, UINT_MAX count, no dispatch, and
+normal dispatch after restoring valid state. No GPX format, data or
+hardware adapter changes were introduced.
+
+**Actually executed:** reproduced a failing assertion against the
+pre-fix full `spica_record_flow.c` implementation reconstructed from
+GitHub source, then strict GCC and Clang C99 compile/run PASS, separate
+Clang AddressSanitizer PASS and UndefinedBehaviorSanitizer PASS, and
+Clang static analyzer PASS with dependency type declarations and
+mock runtime callbacks. The corrected GitHub source blob SHA is
+`be0b2da21986b06c733057059be1523e3d583628`, matching the
+locally tested implementation. This is actual flow-implementation
+host evidence **with dependency shims**, not a real full-header or
+full-record/GPX integration run.
+
+**NOT executed:** the in-repo full-header `test_flow.c` fixture,
+`make -C apps/bike/record test` / `integration`, root `make check`,
+cross-build or actual GT-I5700/microSD tests. The host still cannot
+resolve github.com to fetch a full private checkout. GitHub Actions
+intentionally skipped due to exhausted capacity. Next: run and repair
+the complete real-source host integration suite on an accessible
+checkout; hardware/destructive evidence remains MANUAL.
+
+
+## WP-1-02 — Nonblocking read-only journal type inspection (2026-10-24)
+
+Status: **PARTIAL**. A caller-selected name could resolve to a FIFO with
+no writer. The read-only `spica_record_probe` previously called blocking
+`openat(O_RDONLY | O_NOFOLLOW)` before `fstat` could reject nonregular
+files. It now uses `O_NONBLOCK | O_CLOEXEC` as well, preserving symlink
+protection and ordinary regular-file SRL1 validation. Added a `mkfifoat`
+regression to the actual probe unit test: a three-second alarm ensures
+an older blocking implementation reports test failure rather than hanging
+an unattended host run. The FIFO is created and removed only inside that
+fixture's temporary host directory; no device storage is touched.
+
+**Actually executed in this run:** isolated POSIX host contract reproducer
+(`/tmp/spica_fifo_contract.c`) with GCC C99 PASS, Clang C99 PASS,
+Clang AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS and
+`clang --analyze` PASS. It verified that a no-writer FIFO blocks with
+plain `O_RDONLY`, while `O_NONBLOCK` returns immediately and `fstat`
+identifies the nonregular type. These are **POSIX syscall contract tests,
+not execution of the repository's modified probe module**.
+
+**Not executed:** committed `tests/test_probe.c`, real-source linked
+record `make test` / `make integration`, root `make check`, ARM cross-build,
+physical GT-I5700/microSD or installation/recovery. `git ls-remote` in
+the isolated container still fails DNS resolution of `github.com`.
+GitHub Actions intentionally not triggered (quota exhausted). No flash
+or destructive commands were run. Next agent-safe work: run and repair
+the real-source record and full host checks on an accessible checkout.
+
+## WP-1-02 — Clean restart single-link journal guard (2026-10-24)
+
+Status: **PARTIAL**. Explicit `spica_record_resume` continuation previously
+accepted a valid, clean GPX journal even when it had two hard links.
+The recorder could then append through one name and modify the same inode
+visible through another. Restart now rejects `st_nlink != 1` before opening
+the writable log and checks both the opened and named inodes again after
+taking the nonblocking advisory writer lock. There is no truncation,
+automatic repair, new hardware path or phone operation. The in-repository
+`test_resume.c` regression creates a hard-link alias, expects BUSY with
+no recorder opened and unchanged source length, removes the alias and then
+checks ordinary clean restart.
+
+**Actually executed:** the original `spica_record_resume.c` was copied
+byte-for-byte from current GitHub main (blob
+`297a1f6301e86b862e593b157965157fe5469c4b`). An isolated POSIX host
+fixture with contract-compatible GPX, semantic-probe and storage shims
+reproduced the defect: the unpatched implementation incorrectly accepted
+the hard-linked journal (assertion failure, exit 134). The patched source
+matches the committed Git blob
+`0d70753ae223d0e9e6c68b22707c99c48477c7a6`.
+Strict GCC C99 PASS, Clang C99 PASS, separate Clang AddressSanitizer PASS,
+UndefinedBehaviorSanitizer PASS and Clang static analysis PASS. The fixture
+also confirms ordinary single-link restart remains accepted.
+
+**NOT executed:** the committed `test_resume.c` against real in-repo
+dependencies, `make -C apps/bike/record test` / `integration`,
+repository `make check`, ARM cross-build or GT-I5700/microSD tests.
+The isolated execution container still reports
+`Could not resolve host: github.com`, so a complete fresh private checkout
+remains unavailable. GitHub Actions were intentionally not run (quota).
+Next agent scope: complete actual linked host tests and fix any failures.
+Physical and destructive evidence remain MANUAL.
+
+## WP-1-02 — Retain exclusive new GPX journal fd (2026-10-24)
+
+Status: **PARTIAL**. The fresh recorder previously created a journal
+exclusively, then closed and reopened the name through
+`spica_store_log_open`. A rename or replacement between those operations
+could redirect writes to a different inode. Added the POSIX storage
+`spica_store_log_create_new` entry point: single O_EXCL creation, retained
+read/write fd, no reopening of the name, nonblocking cooperative writer
+`flock` held until close, and basic inode/link validation. The new
+recording path uses this API instead of reserve/close/reopen. It neither
+changes recovery decisions nor erases, truncates or flashes device data.
+Storage and recorder regression tests now check exclusive creation,
+symlink refusal, descriptor identity and writer-lock lifetime.
+
+**Executed:** a bounded local POSIX contract harness using the same
+new helper function body, with contract-equivalent storage declarations,
+passed strict GCC C99 and Clang C99 builds/runs, separate Clang AddressSanitizer
+and UndefinedBehaviorSanitizer builds/runs, and `clang --analyze`.
+The harness exercised duplicate-name refusal, independent flock contention,
+descriptor identity, release on close, and a simulated pathname replacement:
+writes through the retained fd went to the original inode while the new
+name's sentinel bytes stayed intact. This is isolated host/POSIX evidence,
+**not** an in-repository storage or GPX integration run.
+
+**Not executed:** committed `tests/test_storage.c` and `test_record.c`
+against all project sources, `make -C apps/bike/record test` /
+`integration`, root `make check`, ARM cross-build, physical GT-I5700,
+microSD durability or install/recovery. `git ls-remote` still fails:
+`Could not resolve host: github.com`. GitHub Actions were not run
+(exhausted quota). Next agent scope: obtain a complete accessible checkout,
+run and repair the real-source record and repository checks; physical
+power-loss/adapter/flash evidence remains MANUAL.
+
+## WP-1-02 — Nonblocking generic journal opens (2026-10-24)
+
+Status: **PARTIAL**. `spica_store_log_scan`, generic log open/reopen
+and explicit torn-tail recovery now open caller-selected existing names
+with `O_NONBLOCK | O_CLOEXEC | O_NOFOLLOW`, then rely on the existing
+regular-file check. This closes a host hang where an unwritten FIFO at
+the selected name blocks the read-only scan before it can be rejected.
+The committed storage regression creates a local FIFO, covers all four
+entry points with a three-second watchdog, checks the invalid-type
+outcome and verifies the FIFO remains unchanged. No phone storage path,
+automatic truncation or new recovery authorization is introduced.
+
+**Executed:** an isolated POSIX/FIFO contract harness (not the repository
+storage source): GCC C99 PASS, Clang C99 PASS, separate Clang ASan PASS,
+Clang UBSan PASS and Clang static analysis PASS. It verified that the
+pre-fix read-only `openat` blocks without a writer (bounded subprocess
+alarm), whereas the new flag combinations return immediately and
+`fstat` identifies a FIFO.
+
+**Not executed:** the committed `test_storage.c`, actual storage/GPX
+module linkage, `make -C apps/bike/record integration`, root
+`make check`, ARM cross-build or any physical GT-I5700/microSD tests.
+`git ls-remote` fails to resolve github.com in this isolated test
+container; GitHub Actions deliberately skipped due to exhausted quota.
+Next: obtain a complete accessible checkout, run/fix all real-source
+host integration; device, power-loss and install/recovery remain MANUAL.
+
+## WP-1-02 — Cooperative-lock SRL1 torn-tail recovery (2026-10-24)
+
+Status: **PARTIAL**. The generic storage `spica_store_log_recover` could
+truncate a journal still held by an active writer or reached through a
+hard-link alias, and could erase an entirely unverified short record to
+an empty file. Recovery now requires a single-link regular inode, a
+nonblocking exclusive cooperative `flock`, unchanged pathname/inode/size,
+and a second checksum scan under the lock. It refuses recovery without at
+least one verified record. No automatic recovery, device paths or phone
+operation were introduced. GPX-specific owner consent and semantic probes
+remain separately mandatory.
+
+**Executed:** a disposable-host POSIX fixture for independent-fd advisory
+lock contention, hard-link identity and pathname identity with GCC and
+Clang strict C99, separate Clang ASan and UBSan runs, and Clang static
+analysis (all PASS). This is system-call-contract evidence only; it is
+**not** a compiled test of the repository's patched source.
+
+**Not executed:** new in-repository `test_recover_writer_guard`, full
+`make -C apps/bike/storage test`, linked GPX/record integration and root
+`make check` due to unavailable DNS/private checkout. GitHub Actions
+intentionally skipped (quota). No ARM cross-build, GT-I5700/microSD,
+flashing or recovery evidence is claimed. Next: run real-source host
+checks, resolve failures, then separately collect MANUAL physical evidence.
+
+## WP-1-02 — Explicit tail-repair FIFO name-swap guard (2026-10-24)
+
+Status: **PARTIAL**. The owner-authorized `spica_record_repair_tail` could
+block when a formerly verified regular journal filename was replaced with an
+unpaired FIFO between `fstatat` and its `O_RDWR` open. Its open now adds
+`O_NONBLOCK` alongside `O_NOFOLLOW`; the later exclusive flock and
+inode/name/type rechecks still refuse the swapped file and never truncate it.
+
+Added `tests/test_repair_fifo_race.c`, a deterministic GNU/Linux host-only
+linker-wrapped `openat` regression: a stub GPX semantic probe reports a
+torn tail, then the hook renames the 24-byte journal and replaces its name
+with a FIFO immediately before the real repair code opens it. The test
+rejects the missing `O_NONBLOCK` guard without hanging and verifies the
+original bytes remain intact with the new guard. No actual ride data or
+phone storage is used.
+
+**Executed in this run:** the baseline original repair translation unit
+was checked byte-for-byte against the GitHub blob, and the race fixture
+failed as expected on the old source (assertion). With the modified exact
+translation unit and repository headers, isolated fixture compilation and
+execution passed under strict GCC C99, Clang C99, Clang ASan, Clang UBSan,
+and `clang --analyze` without findings. This is **isolated real-implementation
+host evidence with stubbed probe/error dependencies**, not a complete
+repository build.
+
+**Not executed:** `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check`, ARM cross-build,
+or physical GT-I5700/microSD/power-loss/recovery acceptance. The execution
+container still cannot resolve github.com to obtain the full private
+checkout. GitHub Actions were neither launched nor awaited (quota).
+Next agent-safe work is a real-source full linked integration run when
+a full checkout is accessible; hardware acceptance remains MANUAL.
+
+
+WP-1-02 service-start rollback safety (2026-10-25): when a live recording
+owner already exists but a service adapter fails during startup, the host
+service loop retains a fault-latched explicit journal-interruption path.
+The common services manager already rolls back partially started adapters;
+interrupt now closes the unfinished journal without an unavailable display,
+and stop avoids stopping rolled-back adapters again. A non-recording failed
+start still permits a fresh retry. Regression fixtures were committed for a
+mocked start failure and a real-record/GPX/storage flow with simulated GPS
+startup failure. Executed locally: isolated strict C99 lifecycle reproducer
+with the original behavior and patched contract, GCC and Clang PASS; Clang
+ASan, UBSan and static analysis PASS. The actual repository fixtures,
+complete linked integration and root `make check` were NOT executed because
+the host environment cannot resolve github.com for the private checkout.
+Actions intentionally skipped due to quota. WP-1-02 remains PARTIAL;
+cross-build, physical GT-I5700 and microSD durability remain unverified.
+
+
+## WP-1-02 — First RGB565 frame rollback and real-module replay (2026-10-25)
+
+Status: **PARTIAL**. After the service manager started its adapters, a
+failed *first* display presentation with no live recording caused the loop to
+stop the adapters but retain services_started=true even though
+started=false. The non-recording rollback now clears both flags and keeps
+retry semantics consistent. The already-live journal case is intentionally
+different: adapters remain running, normal polling remains fault-latched,
+and only an explicit interruption can close the unfinished SRL1 writer.
+
+Added a mock lifecycle assertion and two deterministic real-source host
+integration scenarios in tests/test_live_integration.c. The first injects
+a failed RGB565 presentation through the simulated display adapter before
+a recording begins, checks that every service is stopped and a subsequent
+startup succeeds. The second starts a real journal, rejects its first frame,
+then explicitly interrupts it even while a subsequent error redraw fails;
+the journal remains unfinished with no GPX publication. No phone paths,
+device flash, automatic recovery or destructive storage action is added.
+
+**Evidence collected:** GitHub API reads of current main, status,
+instructions and affected source files; branch-scope assertions (new test
+registration and static C brace balance) and a targeted diff review. The
+private checkout is unavailable in this execution container:
+git ls-remote https://github.com/husk007/SpicaOS.git HEAD fails with
+"Could not resolve host: github.com". **No C compilation, mock fixture,
+real-source integration, make check, sanitizers or cross-build ran in
+this run.** The new tests are committed as regression coverage but have
+not been demonstrated passing. GitHub Actions intentionally skipped
+(exhausted quota). Full host integration and subsequent fixes remain
+agent work once repository checkout becomes accessible. ARM, physical
+GT-I5700, microSD durability and installation/recovery remain unverified
+MANUAL evidence.
+
+
+
+## WP-1-02 — GPX summary same-inode rewrite protection (2026-10-25)
+
+Status: **PARTIAL**. The summary sidecar publisher previously accepted a
+same-inode GPX modification made after it opened the source if the writer
+restored the old length and mtime. This could attach metrics/point metadata
+to changed GPX bytes. It now rechecks inode, single-link count, length,
+mtime **and ctime** on the held descriptor and final named GPX before
+linking the new sidecar. Mismatch means BUSY with no summary publication;
+the caller must re-inspect the GPX rather than blindly retry. A
+GNU/Linux-only linker-wrapped deterministic regression rewrites GPX in
+place immediately before the final name check, restores mtime and verifies
+that sidecar and pending name remain absent. It also tests ordinary success
+on an unchanged GPX. No existing ride, phone path or firmware is touched.
+
+**Actually executed on isolated host:** the original production source
+(`b7b86cbab50bd39ea1bf89f5e1d497332f45904f`) and original summary
+fixture (`8597388086911ad521cfbb8c68cfe2b111130105`) matched GitHub
+blob SHA. Before the fix, new regression failed as intended (expected BUSY,
+received OK). After fixing, patched production source
+(`f1a92b3f6c1805efa44d5ec0ac41202aa1a771ea`) and committed test
+(`db86a4027d7f275f30f98fe1b462a2f0305885e8`) matched the locally
+tested bytes. Existing original summary tests and new race regression both
+PASS under strict GCC C99 and Clang C99, plus separate Clang ASan and
+Clang UBSan builds/runs. Clang static analysis for source and new fixture
+PASS. The isolated host harness used a compatible local declarations
+header and `spica_store_from_errno` shim, **not** the entire GitHub
+project dependency graph.
+
+**Not executed:** `make -C apps/bike/record test`, full linked real-source
+integration, root `make check`, ARM cross-build, GT-I5700, microSD
+power-loss/durability, install or recovery. Complete private checkout is
+unavailable in this container because `git ls-remote` reports
+`Could not resolve host: github.com`; GitHub Actions were intentionally
+not launched or awaited (quota exhausted). Next agent-safe scope remains
+running/fixing the complete real-source host suites in an accessible
+checkout, followed by separate MANUAL physical evidence.
+
+## WP-1-02 — GPX journal ctime revalidation (2026-10-25)
+
+**PARTIAL.** A single-link unfinished journal is now rejected with BUSY if
+its ctime changes while its semantic probe runs, or between the owner's
+read-only snapshot and explicit recovery or clean continuation. Earlier
+comparisons covered inode, length and mtime but not an in-place edit that
+preserves length and restores mtime. The snapshot now includes ctime seconds
+and nanoseconds; two committed deterministic host regressions exercise probe,
+publication and continuation rejection without authorizing any phone write.
+
+**Host evidence actually executed:** the patched production
+`src/spica_record_recovery.c` was fetched from GitHub, with source Git blob
+SHA verified as `ffee3e94a6eaeba65b1e9f8ff15ea670f1b453db`, and compiled
+and run against isolated POSIX stubs of the record probe, publisher, summary
+and dependency declarations: GCC C99 PASS; Clang C99 PASS; separate Clang
+AddressSanitizer PASS; separate Clang UndefinedBehaviorSanitizer PASS;
+`clang --analyze` PASS. A deterministic ctime mutation preserving original
+inode/size/mtime failed as expected against the *original* GitHub source
+(`8b09dcf2b344acf3203f2d976ef8a1033edc6eb9`), and passed with the fix.
+This is real-implementation isolated host evidence, **not** an integrated
+repository suite: the committed regression tests have not been run here.
+
+**Pending:** `make -C apps/bike/record test`, `make -C apps/bike/record
+integration`, repository `make check` (private checkout blocked because
+github.com DNS is unavailable in the container); no Actions (capacity
+exhausted); no ARM cross-build, GT-I5700 physical tests, microSD durability,
+power-loss, flash, install or recovery evidence. ctime is not a content hash,
+and non-cooperating writers remain outside the advisory-lock guarantee.
+Continue WP-1-02 with full real-module integrated host tests when checkout
+access is restored, then keep physical acceptance MANUAL.
+
+## WP-1-02 — Invalid GPS/UTC samples split subsequent GPX segments (2026-10-25)
+
+**PARTIAL.** A rejected bad or stale GPS fix invalidates the ride position
+anchor, but previously left the recorder GPX anchor unchanged. If a fresh
+point followed within `max_gap_ms`, the exported track could join two
+accepted points across the missing fix. Likewise, the ride engine could
+accept a GPS sample with an invalid UTC timestamp that the GPX codec omitted,
+leaving a continuous GPX track across the rejection. The live owner now marks
+an in-memory segment break in both cases, preserving prior points and journal
+bytes until a subsequent valid point is appended. Automatic/manual pauses
+retain their existing segment boundaries. Clock rollback still follows the
+separate fail-closed path; no GT-I5700 GPS device path is assumed.
+
+**Repository/static evidence this run:** verified the current `main` SHA,
+read the AGENTS/ROADMAP/STATUS and applicable architecture/hardware/bike docs,
+checked that there were no open PRs, and added two C test-fixture branches:
+owner-stub behavior and real-source GPX/SRL1 integration with bad, stale and
+invalid-UTC samples. Source changes and test registration were reviewed
+statically. A standalone C99 harness using the changed owner-fix function
+body, with mocked ride/recorder calls, actually ran: GCC PASS, Clang PASS,
+Clang AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS and
+`clang --analyze` PASS. This is an isolated decision-contract test, **not**
+linked execution of repository modules. The checkout host's `git ls-remote`
+and HTTPS attempts failed (github.com DNS/outbound access), so the committed
+owner/integration fixtures, full linked suite, root `make check` and ARM
+cross-build **were not executed**. The committed tests are pending, not PASS. GitHub Actions were intentionally
+skipped (exhausted quota). GT-I5700, microSD/power-loss and install/recovery
+evidence remain MANUAL; no phone operation or flashing occurred. Next agent
+work: execute and repair full real-source host suites once checkout is
+accessible.
+
+## WP-1-02 — Durable GPX checkpoints during GPS silence (2026-10-25)
+
+**PARTIAL.** Existing periodic checkpointing was driven by accepted GPX point
+writes. If GPS stopped yielding positions just after an append, the journal
+could remain dirty across repeated validated service clock ticks without
+another checkpoint. The live ride owner now checkpoints a dirty journal on
+the configured monotonic interval even if the GPS service returns AGAIN/END.
+The new recorder dirty flag is set by a successful SRL1 append and cleared
+only after successful fsync; resume starts clean after its own checkpoint.
+Clean idle ticks do not repeatedly sync. A failed timed checkpoint moves
+the owner to FAILED and closes the journal for explicit inspection, without
+final GPX or summary publication. This is not a target-device background
+service or claim of successful microSD power-loss durability.
+
+Regression coverage committed: owner clock/dirty/failure fixture, real
+storage-recorder dirty-flag assertions and an end-to-end simulated-service
+clock-without-GPS fixture using real ride/GPX/SRL1 modules.
+**Executed on isolated host:** baseline tick policy failed the new
+checkpoint assertion (expected), and corrected tick code passed GCC C99,
+Clang C99, Clang ASan, Clang UBSan and Clang static analysis using mocked
+ride/record dependencies. These are NOT passes for the committed fixtures.
+**Not executed:** linked record `make test`/`make integration`, root
+`make check`, ARM cross-build, physical GT-I5700/microSD power-loss or
+install/recovery verification. Container cannot obtain complete private
+GitHub checkout, so those tests remain outstanding. GitHub Actions skipped
+(quota exhausted); the runner is not stopped for this limitation.
+Next agent-actionable work remains WP-1-02 complete host integration and
+fixes; physical testing stays MANUAL.
+
+## WP-1-02 — GPS silence expiry splits GPX segments (2026-10-25)
+
+**PARTIAL.** When the ride engine marks a GPS position stale after a
+clock-only timeout, the existing GPX recorder must not connect a later
+valid point to the last pre-outage point merely because the GPX codec's
+`max_gap_ms` is longer. The owner now marks a segment break on the
+fresh-to-stale transition in `spica_ride_owner_tick` and, if the first
+new fix itself detects the timeout, before passing that fix to the codec.
+Neither situation invents track points or modifies old journal records.
+A rejected backward clock is not considered GPS expiry.
+
+Regression fixtures added to the existing owner mock and real service-loop
+integration suite cover exact timeout boundary, clock-only expiry, direct
+arrival after silence and two-point/two-segment published GPX. The owner
+mock now captures checkpoint interval/initial timestamp, matching real
+recorder initialization; its previous zero-value checkpoint setup could
+misrepresent timed-sync behavior.
+
+**Actually executed:** GCC strict C99, Clang strict C99, standalone Clang
+ASan, standalone Clang UBSan and Clang static analyzer PASS for an isolated
+policy-contract harness exercising both split paths and clock rollback.
+**Not executed:** the newly committed full-source tests, `make -C
+apps/bike/record test`, `make -C apps/bike/record integration`, repository
+`make check`, ARM cross-build or physical GT-I5700/microSD durability.
+The container still fails resolving github.com for a complete private
+checkout. GitHub Actions deliberately not started (exhausted quota).
+The next agent-actionable scope is real-source integration execution/fixes
+once checkout access is available; hardware/installation remains MANUAL.
+
+## WP-1-02 — Post-probe GPX publication snapshot guard (2026-10-25)
+
+**PARTIAL.** Added an extra source-identity/mtime/ctime/length check on both
+the held GPX journal fd and its filename immediately after the publisher's
+second semantic probe, before linking the pending no-clobber output. A
+non-cooperating writer's completed GPX point appended after that probe now
+makes publication reject the stale snapshot with BUSY. Original journal
+bytes remain untouched; a failed pre-link operation removes only its own
+new temporary file. The check narrows a race but cannot make advisory file
+locks mandatory or eliminate changes that occur after the final stat.
+
+Registered a new deterministic GNU/Linux `--wrap=spica_record_probe` host
+regression; it appends a well-formed record after the final probe, requires
+no output publication, then checks that a fresh authorized attempt includes
+all points. Repository blob/Makefile registration and exact guard ordering
+were reviewed statically. An **isolated POSIX snapshot-contract reproducer**
+(not linked to SpicaOS modules) was compiled and executed: GCC C99 PASS,
+Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS and Clang static analyzer
+PASS. **The committed real-source regression has not been executed.** The full private repository cannot be cloned by this host
+(github.com DNS unavailable), so `make -C apps/bike/record test`,
+`integration`, root `make check` and a clean cross-build remain
+UNEXECUTED. GitHub Actions intentionally skipped due to exhausted quota.
+There is no physical GT-I5700, microSD power-loss, flash, install or
+recovery evidence from this change. Next agent action is the complete
+real-source host test/integration run and any corrections; phone work
+remains MANUAL.
+
+
+## WP-1-02 — Explicit interruption checkpoints pending GPX points (2026-10-25)
+
+**PARTIAL.** The live owner interruption previously closed an unfinished
+SRL1 journal regardless of whether accepted GPX points remained pending
+their next checkpoint. This could claim an orderly interrupted ride even
+though those newly appended records had not been fsynced. The owner now
+performs a file-and-parent-directory checkpoint for a dirty journal before
+releasing the writer. A clean journal closes without an extra sync.
+The known last checkpoint clock anchor is used; no fresh GPS/clock/display
+service is required after a fault. A failed checkpoint or close is terminal,
+with no implicit retry, GPX footer, publication or recovery. Original source
+data is not deleted.
+
+Repository regression coverage: updated the existing mock owner fixture
+for dirty/clean interruption, injected checkpoint and close errors and
+one-shot guards. The linked real-source service-loop fixture now checks
+that an accepted point which was still dirty before a simulated GPS-service
+failure has been checkpointed after the owner explicitly interrupts. The
+record Makefile already registers both fixtures, but these modified
+in-repository tests were **not executed** in the current environment.
+
+**Evidence actually executed:** an isolated C99 contract harness mirroring
+this interruption boundary with mocked record dependencies: original
+close-without-checkpoint contract failed an expected assertion; patched
+contract passed GCC 14 C99, Clang 17 C99, separate Clang ASan and UBSan,
+and Clang static analysis. This is **not** full-source GPX/storage/linkage
+or a clean-checkout test result. The complete private repository cannot be
+cloned here (`Could not resolve host: github.com`); `make -C
+apps/bike/record test`, `make -C apps/bike/record integration`,
+root `make check` and ARM cross-build were NOT run. GitHub Actions were
+not run or awaited because the quota is exhausted.
+
+Durability here means POSIX fsync at the host/filesystem contract level.
+No physical GT-I5700, microSD electrical-power-loss or flash/recovery
+evidence is claimed. Next executable work remains obtaining an accessible
+complete checkout to run and fix the linked host suites. Hardware proof
+remains MANUAL, and WP-1-02 stays PARTIAL.
+
+
+## WP-1-02 — Revalidate GPX continuation after the locked semantic probe (2026-10-25)
+
+**PARTIAL.** Clean SRL1/G1H/G1P journal continuation previously compared
+the two semantic probe results (record count, segment count, final UTC and
+coordinates) and inode/length. A non-cooperating process could replace an
+*earlier* checksummed GPX point with a same-length valid point immediately
+after the second probe returned, leaving those summary values unchanged.
+The recorder could then reopen a now-different track using stale validation.
+
+The resume adapter now compares device/inode, single link, size, **mtime**
+and **ctime** (seconds + nanoseconds) across the named journal and the held
+descriptor before and after the second probe, and again after its initial
+checkpoint. A mismatch returns BUSY/IO, releases the writer and leaves the
+journal for explicit reinspection. No automatic truncation, repair, GPX
+publication, hardware I/O or destructive action was introduced.
+
+Added a GNU/Linux `--wrap=spica_record_probe` regression replacing an
+earlier point after the second probe and recomputing the SRL1 checksum.
+It checks BUSY/no writer, that the revised original is still semantically
+valid, and that a later explicit fresh resume is permitted.
+
+**Executed on host:** baseline **FAIL** (the stale source was accepted),
+patched real `spica_record_resume.c` + isolated contract-compatible
+GPX/journal dependencies **PASS** with strict GCC 14 C99, Clang 17 C99,
+Clang AddressSanitizer, UndefinedBehaviorSanitizer, and static analysis.
+The new regression source was also compiled/run with that isolated contract
+and simulated journal, not all real modules. **Not executed:** the committed
+full-module GNU/Linux regression, `make -C apps/bike/record test`,
+`make -C apps/bike/record integration`, root `make check`, and ARM
+cross-build; private-repo checkout is unavailable due to github.com DNS
+in the host test environment. GitHub Actions intentionally skipped
+(exhausted quota). This conservative POSIX metadata check is not a
+cryptographic guarantee against uncooperative writers, coarse timestamps
+or an adversarial final check/use race. Physical GT-I5700/microSD
+durability/installation remains MANUAL. Next: run/fix the actual linked
+record, simulator and root host checks on an accessible checkout.
+
+## WP-1-02 — Guard second consent against duplicate key-down (2026-10-25)
+
+**PARTIAL.** The record startup policy had a gap between its displayed
+`CONFIRM AGAIN` warning and actual consent: two direct pressed events
+could authorize NEW while a previously unfinished GPX journal exists,
+without an intervening CONFIRM release. The policy now requires the
+actual (non-repeated) key-up to be observed by `spica_record_flow_input`
+after the first warning; a later new key-down may then dispatch once.
+BACK and page navigation invalidate pending approval. The host
+service-loop now forwards CONFIRM releases when warning is active.
+Unfinished source journals remain untouched and the runtime is one-shot.
+
+A local test exercised the byte-identical modified `spica_record_flow.c` with contract-compatible startup/runtime mocks: GCC C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS, Clang static analysis PASS. The pre-fix source (Git blob be0b2da21986b06c733057059be1523e3d583628) reproduced an assertion failure on duplicate pressed events. These are isolated tests, NOT full in-repository builds.
+
+The committed flow/screen/service-loop regression suites, real GPX/storage linkage, `make -C apps/bike/record test`, `make -C apps/bike/record integration`, root `make check`, and ARM cross-build were NOT run: full private checkout still fails DNS (`Could not resolve host: github.com`). GitHub Actions intentionally skipped (quota). GT-I5700/microSD/power-loss/recovery evidence is MANUAL.
+Remaining WP-1-02 agent scope is running/fixing the complete linked
+host test/integration suite. Physical power-loss and GT-I5700 evidence
+remain MANUAL. Do not claim CI/flash/physical verification.
+
+## WP-1-02 — Pending GPX name-swap rejection (2026-10-25)
+
+**PARTIAL.** After exclusive creation, write and fsync of the GPX publisher's
+pending output file, a non-cooperating process could replace its name with a
+symlink before linkat. The previous implementation checked the source journal
+but not this pending output name, and unconditional error cleanup could also
+remove the foreign replacement. The publisher now compares the held pending
+file descriptor with the path (regular file, single link, matching device and
+inode) immediately before publishing. Error cleanup retains the fd until its
+own identity check, and only removes the pending path if still owned.
+
+The already-registered `test_publish_probe_swap.c` now injects a pending
+symlink swap after the second semantic probe and asserts BUSY/no published
+GPX/preserved replacement, then a new successful publication. This modified
+real-source regression and the package/root test suites were **not run**.
+An isolated host POSIX descriptor/path-identity contract fixture ran: GCC
+C99 PASS, Clang C99 PASS, Clang ASan PASS, Clang UBSan PASS and Clang static
+analysis PASS. This evidence is not linked execution of SpicaOS modules.
+Host checkout still fails `Could not resolve host: github.com`; no ARM
+cross-build, GT-I5700, microSD power-loss or install/recovery evidence.
+GitHub Actions intentionally not started due to exhausted quota. This check
+narrows but cannot close a malicious check-to-link/unlink race in an untrusted
+directory. Next agent task: execute/fix full real-source `make test`,
+`make integration`, `make check` when checkout is available.
+
+## WP-1-02 — Host GPX journal exporter safety parity (2026-10-25)
+
+**PARTIAL.** The host `scripts/gpx_journal.py` exporter now rejects POSIX
+FIFO sources without blocking (nonblocking open followed by regular-file
+validation). In the validated G1P stream it rejects impossible calendar dates,
+UTC outside 2000–2099, repeated/backward timestamps across segments, and
+a segment break before the first accepted point. These checks align the
+host-only export policy with the existing C GPX journal semantic probe;
+they do not change the on-device recorder, publish existing files, or
+authorize any GPX source repair.
+
+**Executed host evidence:** the original exporter and original host test
+were reconstructed byte-identically from GitHub main (verified Git blob
+SHAs), then patched. The patched blobs match the files tested locally.
+Python 3 unittest discover: **12/12 PASS**; `python3 -m py_compile`
+both files: **PASS**; Python `-X dev` unittest: **12/12 PASS**.
+New regressions fail against the original exporter (including a child
+timeout when opening a FIFO with no writer); existing 8 tests pass on the
+original. Tests run on these exact isolated files, **not** on a complete
+checkout. `make -C apps/bike/record test`, `integration`, root
+`make check` and ARM cross-build remain **UNEXECUTED** because the host
+cannot resolve `github.com` to retrieve the full private repository.
+GitHub Actions intentionally skipped (exhausted quota). No microSD
+power-loss, physical GT-I5700, flash or install/recovery evidence claimed.
+
+Next WP-1-02 step is the full linked host suite once a checkout is
+accessible. Physical and destructive validation remain MANUAL.
+
+## WP-1-02 — Host GPX staging filename integrity (2026-10-25)
+
+**PARTIAL.** The standalone Python journal exporter now validates the
+pending GPX output's filename against the held file descriptor after fsync
+and before no-clobber publication. A swapped symlink/regular file is refused;
+error cleanup only unlinks its own original pending inode. Publication
+explicitly does not follow a substituted symlink, though a hostile
+check-to-use race still requires a trusted output directory.
+
+**Executed locally:** two deterministic name-swap failures reproduced on
+the original main-source implementation; patched standalone exporter plus
+original 12 tests and new 3 tests: Python unittest **15/15 PASS**,
+`python3 -X dev` unittest **15/15 PASS**, `py_compile` PASS.
+The starting exporter and test files matched GitHub blob SHAs before
+modification. These are isolated host Python tests, not a linked C or
+complete-checkout run. `scripts/check.sh` includes the new regression.
+Full `make -C apps/bike/record test`, `integration`, root `make check`,
+ARM cross-build and phone/microSD power-loss evidence remain **NOT RUN**:
+the container still cannot resolve github.com for full checkout.
+GitHub Actions skipped (quota exhausted). No GT-I5700 device operation.
+
+## WP-1-02 — Host exporter source snapshot consistency (2026-10-25)
+
+**PARTIAL.** The read-only Python SRL1 exporter now refuses stale output
+when its source is modified during record inspection, replaced or removed
+after decoding, or appended to while the output is being staged. The
+inspection compares the held file descriptor and pathname, including
+device/inode, size, file type/link count, mtime and ctime, then rechecks
+before the no-clobber GPX publication. Failure leaves the source unchanged
+by the exporter and removes only its own staging file; no repair/retry or
+automatic recovery is authorized. These metadata guards do not lock out
+non-cooperating writers or provide a cryptographic content seal.
+
+**Executed in an isolated exact-source host reconstruction:** the modified
+`scripts/gpx_journal.py` matches its GitHub branch blob; the two existing
+test files match their original main blob SHAs, and the five new regression
+cases match the new branch blob. Python 3.13 unittest discovery:
+**20/20 PASS**; `python3 -X dev` unittest: **20/20 PASS**;
+`py_compile` on the three test modules and exporter: **PASS**;
+`bash -n scripts/check.sh`: **PASS**. A full checked-out repository
+was unavailable due to `github.com` DNS failure, so real linked
+record/storage/GPX tests and root `make check` were **NOT RUN**.
+GitHub Actions intentionally skipped (quota exhausted).
+ARM cross-build, microSD power-loss, physical GT-I5700 and
+installation/recovery evidence remain MANUAL.
+
+Next agent-actionable scope: run and repair real-source
+`make -C apps/bike/record test`, `integration` and root `make check`
+on an accessible complete checkout; WP-1-02 stays PARTIAL.
+
+## WP-1-02 — Host-exporter GPX numeric grammar aligned with C probe (2026-10-25)
+
+Status: **PARTIAL**. Compared the real checked-in
+`apps/bike/record/src/spica_record_probe.c` parser against the host
+`scripts/gpx_journal.py` G1P regex. The host exporter accepted
+noncanonical coordinates with redundant leading zeros and arbitrary-length
+integer portions, plus elevation integer portions over six digits. The C
+probe rejects these values. The exporter now applies the same numeric
+grammar before publishing a new GPX: canonical one-to-three-digit coordinate
+integer portions without leading zeros, seven decimal places; at most
+six elevation integer digits, one decimal place. Signed zeros and boundary
+coordinates accepted by the C grammar remain allowed. No journal repair,
+file overwrite or hardware path is introduced.
+
+**Actually executed** on the patched **real Python exporter** and exact
+new regression source (not a mock of its decode logic): normal host Python
+`unittest discover` **3/3 PASS**, `python3 -X dev` **3/3 PASS**,
+`py_compile` **PASS**. The three test methods contain ten negative
+cases and three accepted values; each runs the SRL1-to-GPX CLI function,
+checks that source bytes were preserved, and checks staging cleanup.
+Reinstating the old regex reproduced ten expected failing assertions.
+Original exporter reconstructed locally matched `main` blob
+`07f28cf9eb82e6610a32c1a27448b06ea0ef05c4`;
+modified exporter/test matched the GitHub branch blobs
+`c1776441dfd04a02a05b87577364f6ca41a45a52` and
+`9dcbbad91b8925fd4f679008a4e938fee2e58788`.
+The test is registered in `scripts/check.sh`.
+
+**Not run:** a full clean checkout and existing repository Python test
+suite, real-linked C GPX/record/storage `make test` and
+`make integration`, root `make check`, ARM cross-build, electrical
+microSD power-loss tests, physical GT-I5700 or flash/restore work.
+The test container still cannot resolve/retrieve private github.com for
+a complete checkout. GitHub Actions were intentionally not started due
+to exhausted quota. No physical or cross-build evidence is claimed.
+
+Next WP-1-02 agent-actionable task: obtain a full accessible checkout,
+execute/fix complete real-module host record/simulator tests and
+`make check`. The phone/install/recovery evidence remains MANUAL.
+
+## WP-1-02 — Same-inode pending GPX content changes after fsync (2026-10-25)
+
+**PARTIAL.** The target-side C no-clobber publisher now records the pending
+GPX file's size and mtime/ctime immediately after a successful file fsync.
+After its final semantic journal probe, it rejects publishing if those
+attributes or pending inode identity changed before the atomic link. This
+closes the identified same-inode append gap in the existing symlink/name
+identity check. On a detected modification the caller receives BUSY, no
+new GPX is linked, and only the original pending name is eligible for
+cleanup. The source SRL1 journal remains unchanged. Cooperative-writer
+and trusted-directory assumptions still apply: there is a bounded
+check-to-link race and no cryptographic content guarantee.
+
+The existing `tests/test_publish_probe_swap.c` GNU/Linux wrapper (already
+registered in `apps/bike/record/Makefile`) was extended to append to the
+held pending inode after the second semantic probe. It verifies refusal,
+absence of published/staged output, and successful fresh publication.
+**The changed real-source test was NOT executed.**
+
+**Actually executed:** an isolated POSIX stat/descriptor contract model
+reproducing the previous inode-only false acceptance and exercising the
+new size/timestamp comparison: GCC C99 PASS, Clang C99 PASS, Clang
+AddressSanitizer PASS, Clang UndefinedBehaviorSanitizer PASS, and
+Clang static analyzer PASS. The model does not link project modules.
+The container still cannot resolve github.com to obtain a complete
+private checkout, so full `make -C apps/bike/record test`, `integration`,
+root `make check` and ARM cross-build are UNEXECUTED. GitHub Actions were
+not started/awaited (exhausted quota). GT-I5700, physical microSD
+power-loss, flash and recovery evidence remain MANUAL. Next agent-safe
+scope: obtain accessible checkout, run and repair the complete linked
+SpicaBike recorder/GPX/storage and repository checks.
+
+
+## WP-1-02 — Ride-summary pending output snapshot guard (2026-10-25)
+
+**Status: PARTIAL.** In the C99/POSIX sidecar writer, the `.summary.pending`
+inode is now captured after writing/fsync and checked against its name just
+before `linkat`. Both must be a matching single-link regular inode;
+size/mtime/ctime must be unchanged since `fsync`. A foreign replacement is
+not unlinked during error handling: cleanup compares the still-held fd with
+the pending name. This prevents deterministic symlink substitutions and
+in-place append from being published in the tested POSIX model, without
+modifying the journal or the source GPX.
+
+The pre-existing real-module `test_summary_source_change.c` fixture,
+already wired in the record Makefile, now injects pending symlink swap and
+same-inode append after staging, asserting BUSY, no final summary and
+correct ownership of pending cleanup. **Actual execution evidence:**
+isolated POSIX helper-contract GCC/Clang strict C99 compile/run PASS,
+Clang AddressSanitizer PASS, UndefinedBehaviorSanitizer PASS and
+static analysis PASS. These tests did **not** compile/link the full
+modified summary module and committed fixture together. The full
+private repository checkout and its `make test`/`integration`/
+root `make check` remain unexecuted due to GitHub DNS/network failure
+from the container; GitHub Actions deliberately skipped due exhausted
+quota. No ARM cross-build, physical phone/microSD power-loss or
+install/recovery evidence is claimed. This assumes a trusted containing
+directory and cannot seal against a malicious final check/use race.
+
+Next: run and repair the complete real-module SpicaBike recording,
+storage, GPX and simulator suites on an accessible checkout.
+
+## WP-1-02 — Late host GPX staging mutation after source check (2026-10-25)
+
+**PARTIAL.** The Python SRL1 journal exporter checked its fsynced pending
+output **before**, but not **after**, its final journal-source callback.
+A pending-name symlink swap or append to the original pending inode during
+that callback could therefore be linked into the published GPX. The host
+exporter now repeats the unchanged regular-single-link inode, size, mtime
+and ctime check after the callback and before the no-overwrite hardlink.
+Failure never edits or repairs the source; staging cleanup retains the
+prior ownership check and preserves a foreign replacement. This narrows
+the replayable window, not a hostile filesystem check-to-use race.
+
+**Executed:** exact GitHub-main-matched Python module and existing test
+were reconstructed locally (original blobs
+`c1776441dfd04a02a05b87577364f6ca41a45a52` and
+`6d079429f94a1dfd86bf4f69888ce144dc9626c7`).
+Two newly added regression cases failed on the original module (a late
+symlink swap and same-inode append), then **6/6 PASS** after the fix,
+including successful unchanged-source publication and prior swap cases.
+`python3 -X dev` also **6/6 PASS** and `py_compile` **PASS**.
+The patched module and test were confirmed byte-identical with feature-
+branch Git blobs `295e0d669a261945148cd0e28b6bb6fa985bce31`
+and `1365b3517099f7924a428b21d3067b3a906c0a70`.
+This is verified Python host-only scope, **not** linked C integration.
+
+**Not run:** full repo `make test`, `make integration`, `make check`
+and ARM cross-build: clone remains blocked by
+`Could not resolve host: github.com` from the test container.
+GitHub Actions intentionally skipped because of exhausted quota.
+Real GT-I5700, physical microSD power-loss and flash/recovery evidence
+remain MANUAL. No device operation was performed.
+Next: execute and fix the complete real-module record/storage/GPX/
+SpicaBike integration suite once a checkout is reachable.
+
+## WP-1-02 — Stable decimal serialization of persisted metrics (2026-10-25)
+
+Status: **PARTIAL**. The versioned final-ride summary now formats
+distance and speed with a locale-independent ASCII decimal point using
+bounded unsigned whole/fraction values (three digits, carry on rounding),
+rather than locale-dependent `%.3f` conversions. Implausibly large
+values above 1e12 are refused before a staging file is created.
+No change to recovered/continued-unavailable values or to the checksum
+and no-clobber publication design. The committed summary regression now
+checks the FNV-1a line against the preceding bytes, decimal carry and
+range refusal. It additionally checks a comma-decimal locale if installed,
+and otherwise reports that optional case as SKIP.
+
+Evidence **actually executed locally**: the 427-byte `metric_milli`
+helper was verified text-identical to the feature-branch source using
+FNV-1a `5ce468ac` and compiled/ran in an isolated C99 contract with
+GCC strict warnings (PASS), Clang AddressSanitizer + UndefinedBehaviorSanitizer
+(PASS), plus Clang static analysis (PASS). This is **only isolated helper
+evidence**: the changed real SpicaOS C module, `test_summary.c`,
+`make -C apps/bike/record test` / `integration` and the repository
+`make check` have not run together. The host container cannot reach
+`github.com` to clone the private repository. GitHub Actions were
+deliberately skipped because their capacity is exhausted.
+
+Still unverified: ARM cross-build and physical GT-I5700 operation, real
+microSD interruption/durability, installation/flash/recovery.
+Next agent scope remains complete-checkout linked tests and fixes, not
+a claim of hardware readiness or progression to WP-1-03.
+
+
+## WP-1-02 — Explicit tail-repair snapshot revalidation (2026-10-25)
+
+Status: **PARTIAL**. The opt-in GPX torn-tail repair operation previously
+compared only regular-file inode, size and link count, while its second
+semantic probe compared only the verified byte offset and torn-tail flags.
+A valid same-sized rewrite or same-inode edit with restored mtime could
+therefore pass the last check before the owner-authorized `ftruncate`.
+The repair now requires the two full GPX semantic snapshots to agree
+(point/segment counts, final UTC/position, completion and tail flags) and
+requires matching inode, size, mtime and ctime both at locked reopen and
+immediately before truncation. The original source data is unchanged on BUSY.
+
+**Actually executed:** GitHub main source was copied byte-for-byte to an
+isolated host checkout, verified against the original blob SHA
+`aaa81ae1ff92a8c692b2d7d605a2ea912b8dd878`. The old code failed
+the deterministic simulated semantic-snapshot regression. The modified
+real `spica_record_repair.c` and a test fixture with compatible contract
+header shims passed GCC C99, Clang C99, Clang ASan, Clang UBSan and Clang
+static analysis (all PASS). The two simulated mutation cases returned
+BUSY without truncation; the unchanged fixture allowed repair. This is
+isolated actual-module host evidence with a mocked semantic probe, **not**
+an execution of the linked repository GPX scanner, existing repair tests,
+full `make test`, `make integration` or root `make check`: full private
+checkout is unavailable to the container (github.com DNS resolution).
+GitHub Actions were deliberately skipped (quota). Cooperative writer
+locking is still mandatory; metadata checks cannot guarantee safety
+against adversarial check-to-use races. ARM/GT-I5700/microSD power-loss
+and installation evidence remain MANUAL. Next executable scope: linked
+host record/GPX/storage/SpicaBike suites on a complete checkout.
+
+## WP-1-02 — Read-only GPX probe stable source snapshot (2026-10-25)
+
+Status: **PARTIAL.** A read-only `spica_record_probe` scan previously could
+return success after reading a checksum-valid journal even if the opened
+inode was appended or its caller-selected name was atomically replaced
+during the scan. After the last record, the probe now compares its initial
+regular-file identity and content-change metadata (device/inode, mode,
+link count, size, mtime and ctime) against both the held descriptor and the
+named path. A mismatch returns BUSY and clears the accepted probe result;
+no GPX journal is written or repaired. Metadata checks require a trusted
+caller-owned directory/cooperative-writer policy and cannot guarantee
+protection against adversarial final-check races.
+
+The actual `apps/bike/record/tests/test_probe.c` fixture now triggers an
+append and same-content rename after a valid SRL1 payload read via a
+GNU/Linux linker `--wrap=read` hook. The ordinary unchanged journal still
+uses the original probe API and expectations. **Committed real-module
+fixture execution is not claimed.**
+
+**Actually executed locally:** a standalone POSIX contract test containing
+the exact new `same_snapshot` comparison logic, with real file descriptors,
+append and atomic pathname replacement, passed strict GCC C99 and Clang
+C99 compile/run, separate Clang AddressSanitizer and UndefinedBehaviorSanitizer
+runs, and Clang static analysis. This validates the isolated predicate,
+**not** compilation of the complete changed SpicaOS module or its linked
+regression fixture. A full private repository checkout remains inaccessible
+in the test container (github.com DNS failure). `make -C apps/bike/record
+test`, `integration`, root `make check` and ARM cross-build were **not run**.
+GitHub Actions were not run or awaited because capacity is exhausted.
+Physical GT-I5700, microSD power-loss, flash/install/recovery evidence
+remains MANUAL; no device operation occurred.
+
+Next agent-executable scope: obtain complete checkout, run and repair all
+real-source SpicaBike/record/GPX/storage integration and repository checks.
+
+## WP-1-02 — Explicit torn-tail repair: post-mutation outcome guard (2026-10-25)
+
+**PARTIAL.** A post-`ftruncate` failure could previously return BUSY,
+CORRUPT or IO despite an already-shortened SRL1 journal. The repair API
+now tracks whether the authorized truncation succeeded; any later
+verification, filesystem sync or close error is reported as
+`SPICA_STORE_DURABILITY_UNKNOWN` to force reinspection and prevent a
+caller from assuming the old tail still exists. Before the mutation,
+refusal statuses remain unchanged. Normal fully checked repair stays OK.
+
+Two deterministic simulated post-truncate failures have been added to the
+existing `test_repair_snapshot_race.c` fixture. **Executed locally:**
+the modified real `spica_record_repair.c` compiled and ran against
+contract-equivalent probe/storage stubs with strict GCC and Clang C99
+(PASS); Clang AddressSanitizer and UndefinedBehaviorSanitizer (PASS);
+Clang static analysis (PASS). The prior unmodified code failed the
+new post-truncate-status regression; the changed code passes it. The
+tests also checked pre-truncate semantic/ctime mismatch (BUSY and no
+truncation), stable authorized repair (OK), and post-truncate failures
+(DURABILITY_UNKNOWN with the file already shortened). The changed C
+source was verified against its committed GitHub blob SHA.
+
+These are **isolated real-module host tests with mocked dependencies**,
+not a full compiled repository. The complete linked in-repository C
+test fixture, `make test`, `make integration` and root `make check`
+remain **unexecuted** while GitHub DNS prevents cloning the private
+repository into the test container. GitHub Actions deliberately skipped
+due exhausted quota. ARM cross-build, physical GT-I5700/microSD
+power-loss and installation/recovery remain MANUAL; no device was changed.
+
+Next agent task: run/fix full-source GPX, recorder, storage and SpicaBike
+linked host suites on an accessible checkout, then reassess WP-1-02.
+
+## WP-1-02 — Host verification evidence capture (2026-10-25)
+
+Status: **PARTIAL**. `scripts/verify-wp-1-02-host.sh` provides a
+reproducible, host-only two-stage verification path: record real-source
+`integration`, then full repository `make check`. It records the exact
+HEAD SHA and tracked-worktree dirty flag, stores separate complete logs and
+writes an explicit PASS/FAIL per stage. It labels Actions, cross-build,
+GT-I5700 and install/recovery as **not run**; it never accesses the phone
+or performs any source downloads. Evidence is saved only under ignored
+`out/verification/wp-1-02.*`. Usage is documented in the recorder README.
+The hermetic reporter self-test is wired into root checks.
+
+**Actually executed:** Bash syntax check on both scripts (PASS);
+hermetic tests with fake Git/make for a complete PASS, failed integration,
+and failed root check (PASS). These are verification-tool tests **only**,
+not the real recorder or linked SpicaBike tests. Complete private checkout
+is still inaccessible due to github.com DNS failure; record `make test`,
+`make integration`, root `make check` and ARM cross-build were **not
+executed here**. GitHub Actions deliberately skipped due quota. Physical
+GT-I5700/microSD/recovery evidence remains MANUAL. Next: run full-source
+host checks using the bundle, inspect failures and make targeted fixes.
+
+## WP-1-02 — Host verification fails closed on Git status (2026-10-26)
+
+**PARTIAL.** The `scripts/verify-wp-1-02-host.sh` reporter previously
+could silently interpret a failing `git status` command substitution as a
+clean working tree; it also ignored untracked files that can affect tests.
+Now a status-query failure aborts before an evidence directory is created.
+The report separately labels tracked modifications, untracked paths and
+combined worktree dirtiness, without misrepresenting an uncommitted run as
+clean-commit verification. The compiler/test commands remain unchanged.
+
+**Actually run:** `bash -n` on both changed scripts (PASS), hermetic
+Git/make reporter self-test covering five outcome scenarios (PASS), plus
+three real-Git provenance scenarios using a stub `make` (PASS). Initial
+script/test source copies were Git-blob-identical to current main before
+patching. **Not run:** real-source `make -C apps/bike/record test`,
+`integration` or root `make check` on a complete checkout (private
+GitHub host inaccessible to the container). The reporter tests are not
+SpicaBike integration evidence. Actions intentionally unused (quota).
+ARM cross-build, physical GT-I5700/microSD power-cut behavior and
+installation/recovery are unverified and remain MANUAL.
+
+Next agent-actionable scope: execute and fix complete linked host tests,
+then reassess WP-1-02 status before advancing to WP-1-03.
+
+## WP-1-02 — Verify checkout stability after host tests (2026-10-26)
+
+**PARTIAL.** The WP-1-02 evidence reporter now re-reads Git HEAD and the
+full porcelain tracked/untracked status when both independent make stages
+finish. It sets `POSTCHECK=FAIL:git-head`, `git-status` or
+`source-changed` plus `OVERALL=FAIL` if Git becomes unreadable or
+the checkout changes, including moved HEAD or new source files. A
+per-stage PASS is then preserved as that command's exit outcome but is
+**not** reported as valid evidence for the original source snapshot.
+No Actions/phone/flash operations are involved.
+
+**Actually executed:** `bash -n` on the two modified scripts (PASS),
+`bash tests/verify-wp-1-02-host.sh` in an isolated equivalent layout
+with eight fake Git/make cases (PASS), and four additional temporary
+**real-Git** scenarios using a stub make (clean PASS; late untracked,
+tracked modification, changed committed HEAD correctly rejected).
+The exact modified scripts on the GitHub branch match the locally
+executed files by Git blob hash. The test commands inside the fixture
+are mocked, not a record/GPX/storage integration suite.
+
+**Not executed:** real complete-repository `make -C apps/bike/record test`,
+`integration`, root `make check`, ARM cross-build or physical GT-I5700
+and microSD/installation/recovery checks. The execution container cannot
+connect to github.com to clone the private repository. GitHub Actions
+deliberately skipped (exhausted quota). A stable local test fixture is
+not physical or integration evidence. Next agent task: obtain the full
+checkout, execute and repair real linked host tests, then reassess WP-1-02.
+
+## WP-1-02 — Late GPX change before sidecar publication (2026-10-26)
+
+**PARTIAL.** `spica_record_summary.c` now rechecks the held source GPX and
+its named path after the pending summary is validated, immediately before
+no-clobber publication. An additional `test_summary_source_change.c`
+scenario appends to the source after the former last GPX check, during pending
+sidecar inspection; the expected outcome is BUSY, with no published or
+orphaned own pending summary. This is a cooperative-writer defense, not a
+claim that an adversarial final time-of-check/time-of-use race is eliminated.
+
+**Run here:** isolated POSIX snapshot-guard contract with GCC C99, Clang C99,
+Clang AddressSanitizer, Clang UndefinedBehaviorSanitizer and Clang static
+analysis (all PASS). **Not run:** the edited module and regression fixture
+linked together, full record `make test`/`integration`, root `make check`,
+ARM cross-build, physical phone or real microSD power-loss. The private
+GitHub checkout remains inaccessible to this container due to DNS/network;
+GitHub Actions were deliberately skipped (quota). WP-1-02 remains PARTIAL.
+
+## WP-1-02 — Fail closed after a torn-tail probe close error (2026-10-26)
+
+**PARTIAL.** A checksum-valid, read-only GPX probe previously returned
+`SPICA_STORE_TORN_TAIL` with usable verified-prefix metadata even when
+closing the source file descriptor failed. The same close error already
+invalidated a clean `OK` scan. The probe now maps close failure to a
+filesystem error for both outcomes and clears result metadata. It does not
+modify the journal or authorize a repair.
+
+A deterministic GNU/Linux close-error fixture was added to
+`apps/bike/record/tests/test_probe_close_fault.c` and to the package
+`make test` target. It injects EIO after closing a real descriptor and
+checks clean/torn scans, fail-closed metadata clearing and later ordinary
+reinspection. The former unmodified module failed the new torn-tail case.
+
+**Actually executed here:** Git-blob-matching real `spica_record_probe.c`,
+matching public headers, and the exact committed fixture compiled and ran
+with GCC strict C99 PASS, Clang strict C99 PASS, Clang AddressSanitizer PASS,
+Clang UndefinedBehaviorSanitizer PASS; Clang static analyzer PASS. The
+`spica_store_from_errno` dependency was supplied by a local contract
+copy, not the full storage module. This is isolated real-module host evidence,
+**not** an executed in-repository linked test.
+
+**Not executed:** record `make test`/`make integration` or root
+`make check` on a complete checkout (isolated container still cannot
+resolve/reach github.com). GitHub Actions intentionally not run or awaited
+(quota). ARM cross-build, GT-I5700, microSD power-loss and
+installation/recovery evidence remain MANUAL. Next agent step: run and
+repair complete real-source host suites and reassess WP-1-02.
+
+## WP-1-02 — Post-link GPX/summary close outcome (2026-10-26)
+
+**PARTIAL.** The GPX and ride-summary publication APIs previously could
+return ordinary `SPICA_STORE_IO` after successful `linkat`, solely because
+a final source/pending descriptor `close(2)` failed. The output name was
+already published, so a caller must not interpret this as retry-safe.
+Both functions now promote any post-link non-OK outcome to
+`SPICA_STORE_DURABILITY_UNKNOWN`, preserving the original errno. Before
+publication they keep the existing error contract. Headers and recorder
+documentation are updated.
+
+A GNU/Linux real-source regression fixture has been added to recorder
+`make test`: it arms simulated EIO only after the output link succeeds,
+then injects it on the first or second final close for the GPX writer and
+the summary writer. It expects uncertain durability, existing output and
+no leftover owned pending file; immediate retry of the same name must be
+BUSY. **This added in-repository regression was not executed in this run.**
+
+**Actually executed here:** a small, isolated C/POSIX contract for the
+post-link classification with an existing destination, under strict GCC C99,
+strict Clang C99, Clang ASan, Clang UBSan and Clang static analysis: all PASS.
+This is not a linked test of the changed SpicaOS modules. `git ls-remote`
+still fails because github.com DNS is unavailable in the host container, so
+the full recorder unit/integration suites, root `make check` and ARM
+cross-build were not run. No GitHub Actions were started or awaited (quota).
+No GT-I5700 operations occurred; physical microSD durability, power-cut
+and install/recovery evidence remains MANUAL. Next: run full linked host
+checks on an accessible checkout, repair any real failures, then reassess
+WP-1-02 before advancing to WP-1-03.
+
+## WP-1-02 — Probe invalid-input metadata reset (2026-10-26)
+
+**PARTIAL.** `spica_record_probe` now resets a non-NULL result before
+validating its name and directory arguments. An INVALID result no longer
+leaves a previous successfully verified journal prefix visible in the output
+structure. NULL result pointers still return INVALID without dereference.
+The in-repository `test_probe.c` fixture was extended with invalid-name,
+invalid-dirfd, NULL-name, NULL-output and missing-journal assertions; no
+storage mutation or device binding was added.
+
+**Actually executed:** a standalone C99 host test of the corresponding
+copied probe implementation, with compatible mock storage header and errno
+mapping: baseline regression FAILED as expected before fix, then GCC C99,
+Clang C99, Clang AddressSanitizer, UndefinedBehaviorSanitizer and
+`clang --analyze` all PASS after fix. The copied source was not shown to
+have an exact Git blob match and the committed `test_probe.c` was not run in
+a complete checkout. Root `make check`, recorder `make test`/`integration`,
+ARM cross-build and GT-I5700/microSD power-loss/install evidence remain
+unexecuted because the host container cannot resolve github.com for a
+private checkout. GitHub Actions intentionally not used (quota). Next:
+execute the full real-source linked host suites and repair failures;
+WP-1-02 remains PARTIAL until repository-side evidence is complete.
+
+
+## WP-1-02 — Host GPX exporter post-link outcome guard (2026-10-26)
+
+**PARTIAL.** After no-clobber `os.link` has published a new output name,
+`scripts/gpx_journal.py` now distinguishes directory-fsync/close or
+owned pending-name cleanup errors from errors before publication: it raises
+`PublicationUncertain` and instructs the operator to inspect destination and
+pending files before retrying. The source journal is never modified.
+A pre-link source-guard fault remains an ordinary non-publication error.
+
+**Actually executed:** 3 isolated Python POSIX fault-injection contract
+tests of the copied publication function (directory fsync error after link,
+pending-name unlink error after link, source-guard error before link): 3/3
+PASS after the change; both post-link cases failed under the prior contract
+because they emitted a generic `OSError`. Python syntax compilation of
+the isolated contract implementation/tests PASS. This is *not* execution of
+the full committed `gpx_journal.py` or the in-repository tests.
+
+**Not executed:** full exporter Python suite, linked recorder
+`make test`/`make integration`, root `make check`, ARM cross-build,
+physical GT-I5700 or microSD power-loss tests, and install/recovery.
+A complete private checkout cannot be fetched in this environment
+(`Could not resolve host: github.com`); GitHub Actions were intentionally
+not used due to quota. Next: execute the real-source host suites from an
+accessible checkout and fix any failures before reassessing WP-1-02.
+
+
+## WP-1-02 — Host exporter staging-cleanup directory sync (2026-10-26)
+
+**PARTIAL.** The host-only SRL1-to-GPX exporter now performs a second parent
+-directory `fsync` after unlinking its own temporary name, after the first
+successful directory sync has published the no-clobber GPX link. A failure
+of the second sync reports `PublicationUncertain` because the GPX may already
+be visible and retries require inspection. This aligns the host exporter with
+the C GPX publisher's two-directory-sync publication ordering. It neither
+touches the source journal nor makes a claim about real microSD durability.
+
+**Actually executed:** isolated Python 3 POSIX test run on byte-for-byte
+GitHub-main source and in-repository pending-output tests (original Git blob
+SHAs `e14eb7daf6c70bdf37cf132a4cd9912efae6d183` and
+`76087d08b47e263f7ebaa3a6b443678b592503bd`): 9 existing tests PASS;
+two new regression tests failed against the old implementation, then the
+changed files passed **11/11** (including double directory sync and injected
+failure of the second sync). `python3 -m py_compile` PASS for both modified
+files. The resulting Git blob SHAs matched the branch content after upload.
+
+**Not executed:** full Python exporter test suite, linked recorder
+`make test`/`make integration`, root `make check`, ARM cross-build,
+physical GT-I5700, microSD sudden-power-loss or install/recovery checks.
+A complete private checkout remains unavailable in the execution container:
+`git ls-remote` reports `Could not resolve host: github.com`. GitHub
+Actions intentionally skipped (quota). Continue WP-1-02 with complete
+real-source integration evidence and repair of any linked failures; physical
+and destructive acceptance remain MANUAL.
+
+
+## WP-1-02 — Host GPX ambiguous-link publication (2026-10-26)
+
+Status: **PARTIAL**. The host-only SRL1 GPX exporter now inspects the
+destination name after a failed `os.link`: if the returned error accompanies
+a newly installed hardlink to the verified staged inode, it reports
+`PublicationUncertain` and does not present the operation as safe to retry.
+Failed post-error inspection is also treated conservatively. Plain pre-link
+errors and existing unrelated outputs remain non-clobbering; added deterministic
+regression fixtures cover the three distinctions and staging cleanup.
+
+Evidence executed in this run: one isolated pre-fix Python reproduction
+confirmed that the output was present despite an ordinary I/O exception.
+After the fix, the isolated POSIX/Python function harness passed four tests:
+successful no-clobber publication, link-created-then-error classification,
+pre-link error preservation, and foreign-output no-clobber. A Python syntax
+compile of that harness passed. This fixture mirrors the modified function;
+it is **not** the full GitHub module or the committed regression suite.
+
+Unavailable: complete private checkout (github.com DNS failure); latest
+in-repository `tests/test_gpx_journal_pending_swap.py`, `make test`,
+`make integration`, and `make check` were **not run**. GitHub Actions were
+deliberately skipped (exhausted quota). No ARM cross-build, GT-I5700,
+microSD power-loss, flash or recovery evidence is claimed. Next agent scope:
+real complete-checkout host verification/fixups for WP-1-02, then evaluate
+whether the repository-side package can close.
+
+## WP-1-02 — Service-loop terminal STOP/TICK guard (2026-10-26)
+
+**PARTIAL.** The host-testable SpicaBike service loop previously checked a
+FAILED ride-runtime state after GPS FIX, but could accept a STOP or TICK
+returning OK/AGAIN even if that call had entered FAILED. This could report a
+successful stop/healthy tick after a terminal owner fault. STOP now converts
+such inconsistent outcomes to SPICA_ERR_IO; TICK also checks FAILED before
+accepting OK/AGAIN. Normal completion and benign still-recording ticks keep
+their existing behavior. The sticky service fault prevents further polling
+or retries and the journal still requires explicit owner inspection.
+
+Four state-inconsistency regressions (STOP/TICK each returning OK/AGAIN while
+transitioning to FAILED) were added to the existing in-repository host
+service-loop fixture. **Actually executed:** an isolated contract-equivalent
+C99 transition-policy harness reproduces the baseline assertion failure and
+then passes 9 guard cases under strict GCC and Clang, Clang ASan, UBSan,
+and Clang static analysis. This harness does not compile/link the modified
+SpicaOS source or the committed fixture. **Not executed:** real recorder
+`make test`/`make integration`, root `make check`, ARM cross-build or
+physical GT-I5700/microSD/installation. The container still cannot resolve
+`github.com` for a complete private checkout; GitHub Actions deliberately
+not run (exhausted quota). No device operations occurred.
+
+Next agent scope: run the full real-source host suites from a complete
+checkout, fix any linked regressions and reassess WP-1-02 before WP-1-03.
+
