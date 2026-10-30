@@ -143,11 +143,18 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
                   (writer->segment_break || gap > writer->config.max_gap_ms ||
                    fix->utc_ms - writer->last_utc_ms >
                        (int64_t)writer->config.max_gap_ms);
-    if (writer->have_point && !new_segment &&
-        distance_m(writer->last_latitude_deg, writer->last_longitude_deg,
-                   fix->latitude_deg, fix->longitude_deg) >
-        (double)writer->config.max_step_speed_mps * ((double)gap / 1000.0))
-        return SPICA_ERR_AGAIN;
+    if (writer->have_point && !new_segment) {
+        /* A slow or repeated GNSS clock must not authorize a large jump
+         * merely because the host monotonic clock advanced further. */
+        uint64_t movement_ms = gap;
+        uint64_t utc_gap_ms = (uint64_t)(fix->utc_ms - writer->last_utc_ms);
+        if (utc_gap_ms < movement_ms) movement_ms = utc_gap_ms;
+        if (distance_m(writer->last_latitude_deg, writer->last_longitude_deg,
+                       fix->latitude_deg, fix->longitude_deg) >
+            (double)writer->config.max_step_speed_mps *
+                ((double)movement_ms / 1000.0))
+            return SPICA_ERR_AGAIN;
+    }
     if (writer->points == UINT32_MAX ||
         (new_segment && writer->segments == UINT32_MAX))
         return SPICA_ERR_INVALID;

@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+UTC/monotonic motion plausibility (2026-10-30):
+A continuous GPX segment now bounds connected displacement using the
+shorter of host monotonic and GNSS UTC elapsed milliseconds. A GNSS timestamp
+that advances only 100 ms cannot justify a 22 m movement merely because the
+host clock advanced one second. A genuine >max_gap_ms break in either clock
+still starts a new segment and is not interpreted as connected motion.
+A deterministic in-repository codec regression was added but NOT RUN in the
+complete checkout. An isolated C99/POSIX movement-policy reproducer
+demonstrated the predecessor failure and passed four cases with GCC, Clang,
+Clang ASan, Clang UBSan and Clang static analysis. This is not actual
+linked SpicaBike/GPX/storage/ride or ARM cross-build evidence. Full make check
+NOT RUN (private repo unavailable over host DNS); Actions skipped (quota).
+Physical GT-I5700/microSD power loss and install/recovery stay MANUAL.
+WP-1-02 remains PARTIAL; next: verified linked host suites.
+
 Writer close durability uncertainty (2026-10-30):
 An acquired writable SRL1 journal whose close() reports an error is now
 classified DURABILITY_UNKNOWN rather than an ordinary mapped IO error.
