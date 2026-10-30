@@ -17,6 +17,7 @@ typedef struct {
 typedef struct {
     spica_gpx_config_t config;
     uint64_t last_monotonic_ms;
+    uint64_t last_pause_monotonic_ms; /* Latest explicit pause boundary. */
     int64_t last_utc_ms;
     double last_latitude_deg;
     double last_longitude_deg;
@@ -24,6 +25,7 @@ typedef struct {
     uint32_t segments;
     bool have_point;
     bool segment_break;
+    bool have_pause; /* Reject fixes that arrive late from before a pause. */
 } spica_gpx_writer_t;
 
 spica_gpx_config_t spica_gpx_default_config(void);
@@ -34,12 +36,14 @@ spica_result_t spica_gpx_init(spica_gpx_writer_t *writer,
  * rejected output must never be treated as a GPX fragment. */
 spica_result_t spica_gpx_header(char *out, size_t cap, size_t *written);
 spica_result_t spica_gpx_footer(char *out, size_t cap, size_t *written);
-/* Call on explicit manual/automatic pause; the next point starts a segment. */
+/* Untimed segment break; the caller must enforce event ordering. Prefer
+ * spica_gpx_encode(..., recording=false, ...) when monotonic time is known. */
 void spica_gpx_break_segment(spica_gpx_writer_t *writer);
 /* Called only after the ride engine has processed this fix. Not-recording
- * marks a segment break unless its clock precedes the last accepted point;
- * such a delayed pause is INVALID and does not change the segment state.
- * Rejected samples produce no bytes and do not change the accepted anchor.
+ * marks a segment break unless its clock precedes the last accepted point
+ * or an already accepted pause. A fix delivered after a pause must have a
+ * strictly later monotonic time than that pause. Older events are INVALID;
+ * rejected samples produce no bytes and do not change the accepted anchor.
  * AGAIN = filtered sample, INVALID = bad arguments, malformed fix or time
  * rollback; buffer errors are AGAIN. On a continuous segment, movement
  * plausibility uses the shorter of positive monotonic and GNSS UTC intervals;

@@ -30,6 +30,25 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 queued GPS fix after pause (2026-10-30):
+The GPX codec now retains the monotonic time of the latest accepted pause
+until a strictly later GPS point is recorded. Queued pre-pause GPS fixes,
+equal-time fixes and backward second pauses are INVALID without emitted
+GPX bytes, a changed segment anchor or a new journal record. The codec
+and recorder fixtures check these cases and normal resumption.
+Actually executed: targeted C99 harness compiled the real GPX implementation
+and header reconstructed byte-for-byte from main blobs
+1807c23cab9fb437e41a69d222c08d1b74f3cb73 and
+306c07008bdef11ada20dcdf35815a7b3a9e375d, using equivalent reduced
+service declarations. The original codec failed the regression; the
+corrected codec passed GCC, Clang, Clang ASan, Clang UBSan and Clang
+static analysis. This is actual GPX-source unit evidence, NOT execution
+of the checked-in GPX/recorder fixtures, full GPX-package make test,
+linked GPX/storage/ride, root make check or ARM cross-build. Full private
+checkout remains inaccessible via github.com DNS; Actions intentionally
+skipped (quota). GT-I5700, microSD power-loss and installation/recovery
+stay MANUAL. WP-1-02 remains PARTIAL; next run/fix real linked host suites.
+
 WP-1-02 GPS UTC/monotonic motion bound (2026-10-30):
 A continuous GPX segment now bounds connected displacement using the
 shorter of host monotonic and GNSS UTC elapsed milliseconds. A GNSS timestamp

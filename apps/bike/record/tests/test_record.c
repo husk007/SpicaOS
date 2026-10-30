@@ -453,6 +453,13 @@ static void test_stale_nonrecording_clock_does_not_split(void)
     assert(recorder.codec.segment_break);
     fix.utc_ms += 1000;
     fix.latitude_deg += 0.00002;
+    /* A delayed fix between the last point and pause must not append. */
+    assert(spica_record_fix(&recorder, &fix, true, 5250u).code ==
+           SPICA_ERR_INVALID);
+    assert(spica_record_fix(&recorder, &fix, true, 5500u).code ==
+           SPICA_ERR_INVALID);
+    assert(recorder.codec.points == 2u && recorder.codec.segments == 1u);
+    assert(recorder.codec.segment_break && scan_count(dirfd, "pause.srl") == 3u);
     assert(spica_record_fix(&recorder, &fix, true, 6000u).code == SPICA_OK);
     assert(recorder.codec.points == 3u && recorder.codec.segments == 2u);
     assert(spica_record_finish(&recorder, 7000u).code == SPICA_OK);

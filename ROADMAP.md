@@ -216,6 +216,21 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Pause-to-fix ordering cutoff (2026-10-30):
+The GPX writer now remembers the latest accepted timestamped pause until
+a subsequent point is accepted. Delayed fixes at or before this cutoff
+and older repeated pause notifications are INVALID; neither can append
+a pre-pause point to a new GPX segment. Added codec and real-recorder
+journal regressions. Actually executed a targeted C99 harness against
+the actual main GPX source/header (baseline Git blob SHAs checked),
+with reduced service declarations: GCC, Clang, ASan, UBSan and Clang
+static analysis PASS. The unmodified main codec failed the late-fix test.
+The checked-in expanded GPX/recorder fixtures, linked GPX/storage/ride
+integration, root make check and ARM cross-build have NOT RUN (complete
+private checkout inaccessible to this host via DNS). GitHub Actions
+skipped due to quota; GT-I5700/microSD power-loss and install/recovery
+remain MANUAL. WP-1-02 PARTIAL; next real linked host-suite verification.
+
 UTC/monotonic motion plausibility (2026-10-30):
 A continuous GPX segment now bounds connected displacement using the
 shorter of host monotonic and GNSS UTC elapsed milliseconds. A GNSS timestamp

@@ -117,12 +117,22 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     if (written) *written = 0;
     if (!writer || !out || !written || cap == 0u) return SPICA_ERR_INVALID;
     if (!recording) {
-        /* A delayed pause must not split a segment after a newer fix. */
-        if (writer->have_point && now_ms < writer->last_monotonic_ms)
+        /* Pause events must be ordered against both fixes and pauses. */
+        if (writer->have_point &&
+            (now_ms < writer->last_monotonic_ms ||
+             (writer->have_pause && now_ms < writer->last_pause_monotonic_ms)))
             return SPICA_ERR_INVALID;
+        if (writer->have_point) {
+            writer->last_pause_monotonic_ms = now_ms;
+            writer->have_pause = true;
+        }
         spica_gpx_break_segment(writer);
         return SPICA_ERR_AGAIN;
     }
+    /* A delayed fix arriving after a pause cannot predate or coincide with
+     * that pause, even when it follows the last accepted track point. */
+    if (writer->have_pause && now_ms <= writer->last_pause_monotonic_ms)
+        return SPICA_ERR_INVALID;
     if (!fix || !fix->valid || fix->stale ||
         !isfinite(fix->latitude_deg) || !isfinite(fix->longitude_deg) ||
         !isfinite(fix->speed_mps) || fix->speed_mps < 0.0f ||
@@ -193,5 +203,6 @@ spica_result_t spica_gpx_encode(spica_gpx_writer_t *writer,
     if (!writer->have_point || new_segment) writer->segments++;
     writer->have_point = true;
     writer->segment_break = false;
+    writer->have_pause = false;
     return SPICA_OK;
 }

@@ -156,6 +156,14 @@ For free rides, total ascent should be treated as approximate unless a robust GP
 
 ## Recording
 
+An accepted timestamped pause establishes a monotonic cutoff until the
+next GPX point. A buffered GPS fix delivered late with a timestamp at
+or before that pause is rejected without adding a journal record, moving
+the point anchor or consuming the pending segment break. Older repeated
+pause notifications cannot roll back the cutoff. The untimed low-level
+segment-break helper still requires the caller to order its events.
+This is host serialization policy, not observed GT-I5700 hardware behavior.
+
 For points on the same GPX track segment, plausibility compares displacement
 against the shorter elapsed interval reported by the monotonic clock and the
 receiver's UTC time. A slowly advancing UTC clock cannot license a spatial
