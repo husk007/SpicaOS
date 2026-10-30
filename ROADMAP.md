@@ -227,6 +227,19 @@ only an isolated POSIX metadata contract passed GCC, Clang, ASan, UBSan and
 static analysis. This is **not** evidence of executed in-repository storage
 or linked recorder/SpicaBike tests, so WP-1-02 remains PARTIAL.
 
+**Post-link journal source guard (2026-10-30):** The C GPX publisher now
+revalidates both the held journal descriptor and its named path after each
+post-link directory sync. A concurrent append/replacement cannot certify a
+GPX exported from an outdated snapshot; the result is DURABILITY_UNKNOWN,
+metadata is cleared and pending evidence survives when still linked. Two
+GNU/Linux fsync-wrapper regression cases (first/second directory sync) are
+checked in. The extracted four-case POSIX source-snapshot contract passed
+GCC 14.2, Clang 17, Clang ASan/UBSan and static analysis; **the actual
+repository publisher fixture has NOT RUN** without the complete checkout.
+No linked recorder/ride/SpicaBike test, root make check or ARM build is
+claimed. GitHub Actions intentionally skipped (quota). GT-I5700/microSD
+power-loss and installation/recovery remain MANUAL; WP remains PARTIAL.
+
 **Scope:**
 - record GPX track points only from accepted GPS fixes;
 - checkpoint pending writes periodically and on owner-controlled lifecycle events;

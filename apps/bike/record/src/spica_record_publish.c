@@ -178,6 +178,23 @@ static bool same_published(const struct stat *staged,
            staged->st_mtim.tv_nsec == published->st_mtim.tv_nsec;
 }
 
+/* A GPX publication must still describe the journal that was probed.
+ * Once linkat succeeds, mutation or replacement during either directory
+ * sync makes the already-visible output inspection-required, not a
+ * certified saved ride. The advisory lock assumes cooperative writers. */
+static spica_store_status_t verify_journal_after_link(
+    int dirfd, int source, const char *journal_name, const struct stat *initial)
+{
+    struct stat held, named;
+    if (fstat(source, &held) < 0 ||
+        fstatat(dirfd, journal_name, &named, AT_SYMLINK_NOFOLLOW) < 0)
+        return status(SPICA_STORE_DURABILITY_UNKNOWN, errno);
+    if (!same_source(initial, &held) ||
+        !same_source(initial, &named))
+        return status(SPICA_STORE_DURABILITY_UNKNOWN, 0);
+    return status(SPICA_STORE_OK, 0);
+}
+
 static bool same_probe(const spica_record_probe_t *a,
                        const spica_record_probe_t *b)
 {
@@ -331,6 +348,8 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     if (!same_published(&staged, &path_stat) || path_stat.st_nlink != 2) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
+    r = verify_journal_after_link(dirfd, source, journal_name, &initial);
+    if (r.code != SPICA_STORE_OK) goto done;
     /* The pending name may be removed or replaced during the first directory
      * fsync, even when the published GPX is still intact. Check the held
      * staging inode AND its current name before unlink: never delete a
@@ -362,6 +381,8 @@ spica_store_status_t spica_record_publish(int dirfd, const char *journal_name,
     if (!same_published(&staged, &path_stat) || path_stat.st_nlink != 1) {
         r = status(SPICA_STORE_DURABILITY_UNKNOWN, 0); goto done;
     }
+    r = verify_journal_after_link(dirfd, source, journal_name, &initial);
+    if (r.code != SPICA_STORE_OK) goto done;
     info->source = first;
     info->recovered = !first.finished;
     r = status(SPICA_STORE_OK, 0);

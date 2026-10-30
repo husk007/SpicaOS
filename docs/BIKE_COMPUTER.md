@@ -255,6 +255,17 @@ publication uncertain, rather than a confirmed export; it preserves the
 pending name if the first sync detects the fault. Host POSIX reproduction
 covers both boundaries, but linked project and phone tests remain pending.
 
+The C no-clobber GPX publisher additionally rechecks the original SRL1
+journal by both its held descriptor and its directory name after each
+post-link directory synchronization. If an uncooperative writer appends or
+replaces the journal during publication, the output remains visible but its
+durability/result cannot be certified: the caller receives
+DURABILITY_UNKNOWN, with no confirmed ride metadata and with pending
+evidence preserved if the first sync has not yet been cleaned up. The
+GNU/Linux host regression for this behavior is checked in but not yet
+executed against the complete source tree; this is not phone durability
+or a lock against hostile directory races.
+
 Post-link sidecar publication now also rechecks the *source GPX* after
 both directory fsyncs, not only the newly published summary name. If the
 GPX changes, disappears or is replaced after the sidecar hard link becomes
