@@ -34,6 +34,28 @@ linked GPX/record/ride integration, ARM build and physical microSD
 durability remain unverified.
 This last check does not provide an adversarial directory-entry lock.
 
+## Clean recovery snapshot and in-place rewrites (WP-1-02; 2026-10-30)
+
+A read-only `spica_store_log_recover` that finds a clean SRL1 journal must not
+return its previously inspected offset if another writer rewrote the *same*
+regular inode without changing its filename or byte length. In addition to
+single-link inode and size checks, the clean-scan revalidation now compares
+nanosecond mtime and ctime. A mismatch returns `BUSY` with `good_end=0`,
+without truncation or automatic retry. The existing helper also protects
+pre- and post-lock torn-tail recovery snapshots. This guard detects
+observable metadata changes, but cannot defeat an adversary that restores
+metadata or writes inside the final check-to-use window.
+
+The existing GNU/Linux `--wrap=read` storage regression now replaces one
+fully checksummed 15-byte record with another at the scan boundary, while
+preserving inode and length, and checks rejection and subsequent fresh scan.
+Only a standalone real-POSIX metadata contract was executed here: GCC,
+Clang, Clang ASan, Clang UBSan and Clang static analysis PASS; the previous
+predicate incorrectly accepts the rewrite. The checked-in storage test,
+linked GPX/storage/ride/SpicaBike, root `make check` and ARM cross-build
+were NOT RUN (private checkout unavailable over host DNS). GitHub Actions
+not run (quota); physical microSD/power-loss and GT-I5700 evidence MANUAL.
+
 ## Writable journal close uncertainty (WP-1-02; 2026-10-30)
 
 A failed close of an acquired SRL1 writable descriptor is reported as
