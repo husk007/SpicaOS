@@ -95,7 +95,7 @@ _test_run:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(PROBE_SOURCES) -Wl,--wrap=read $(LDLIBS) -o $(PROBE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(PROBE_CLOSE_FAULT_SOURCES) -Wl,--wrap=close $(LDLIBS) -o $(PROBE_CLOSE_FAULT_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SOURCES) $(LDLIBS) -o $(RESUME_BIN)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SNAPSHOT_RACE_SOURCES) -Wl,--wrap=spica_record_probe $(LDLIBS) -o $(RESUME_SNAPSHOT_RACE_BIN)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(RESUME_SNAPSHOT_RACE_SOURCES) -Wl,--wrap=spica_record_probe -Wl,--wrap=close $(LDLIBS) -o $(RESUME_SNAPSHOT_RACE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../gpx/include -I../storage/include -I../services/include $(REPAIR_SOURCES) $(LDLIBS) -o $(REPAIR_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(REPAIR_FIFO_RACE_SOURCES) -Wl,--wrap=openat $(LDLIBS) -o $(REPAIR_FIFO_RACE_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../storage/include $(REPAIR_SNAPSHOT_RACE_SOURCES) -Wl,--wrap=fstatat $(LDLIBS) -o $(REPAIR_SNAPSHOT_RACE_BIN)

@@ -19,6 +19,22 @@
 static bool inject_change;
 static bool changed;
 static unsigned probe_calls;
+static bool fail_cleanup_close;
+static bool close_fault_injected;
+
+int __real_close(int fd);
+int __wrap_close(int fd)
+{
+    if (fail_cleanup_close && changed && !close_fault_injected) {
+        /* Simulate the OS reporting EIO after the descriptor is consumed.
+         * A second close is never a safe retry of that fd. */
+        assert(__real_close(fd) == 0);
+        close_fault_injected = true;
+        errno = EIO;
+        return -1;
+    }
+    return __real_close(fd);
+}
 
 spica_store_status_t __real_spica_record_probe(int dirfd, const char *name,
                                                 spica_record_probe_t *out);
@@ -153,6 +169,35 @@ int main(void)
     assert(spica_record_resume(&resumed, dirfd, "ride.srl", &config,
                                5000u, 200u).code == SPICA_OK);
     assert(spica_record_close(&resumed).code == SPICA_OK);
+
+    /* A changed source normally yields BUSY. If cleanup close then fails,
+     * BUSY must not hide uncertain journal ownership/durability. */
+    spica_record_init(&writer);
+    fix = fix_at(INT64_C(1792746000123), 52.0);
+    assert(spica_record_begin(&writer, dirfd, "close-fault.srl", &config,
+                              5000u, 0u).code == SPICA_OK);
+    assert(spica_record_fix(&writer, &fix, true, 1000u).code == SPICA_OK);
+    assert(spica_record_close(&writer).code == SPICA_OK);
+    probe_calls = 0u;
+    changed = false;
+    close_fault_injected = false;
+    fail_cleanup_close = true;
+    inject_change = true;
+    spica_record_init(&resumed);
+    result = spica_record_resume(&resumed, dirfd, "close-fault.srl", &config,
+                                 5000u, 300u);
+    inject_change = false;
+    fail_cleanup_close = false;
+    assert(changed && probe_calls == 2u && close_fault_injected);
+    assert(result.code == SPICA_ERR_IO &&
+           result.storage.code == SPICA_STORE_DURABILITY_UNKNOWN &&
+           result.storage.sys_errno == EIO);
+    assert(!resumed.open && resumed.used && resumed.journal.fd == -1);
+    assert(spica_record_probe(dirfd, "close-fault.srl", &probe).code == SPICA_STORE_OK);
+    assert(probe.points == 1u && !probe.finished);
+    assert(spica_record_resume(&resumed, dirfd, "close-fault.srl", &config,
+                               5000u, 400u).code == SPICA_ERR_INVALID);
+    assert(unlinkat(dirfd, "close-fault.srl", 0) == 0);
     assert(unlinkat(dirfd, "ride.srl", 0) == 0);
     assert(close(dirfd) == 0 && rmdir(folder) == 0);
     puts("Spica GPX resume changed-snapshot regression: OK");

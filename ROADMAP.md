@@ -216,6 +216,22 @@ Scope:
 
 ### 🟡 WP-1-02 — Crash-resilient GPX ride recording
 
+Resume failure cleanup-close uncertainty (2026-10-30):
+After an acquired writer rejects a changed journal snapshot, failure to
+close that descriptor now overrides the earlier BUSY/IO reason with
+DURABILITY_UNKNOWN. The close has consumed its descriptor and the recorder
+is one-shot; callers must inspect rather than retry the old journal. The
+existing real-source resume snapshot race fixture now injects a deterministic
+close EIO after its GPX point mutation and checks the uncertain result,
+while retaining the normal BUSY test. The in-repository linked fixture has
+NOT RUN (complete private checkout unavailable to this container). A small
+POSIX GNU-linker close-wrapper contract ran on GCC, Clang, Clang ASan/UBSan
+and Clang static analysis: PASS. Root make check, linked recorder/storage/
+GPX/ride integration and ARM cross-build remain NOT RUN; GitHub Actions
+skipped (exhausted quota). Physical GT-I5700, microSD power-loss,
+installation/recovery remain MANUAL. WP-1-02 stays PARTIAL.
+
+
 Stale GPX pause monotonic guard (2026-10-29): a delayed non-recording event
 older than the last accepted point now returns INVALID without changing
 the segment break or output. A same-time pause still splits the next point.

@@ -30,6 +30,21 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Evidence currently available
 
+WP-1-02 resume cleanup-close uncertainty (2026-10-30):
+When a locked journal continuation fails snapshot revalidation, a subsequent
+close EIO now yields SPICA_STORE_DURABILITY_UNKNOWN, not the earlier BUSY.
+The one-shot recorder remains consumed. The GNU --wrap=close in-repository
+regression exercises this exact failure after a semantic source mutation,
+while keeping the existing ordinary BUSY case. The modified in-repository
+fixture and actual linked record/GPX/storage/ride code were NOT RUN in a
+complete checkout; a separate real POSIX close-wrapper contract passed
+strict GCC, Clang, Clang ASan/UBSan and Clang static analysis. Root make
+check and ARM cross-build NOT RUN (private checkout inaccessible to host
+DNS), Actions intentionally skipped (quota). Physical GT-I5700/microSD
+power-loss and install/recovery tests stay MANUAL. WP-1-02 PARTIAL;
+next: full trusted-source linked host verification and regression repairs.
+
+
 WP-1-02 SRL1 recovery post-truncate close error (2026-10-29):
 The generic torn-tail recovery now reports DURABILITY_UNKNOWN and clears its
 output if its writable descriptor fails close after truncate and successful

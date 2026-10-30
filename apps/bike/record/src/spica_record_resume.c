@@ -181,6 +181,18 @@ spica_record_result_t spica_record_resume(spica_recorder_t *recorder,
         return result;
     }
 fail:
-    (void)spica_store_log_close(&log);
+    {
+        spica_store_status_t cleanup = spica_store_log_close(&log);
+        if (cleanup.code != SPICA_STORE_OK) {
+            /* Closing the acquired writer failed: the outcome of this
+             * attempted continuation cannot be certified from the earlier
+             * probe, even when its original failure was only BUSY. Never
+             * turn an uncertain close into a safe-to-retry status. */
+            spica_store_status_t uncertain = {
+                SPICA_STORE_DURABILITY_UNKNOWN, cleanup.sys_errno
+            };
+            return store_error(uncertain);
+        }
+    }
     return store_error(s);
 }

@@ -1130,3 +1130,11 @@ boundaries. The committed fixture and real module are pending an integrated
 host execution; only a smaller C99 policy reproduction passed local
 GCC/Clang/ASan/UBSan/analyzer checks. No physical phone or storage durability
 evidence is implied.
+
+A rejected same-inode resume is not automatically safe to retry: if the
+writer descriptor also reports a close error while unwinding the failed
+resume, the operation returns `SPICA_STORE_DURABILITY_UNKNOWN` rather than
+its earlier `BUSY` reason. The one-shot recorder stays consumed; the owner
+must inspect the journal before creating a fresh recorder. A GNU/Linux host
+fixture wraps `close` after a deterministic semantic-snapshot mutation. This
+is an error contract, not evidence of microSD power-loss durability.
