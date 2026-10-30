@@ -181,3 +181,19 @@ and keep other writers stopped for reproducible recovery.
 Run the associated deterministic host regressions with
 `python3 tests/test_gpx_journal_source_snapshot.py`; `make check` runs
 them when a full source checkout is available.
+
+## Current-main compiled GPX host suite (2026-10-30)
+
+The original C99 GPX package test was **actually compiled and run** with
+GCC 14.2 and Clang 17: **PASS**. Clang AddressSanitizer and
+UndefinedBehaviorSanitizer builds/runs of that same test: **PASS**;
+`clang --analyze` on the GPX implementation: **PASS**. All required source,
+header, test, golden fixture and Makefile bytes were transferred from the
+GitHub `main` at `db70e721` and verified individually against Git blob SHAs;
+no GPX code or fixture was changed to run these checks.
+
+The execution host could not clone the full private repository, so this is
+**real-source GPX package test evidence**, *not* linked
+GPX/storage/record/SpicaBike integration or root `make check` evidence.
+Storage/record/linked tests, ARM cross-build, phone and microSD testing are
+still not executed here. See the [exact evidence manifest](../../../docs/evidence/WP-1-02-gpx-current-main-2026-10-30.md).
