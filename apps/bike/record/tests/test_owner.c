@@ -241,6 +241,7 @@ int main(void)
     outcome=spica_ride_owner_continue(&owner,3,"ride.srl","ride.gpx","ride.summary",true,&rc,&gc,1000,100);
     assert(outcome.code==SPICA_OK && resumed==1 && began==0 && owner.state==SPICA_OWNER_ACTIVE);
     assert(!spica_ride_owner_has_full_trip_metrics(&owner));
+    f=good_fix();
     outcome=spica_ride_owner_fix(&owner,&f,200);
     assert(outcome.code==SPICA_OK);
     outcome=spica_ride_owner_stop(&owner,300);

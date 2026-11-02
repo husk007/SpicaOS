@@ -1,9 +1,10 @@
-.PHONY: help check doctor fetch rootfs kernel package clean distclean
+.PHONY: help check host-test doctor fetch rootfs kernel package clean distclean
 
 help:
 	@printf '%s\n' \
 	  'SpicaOS build targets:' \
 	  '  make check    - validate repository scripts/config invariants' \
+	  '  make host-test - run all apps/bike host unit and integration suites (needs cc, make)' \
 	  '  make doctor   - check host dependencies' \
 	  '  make fetch    - fetch pinned upstream sources' \
 	  '  make rootfs   - build minimal ARMv6 Buildroot userspace' \
@@ -13,22 +14,25 @@ help:
 	  '  make distclean - remove build outputs and fetched sources'
 
 check:
-	@./scripts/check.sh
+	@bash ./scripts/check.sh
+
+host-test:
+	@set -e; for d in apps/bike/*/; do if grep -q '^test:' $$d/Makefile 2>/dev/null; then echo "== $$d"; $(MAKE) -C $$d test; fi; done; $(MAKE) -C apps/bike/record integration
 
 doctor:
-	@./scripts/doctor.sh
+	@bash ./scripts/doctor.sh
 
 fetch:
-	@./scripts/fetch-sources.sh
+	@bash ./scripts/fetch-sources.sh
 
 rootfs: fetch
-	@./scripts/build-rootfs.sh
+	@bash ./scripts/build-rootfs.sh
 
 kernel: fetch
-	@./scripts/build-kernel.sh
+	@bash ./scripts/build-kernel.sh
 
 package:
-	@./scripts/package-artifacts.sh
+	@bash ./scripts/package-artifacts.sh
 
 clean:
 	rm -rf out
