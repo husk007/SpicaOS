@@ -27,6 +27,7 @@ bash "$ROOT/tests/rootfs-manifest.sh"
 make -C "$ROOT/apps/bike/services" test
 make -C "$ROOT/apps/bike/gps" test
 make -C "$ROOT/apps/bike/input" test
+make -C "$ROOT/apps/bike/keys" test
 make -C "$ROOT/apps/bike/render" test
 make -C "$ROOT/apps/bike/dashboard" test
 bash "$ROOT/tests/test_storage_make_cleanup.sh"
