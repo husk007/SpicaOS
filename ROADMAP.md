@@ -249,13 +249,15 @@ Scope:
 
 ### 🟡 PARTIAL WP-1-04 — Physical-key-first navigation
 
-Standalone normalized-key intent policy plus an opt-in bridge to the
-existing recorder runtime PAUSE/RESUME/STOP entry points and a 320x480 STOP
-confirmation overlay primitive. Deterministic mocked-runtime replay added to
-the keys host suite. **Not yet wired to the active record service loop or
-dashboard refresh/presentation path**; its legacy direct START_STOP-to-STOP
-behavior must be replaced with the guarded bridge and real linked integration
-tests. Needs full-checkout run by owner. Physical GT-I5700 keys remain MANUAL.
+The normalized-key policy and runtime PAUSE/RESUME/STOP bridge can now be
+opted into the real recorder service loop **before** the inspected startup
+choice is dispatched. Its single live key consumer renders 3 data pages and
+the guarded STOP warning, with bounded 500 ms refresh. The default legacy
+START_STOP-to-STOP path is still available for callers not yet migrated:
+migrate that default only after complete-checkout linked replay passes.
+Host mock and real-source integration regression fixtures are checked in,
+but this run could not execute them. Needs full-checkout run by owner.
+MAP requires WP-1-06, and physical GT-I5700 keys remain MANUAL.
 
 
 Scope:
