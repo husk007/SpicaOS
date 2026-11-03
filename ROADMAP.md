@@ -249,11 +249,13 @@ Scope:
 
 ### 🟡 PARTIAL WP-1-04 — Physical-key-first navigation
 
-Standalone, bounded C99 normalized-key intent policy with two-step STOP consent,
-manual pause/resume intents, data-page cycling and a capability-gated MAP slot.
-Host unit tests added. The policy is **not yet connected** to the recorder owner
-and dashboard renderer; confirmation UI and live replay integration remain.
-Needs full-checkout run by owner. Physical GT-I5700 key evidence remains MANUAL.
+Standalone normalized-key intent policy plus an opt-in bridge to the
+existing recorder runtime PAUSE/RESUME/STOP entry points and a 320x480 STOP
+confirmation overlay primitive. Deterministic mocked-runtime replay added to
+the keys host suite. **Not yet wired to the active record service loop or
+dashboard refresh/presentation path**; its legacy direct START_STOP-to-STOP
+behavior must be replaced with the guarded bridge and real linked integration
+tests. Needs full-checkout run by owner. Physical GT-I5700 keys remain MANUAL.
 
 
 Scope:
