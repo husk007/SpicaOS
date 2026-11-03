@@ -10,19 +10,23 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Current autonomous package
 
-**WP-1-04 PARTIAL (2026-11-03):** Added an allocation-free, normalized
-physical-key navigation intent policy under `apps/bike/keys`, with deterministic
-host tests and `make check` integration. START_STOP emits start/manual
-pause/resume intents; BACK + a paired release + fresh CONFIRM emits a STOP
-intent, while repeat/stale events cannot authorize it. Three data pages
-cycle; the MAP slot is disabled until a real map provider is attached.
-This policy is not wired into the recording service loop/dashboard yet:
-the live owner must validate and execute intents, display stop confirmation
-and render selected pages. Needs full-checkout run by owner. GCC/Clang
-strict C99, Clang ASan, UBSan and static analysis passed on the new module
-with compatible minimal host type declarations; repository `make check`,
-real linked recorder integration, cross-build and physical GT-I5700 were
-NOT RUN. GitHub Actions intentionally skipped due exhausted quota.
+**WP-1-04 PARTIAL (2026-11-03):** The normalized-key policy has an opt-in,
+allocation-free bridge to the real recorder runtime PAUSE, RESUME and
+explicitly consented STOP APIs. Only an already active owner may dispatch.
+Delegated errors latch a terminal bridge fault without an automatic retry;
+a startup-menu event cannot create or recover a journal. Data-page selection
+remains device-neutral and MAP remains unavailable. A 320x480 warning overlay
+primitive is available for callers to composite before display.present().
+The new mocked-runtime/render replay is checked into the keys host suite.
+
+**Still missing:** live wiring into the existing record service loop (whose
+legacy START_STOP edge still directly stops a recording), dashboard/page
+presentation, STOP banner refresh and original linked integration replay.
+Needs full-checkout run by owner. In this run, a locally reconstructed
+isolated bridge replay (minimal matching header stubs + copied key policy)
+passed GCC/Clang C99, Clang ASan/UBSan and Clang static analysis. The
+checked-in test on the complete repository, make check, cross-build and
+physical GT-I5700 were NOT RUN. GitHub Actions skipped (quota).
 
 ## Implemented in the repository
 
