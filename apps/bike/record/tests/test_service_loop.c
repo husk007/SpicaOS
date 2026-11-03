@@ -9,7 +9,7 @@ static unsigned frames, navigation, confirmations, confirm_releases, stops, fixe
 static bool writable, display_works, gps_ready;
 static bool gps_fails, runtime_fail_on_fix, interrupt_fails, unavailable_on_dispatch;
 static bool startup_fails, runtime_fail_on_tick, runtime_fail_on_stop;
-static unsigned interruptions;
+static unsigned interruptions, bridged_inputs;
 static spica_result_t next_fix_result, next_tick_result, next_stop_result;
 static uint64_t now_ms;
 static spica_input_event_t events[32];
@@ -34,6 +34,49 @@ bool spica_record_screen_render(spica_canvas_t *c,const spica_record_flow_t *f)
 {
     return c && f && f->option_count <= 3u &&
         (f->option_count == 0u || f->selected < f->option_count);
+}
+
+/* The legacy service-loop mock deliberately stubs the key bridge and
+ * dashboard. The separately linked live integration exercises REAL modules. */
+void spica_keys_owner_init(spica_keys_owner_t *b)
+{
+    memset(b, 0, sizeof(*b));
+    b->keys.initialized = true;
+}
+spica_result_t spica_keys_owner_input(spica_keys_owner_t *b,
+    spica_record_runtime_t *r, const spica_input_event_t *e,
+    uint64_t now, spica_keys_intent_t *intent)
+{
+    (void)b; (void)r; (void)e; (void)now;
+    ++bridged_inputs;
+    *intent = SPICA_KEYS_NONE;
+    return SPICA_ERR_AGAIN;
+}
+bool spica_keys_owner_stop_pending(const spica_keys_owner_t *b,
+                                   const spica_record_runtime_t *r)
+{
+    (void)b; (void)r;
+    return false;
+}
+bool spica_keys_owner_draw_stop(const spica_keys_owner_t *b,
+    const spica_record_runtime_t *r, spica_canvas_t *c)
+{
+    (void)b; (void)r;
+    return c != NULL;
+}
+bool spica_dashboard_from_runtime(const spica_record_runtime_t *r,
+    const spica_power_state_t *power, spica_dashboard_data_t *data)
+{
+    (void)r; (void)power;
+    memset(data, 0, sizeof(*data));
+    data->state = SPICA_DASH_RECORDING;
+    return true;
+}
+bool spica_dashboard_render(spica_canvas_t *c,
+    const spica_dashboard_data_t *data, const spica_dashboard_config_t *cfg)
+{
+    (void)data; (void)cfg;
+    return c != NULL;
 }
 
 spica_result_t spica_record_flow_input(spica_record_flow_t *f,
@@ -196,7 +239,7 @@ static void initialize(void)
     service_starts = service_stops = 0u;
     writable = display_works = true;
     gps_ready = gps_fails = runtime_fail_on_fix = interrupt_fails = false;
-    interruptions = 0u;
+    interruptions = bridged_inputs = 0u;
     unavailable_on_dispatch = false;
     startup_fails = runtime_fail_on_tick = runtime_fail_on_stop = false;
     next_fix_result = next_tick_result = next_stop_result = SPICA_OK;
@@ -889,8 +932,32 @@ static void test_inner_journal_descriptors_keep_services(void)
     }
 }
 
+/* Enabling the new consumer changes routing ONLY after the inspected
+ * startup choice. START_STOP must never reach the legacy direct STOP path. */
+static void test_optin_exclusive_live_routing(void)
+{
+    initialize();
+    assert(spica_record_service_loop_enable_keys(&loop) == SPICA_ERR_INVALID);
+    assert(spica_record_service_loop_start(&loop, &services, &flow,
+        &canvas, &request) == SPICA_OK);
+    assert(spica_record_service_loop_enable_keys(&loop) == SPICA_OK);
+    assert(spica_record_service_loop_enable_keys(&loop) == SPICA_ERR_AGAIN);
+    enqueue(SPICA_INPUT_CONFIRM, true, false);
+    consume();
+    assert(flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(spica_record_service_loop_enable_keys(&loop) == SPICA_ERR_INVALID);
+    enqueue(SPICA_INPUT_START_STOP, true, false);
+    consume();
+    assert(bridged_inputs == 1u && stops == 0u);
+    enqueue(SPICA_INPUT_BACK, true, false);
+    consume();
+    assert(bridged_inputs == 2u && stops == 0u);
+    stop_safely();
+}
+
 int main(void)
 {
+    test_optin_exclusive_live_routing();
     test_choice_and_ride();
     test_readonly_clock_and_canvas();
     test_terminal_unavailable_after_dispatch();
