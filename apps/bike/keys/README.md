@@ -21,12 +21,23 @@ selection and stop-pending remain in memory. `spica_keys_owner_draw_stop`
 draws an amber warning over an already-rendered 320x480 dashboard; the caller
 must composite it **before** presenting the frame.
 
-This is an **opt-in adapter**, not yet connected to the live
-`spica_record_service_loop` or dashboard refresh path. The existing live
-loop still has its legacy START_STOP-to-STOP behavior until that wiring is
-replaced and regression-tested. Do not attach two key consumers to one ride.
-The checked-in host bridge test uses mocked runtime calls and render primitives,
-not a real linked recorder. No physical key mapping or GT-I5700 test is claimed.
-Needs full-checkout run by owner.
+The live service loop now offers
+`spica_record_service_loop_enable_keys(&loop)`, called **once while the
+inspected startup choice is still open**. When opted in, the single existing
+input consumer delegates all live key edges to the guarded runtime bridge.
+The 320x480 dashboard shows the selected data page and the STOP warning
+before the same display.present call. Page/confirmation changes redraw
+immediately; otherwise ride data is repainted at most twice per second.
+The startup menu still owns journal creation/recovery; a key event cannot
+start a second owner. Power state is deliberately unknown in this path until
+a verified service integration supplies it (no guessed battery sysfs).
+Legacy callers that do not opt in retain the direct START_STOP-to-STOP route;
+migrating the default safely is the next WP-1-04 subtask.
+
+The new linked host integration fixture covers pause/resume, page navigation,
+BACK-release/CONFIRM STOP consent, STOP overlay and a real GPX journal.
+It is checked in but has **NOT RUN** in a full checkout here; do not claim
+runtime validation or GT-I5700 hardware binding. Needs full-checkout run by
+owner. Do not attach any second key poller or dashboard presenter to this loop.
 
 Run: `make -C apps/bike/keys test`.
