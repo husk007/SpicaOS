@@ -14,7 +14,7 @@ spica_owner_result_t spica_record_runtime_pause(spica_record_runtime_t *r,
     ++pauses;
     if (forced_result == SPICA_OK)
         r->owner.ride.metrics.state = SPICA_RIDE_PAUSED;
-    return (spica_owner_result_t){forced_result};
+    return (spica_owner_result_t){.code=forced_result};
 }
 spica_owner_result_t spica_record_runtime_resume(spica_record_runtime_t *r,
                                                  uint64_t now)
@@ -23,7 +23,7 @@ spica_owner_result_t spica_record_runtime_resume(spica_record_runtime_t *r,
     ++resumes;
     if (forced_result == SPICA_OK)
         r->owner.ride.metrics.state = SPICA_RIDE_RECORDING;
-    return (spica_owner_result_t){forced_result};
+    return (spica_owner_result_t){.code=forced_result};
 }
 spica_owner_result_t spica_record_runtime_stop(spica_record_runtime_t *r,
                                                uint64_t now)
@@ -35,7 +35,7 @@ spica_owner_result_t spica_record_runtime_stop(spica_record_runtime_t *r,
         r->owner.state = SPICA_OWNER_COMPLETE;
         r->owner.ride.metrics.state = SPICA_RIDE_STOPPED;
     }
-    return (spica_owner_result_t){forced_result};
+    return (spica_owner_result_t){.code=forced_result};
 }
 spica_frame_t spica_canvas_frame(const spica_canvas_t *c)
 {
