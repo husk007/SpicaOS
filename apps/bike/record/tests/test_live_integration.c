@@ -170,7 +170,9 @@ static void test_service_fault_explicit_interrupt_and_recovery(void)
     assert(spica_record_service_loop_stop(&test.loop) == SPICA_ERR_UNAVAILABLE);
     assert(spica_record_service_loop_interrupt(&test.loop) == SPICA_OK);
     assert(!test.flow.runtime.owner.recorder.pending_checkpoint);
-    assert(test.flow.runtime.owner.recorder.last_checkpoint_ms == 1000u);
+    /* The interrupt checkpoint is stamped with the last observed fix time
+     * (1500 ms), not the failed service clock (2000 ms). */
+    assert(test.flow.runtime.owner.recorder.last_checkpoint_ms == 1500u);
     assert(test.flow.runtime.state == SPICA_RUNTIME_INTERRUPTED);
     assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
 

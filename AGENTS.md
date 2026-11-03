@@ -41,6 +41,15 @@ For an open-ended instruction such as "continue", "run the runner" or an automat
 
 Do not start several packages in parallel merely to increase throughput. "Slowly" means small, reviewable, reversible increments.
 
+### 3a. Closing packages and keeping the ledger small
+
+- A package ends when its stated `Scope` is met with executed host evidence. Then set it to `✅ DONE (repository/host scope)`; remaining physical work stays in the existing `🧑 MANUAL` packages. Do not leave a package `🟡 PARTIAL` when no agent-actionable scope remains.
+- **No hardening loops.** After a package is DONE, do not open further sub-packages for it (extra snapshot, pathname, metadata, provenance or evidence-bundle guards). Only a reproducible failing host test or an owner report reopens a package.
+- If you have no complete checkout (private repo, no GitHub DNS) you cannot satisfy full-checkout acceptance. Implement and state precisely what was not run, leave the package `🟡 PARTIAL` with the single sentence "needs full-checkout run by owner", and take the next package in the following cycle. Never reconstruct partial sources to claim `✅`.
+- Keep `ROADMAP.md` and `docs/STATUS.md` short: they hold current status only. Per-run evidence goes to `docs/evidence/<WP>-<topic>-<date>.md` (at most ~30 lines); superseded narrative goes to `docs/history/`. Do not append dated per-run sections to `ROADMAP.md` or `docs/STATUS.md`.
+- One cycle = one PR. If a runner PR cannot be merged because of a real blocker, record it on the package and do not open a second PR for the same package.
+- `make host-test` runs every `apps/bike/*` host suite plus the record integration suite; `make check` validates repository invariants.
+
 ## 4. Architecture invariants
 
 - Initial kernel baseline: `tom3q/spica-3.0`, `gt_i5700_defconfig`.
