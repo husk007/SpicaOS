@@ -536,8 +536,80 @@ static void test_idle_gps_clock_checkpoints_real_journal(void)
     fixture_close();
 }
 
+/* WP-1-04: the real POSIX journal, recorder owner, normalized key bridge
+ * and dashboard share ONE service-loop consumer. This is host replay, not
+ * physical GT-I5700 key, screen, battery or microSD evidence. */
+static void test_guarded_key_dashboard_with_real_recorder(void)
+{
+    spica_record_probe_t probe;
+    fixture_open();
+    start_loop();
+    assert(spica_record_service_loop_enable_keys(&test.loop) == SPICA_OK);
+    assert(test.loop.key_bridge_enabled);
+    begin_ride();
+    assert(spica_record_service_loop_enable_keys(&test.loop) ==
+           SPICA_ERR_INVALID);
+    test.sim.monotonic_ms = 1100u;
+    release_key(SPICA_INPUT_CONFIRM); /* Unmatched to new live key owner. */
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    position(1500u, INT64_C(1700000000000), 52.0);
+    test.sim.monotonic_ms = 1600u;
+    queue_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.loop.key_owner.keys.data_page == 1u);
+    assert(test.sim.frames_presented >= 3u);
+    test.sim.monotonic_ms = 1601u;
+    release_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+
+    test.sim.monotonic_ms = 1700u;
+    queue_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(test.flow.runtime.owner.ride.metrics.state == SPICA_RIDE_PAUSED);
+    test.sim.monotonic_ms = 1750u;
+    release_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    test.sim.monotonic_ms = 1800u;
+    queue_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.owner.ride.metrics.state == SPICA_RIDE_RECORDING);
+    test.sim.monotonic_ms = 1850u;
+    release_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+
+    test.sim.monotonic_ms = 1900u;
+    queue_key(SPICA_INPUT_BACK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(spica_keys_owner_stop_pending(&test.loop.key_owner,
+                                         &test.flow.runtime));
+    /* STOP warning covers the current data page, not a background screen. */
+    assert(pixels[350u * 320u + 9u] == UINT16_C(0xfd20));
+    test.sim.monotonic_ms = 1910u;
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    test.sim.monotonic_ms = 1920u;
+    release_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    test.sim.monotonic_ms = 1930u;
+    release_key(SPICA_INPUT_BACK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    test.sim.monotonic_ms = 1940u;
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_COMPLETE);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(probe.finished && probe.points == 1u);
+    fixture_close();
+}
+
 int main(void)
 {
+    test_guarded_key_dashboard_with_real_recorder();
     test_stale_gps_silence_splits_real_gpx();
     test_idle_gps_clock_checkpoints_real_journal();
     test_finish_with_real_recording();
