@@ -247,7 +247,14 @@ Scope:
 **Closed to new hardening packages** (same rule as WP-1-02). Page *navigation* belongs to WP-1-04.
 
 
-### ⬜ WP-1-04 — Physical-key-first navigation
+### 🟡 PARTIAL WP-1-04 — Physical-key-first navigation
+
+Standalone, bounded C99 normalized-key intent policy with two-step STOP consent,
+manual pause/resume intents, data-page cycling and a capability-gated MAP slot.
+Host unit tests added. The policy is **not yet connected** to the recorder owner
+and dashboard renderer; confirmation UI and live replay integration remain.
+Needs full-checkout run by owner. Physical GT-I5700 key evidence remains MANUAL.
+
 
 Scope:
 - all essential ride flows operable through logical key actions,

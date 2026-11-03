@@ -1,12 +1,28 @@
 # SpicaOS implementation status
 
-Last updated: 2026-10-30
+Last updated: 2026-11-03
 
 ## Project state
 
 SpicaOS is in repository/bootstrap and host-build preparation. No physical-device SpicaOS boot, flash or ride test is claimed.
 
 The primary product target is the offline `SpicaBike` bicycle computer. Repository work should prefer host-testable domain logic and hardware abstractions so progress can continue safely before the GT-I5700 bring-up is complete.
+
+## Current autonomous package
+
+**WP-1-04 PARTIAL (2026-11-03):** Added an allocation-free, normalized
+physical-key navigation intent policy under `apps/bike/keys`, with deterministic
+host tests and `make check` integration. START_STOP emits start/manual
+pause/resume intents; BACK + a paired release + fresh CONFIRM emits a STOP
+intent, while repeat/stale events cannot authorize it. Three data pages
+cycle; the MAP slot is disabled until a real map provider is attached.
+This policy is not wired into the recording service loop/dashboard yet:
+the live owner must validate and execute intents, display stop confirmation
+and render selected pages. Needs full-checkout run by owner. GCC/Clang
+strict C99, Clang ASan, UBSan and static analysis passed on the new module
+with compatible minimal host type declarations; repository `make check`,
+real linked recorder integration, cross-build and physical GT-I5700 were
+NOT RUN. GitHub Actions intentionally skipped due exhausted quota.
 
 ## Implemented in the repository
 
