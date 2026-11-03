@@ -32,9 +32,34 @@ static spica_result_t show(spica_record_service_loop_t *loop)
     spica_frame_t frame;
     spica_result_t status;
     const spica_record_flow_t *flow = loop->flow;
-    if (!valid_canvas(loop->canvas) ||
-        !spica_record_screen_render(loop->canvas, flow))
+    if (!valid_canvas(loop->canvas)) return SPICA_ERR_INVALID;
+    if (loop->key_bridge_enabled &&
+        flow->runtime.state == SPICA_RUNTIME_RECORDING) {
+        spica_dashboard_data_t data;
+        spica_dashboard_config_t cfg = {
+            SPICA_DASH_DISTANCE, SPICA_DASH_MOVING_TIME, false
+        };
+        switch (loop->key_owner.keys.data_page) {
+        case 1u:
+            cfg.upper_field = SPICA_DASH_AVG_SPEED;
+            cfg.lower_field = SPICA_DASH_MAX_SPEED;
+            break;
+        case 2u:
+            cfg.upper_field = SPICA_DASH_ELAPSED_TIME;
+            cfg.lower_field = SPICA_DASH_DISTANCE;
+            break;
+        default:
+            break;
+        }
+        /* No invented battery path: unavailable power is shown as BAT --. */
+        if (!spica_dashboard_from_runtime(&flow->runtime, NULL, &data) ||
+            !spica_dashboard_render(loop->canvas, &data, &cfg) ||
+            !spica_keys_owner_draw_stop(&loop->key_owner, &flow->runtime,
+                                       loop->canvas))
+            return SPICA_ERR_INVALID;
+    } else if (!spica_record_screen_render(loop->canvas, flow)) {
         return SPICA_ERR_INVALID;
+    }
     frame = spica_canvas_frame(loop->canvas);
     status = loop->services->display.present(loop->services->display.ctx,
                                              &frame);
@@ -43,14 +68,26 @@ static spica_result_t show(spica_record_service_loop_t *loop)
     loop->rendered_state = flow->runtime.state;
     loop->rendered_selected = flow->selected;
     loop->rendered_confirmation = flow->confirm_abandon;
+    loop->rendered_data_page = loop->key_owner.keys.data_page;
+    loop->rendered_stop_pending = loop->key_bridge_enabled &&
+        spica_keys_owner_stop_pending(&loop->key_owner, &flow->runtime);
+    loop->last_present_ms = loop->last_monotonic_ms;
     return SPICA_OK;
 }
 
 static spica_result_t show_if_changed(spica_record_service_loop_t *loop)
 {
+    bool live = loop->key_bridge_enabled &&
+                loop->flow->runtime.state == SPICA_RUNTIME_RECORDING;
+    bool pending = live && spica_keys_owner_stop_pending(
+        &loop->key_owner, &loop->flow->runtime);
     if (!loop->rendered || loop->rendered_state != loop->flow->runtime.state ||
         loop->rendered_selected != loop->flow->selected ||
-        loop->rendered_confirmation != loop->flow->confirm_abandon)
+        loop->rendered_confirmation != loop->flow->confirm_abandon ||
+        (live && (loop->rendered_data_page != loop->key_owner.keys.data_page ||
+                  loop->rendered_stop_pending != pending ||
+                  (loop->have_clock &&
+                   loop->last_monotonic_ms - loop->last_present_ms >= 500u))))
         return show(loop);
     return SPICA_OK;
 }
@@ -103,6 +140,20 @@ spica_result_t spica_record_service_loop_start(
     return SPICA_OK;
 }
 
+spica_result_t spica_record_service_loop_enable_keys(
+    spica_record_service_loop_t *loop)
+{
+    if (!loop || !loop->started || !loop->services_started ||
+        loop->faulted || !loop->flow ||
+        loop->flow->runtime.state != SPICA_RUNTIME_AWAITING_CHOICE ||
+        loop->flow->dispatched)
+        return SPICA_ERR_INVALID;
+    if (loop->key_bridge_enabled) return SPICA_ERR_AGAIN;
+    spica_keys_owner_init(&loop->key_owner);
+    loop->key_bridge_enabled = true;
+    return SPICA_OK;
+}
+
 static spica_result_t accept_input(spica_record_service_loop_t *loop,
                                    const spica_input_event_t *event,
                                    uint64_t now_ms)
@@ -126,6 +177,14 @@ static spica_result_t accept_input(spica_record_service_loop_t *loop,
         return SPICA_ERR_AGAIN;
     loop->have_key_timestamp[action] = true;
     loop->last_key_timestamp_ms[action] = event->monotonic_ms;
+    /* Exclusive live route: do not let the legacy START_STOP handler finish
+     * a ride when the guarded key owner is active. Forward releases too:
+     * BACK release is an indispensable part of STOP consent. */
+    if (loop->key_bridge_enabled && state == SPICA_RUNTIME_RECORDING) {
+        spica_keys_intent_t intent = SPICA_KEYS_NONE;
+        return spica_keys_owner_input(&loop->key_owner,
+            &loop->flow->runtime, event, now_ms, &intent);
+    }
     if (!event->pressed) {
         bool was_held = loop->key_held[action];
         loop->key_held[action] = false;

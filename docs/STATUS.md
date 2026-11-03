@@ -10,23 +10,22 @@ The primary product target is the offline `SpicaBike` bicycle computer. Reposito
 
 ## Current autonomous package
 
-**WP-1-04 PARTIAL (2026-11-03):** The normalized-key policy has an opt-in,
-allocation-free bridge to the real recorder runtime PAUSE, RESUME and
-explicitly consented STOP APIs. Only an already active owner may dispatch.
-Delegated errors latch a terminal bridge fault without an automatic retry;
-a startup-menu event cannot create or recover a journal. Data-page selection
-remains device-neutral and MAP remains unavailable. A 320x480 warning overlay
-primitive is available for callers to composite before display.present().
-The new mocked-runtime/render replay is checked into the keys host suite.
+**WP-1-04 PARTIAL (2026-11-03):** One owner now accepts normalized
+live key events through an opt-in entry point on the existing service
+loop. The old startup selection/recovery path is unchanged. Live START_STOP
+pauses/resumes instead of immediately finishing; a paired BACK release plus
+fresh CONFIRM alone can finalize GPX. Three 320x480 data pages, STOP warning
+overlay and 500 ms refresh are integrated into the same display present call.
+MAP and unverified hardware/battery paths remain disabled/unknown.
 
-**Still missing:** live wiring into the existing record service loop (whose
-legacy START_STOP edge still directly stops a recording), dashboard/page
-presentation, STOP banner refresh and original linked integration replay.
-Needs full-checkout run by owner. In this run, a locally reconstructed
-isolated bridge replay (minimal matching header stubs + copied key policy)
-passed GCC/Clang C99, Clang ASan/UBSan and Clang static analysis. The
-checked-in test on the complete repository, make check, cross-build and
-physical GT-I5700 were NOT RUN. GitHub Actions skipped (quota).
+**Still missing:** migrate the default legacy direct START_STOP-to-STOP
+behavior without breaking existing callers; full-checkout test execution
+of the newly checked-in mocked/linked regression, make check/host-test and
+ARM build. Needs full-checkout run by owner. No new C test was executed in
+this run: the code container was unavailable (connection error). Static
+connector review only; GitHub Actions intentionally skipped (quota).
+Physical GT-I5700 keys, GPS, storage, battery and recovery remain MANUAL.
+See evidence/WP-1-04-live-loop-optin-2026-11-03.md.
 
 ## Implemented in the repository
 

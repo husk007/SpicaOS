@@ -3,6 +3,8 @@
 
 #include "spica_record_screen.h"
 #include "spica_services.h"
+#include "spica_keys_owner.h"
+#include "spica_dashboard_record.h"
 
 /* Synchronous, bounded host/service adapter. The caller owns the already
  * scanned flow, journal directory, choice request, RGB565 pixels and service
@@ -18,6 +20,8 @@ typedef struct {
     bool started;
     bool services_started; /* False if start_all already rolled back. */
     bool faulted; /* Sticky: require a fresh inspected flow after service fault. */
+    bool key_bridge_enabled; /* Opt-in, mutually exclusive live key consumer. */
+    spica_keys_owner_t key_owner; /* Does not own journal or services. */
     bool key_held[5];
     /* Each logical key has its own event-time watermark. Equal timestamps
      * remain legal; older queued events may not alter held/consent state. */
@@ -29,6 +33,9 @@ typedef struct {
     spica_record_runtime_state_t rendered_state;
     unsigned rendered_selected;
     bool rendered_confirmation;
+    bool rendered_stop_pending;
+    unsigned rendered_data_page;
+    uint64_t last_present_ms;
 } spica_record_service_loop_t;
 
 /* Caller must zero-initialize the loop before first use. Reentrant start
@@ -53,6 +60,16 @@ spica_result_t spica_record_service_loop_start(
     spica_record_service_loop_t *loop, spica_services_t *services,
     spica_record_flow_t *flow, spica_canvas_t *canvas,
     const spica_record_flow_request_t *request);
+
+/* Enable the guarded key owner BEFORE starting a ride, while the inspected
+ * startup choice is still open. Cannot be toggled during a live journal.
+ * Once enabled, the service loop is the sole consumer of live key events:
+ * START_STOP pauses/resumes; BACK release followed by a fresh CONFIRM stops.
+ * Default legacy mode is retained for existing callers until migrated;
+ * callers opting in must not also poll keys or drive a dashboard presenter.
+ * This only changes in-memory policy, never writes to storage. */
+spica_result_t spica_record_service_loop_enable_keys(
+    spica_record_service_loop_t *loop);
 
 /* One bounded poll, clock tick, optional GPS fix and redraw when view changes.
  * Only fresh rising input edges can authorize a write; two confirmations

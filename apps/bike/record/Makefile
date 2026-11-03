@@ -69,9 +69,11 @@ INTEGRATION_CORE_SOURCES := src/spica_record.c src/spica_record_resume.c \
 	../gpx/src/spica_gpx.c ../storage/src/spica_storage.c \
 	../ride/src/spica_ride.c
 INTEGRATION_SOURCES := $(INTEGRATION_CORE_SOURCES) tests/test_integration.c
-LIVE_INTEGRATION_CPPFLAGS := -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../services/sim -I../render/include
+LIVE_INTEGRATION_CPPFLAGS := -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../services/sim -I../render/include -I../keys/include -I../dashboard/include
 LIVE_INTEGRATION_SOURCES := $(INTEGRATION_CORE_SOURCES) \
 	src/spica_record_screen.c src/spica_record_service_loop.c \
+	../keys/src/spica_keys.c ../keys/src/spica_keys_owner.c \
+	../dashboard/src/spica_dashboard.c ../dashboard/src/spica_dashboard_record.c \
 	../render/src/spica_render.c ../services/src/spica_services.c \
 	../services/sim/spica_sim.c tests/test_live_integration.c
 
@@ -112,7 +114,7 @@ _test_run:
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(RUNTIME_SOURCES) $(LDLIBS) -o $(RUNTIME_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include $(FLOW_SOURCES) $(LDLIBS) -o $(FLOW_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SCREEN_SOURCES) $(LDLIBS) -o $(SCREEN_BIN)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include $(SERVICE_LOOP_SOURCES) $(LDLIBS) -o $(SERVICE_LOOP_BIN)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -Iinclude -I../ride/include -I../gpx/include -I../storage/include -I../services/include -I../render/include -I../keys/include -I../dashboard/include $(SERVICE_LOOP_SOURCES) $(LDLIBS) -o $(SERVICE_LOOP_BIN)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIVE_INTEGRATION_CPPFLAGS) $(LIVE_INTEGRATION_SOURCES) $(LDLIBS) -o $(LIVE_INTEGRATION_BIN)
 	@set -e; trap 'rm -f $(LIVE_INTEGRATION_BIN) $(SERVICE_LOOP_BIN) $(SCREEN_BIN) $(INTEGRATION_BIN) $(RUNTIME_BIN) $(FLOW_BIN) $(STARTUP_BIN) $(TEST_BIN) $(PROBE_BIN) $(PROBE_CLOSE_FAULT_BIN) $(RESUME_BIN) $(RESUME_SNAPSHOT_RACE_BIN) $(REPAIR_BIN) $(REPAIR_FIFO_RACE_BIN) $(REPAIR_SNAPSHOT_RACE_BIN) $(PUBLISH_BIN) $(PUBLISH_PROBE_SWAP_BIN) $(SUMMARY_BIN) $(SUMMARY_SOURCE_CHANGE_BIN) $(SUMMARY_POSTLINK_BIN) $(POSTLINK_CLOSE_FAULT_BIN) $(OWNER_BIN) $(RECOVERY_BIN)' EXIT; ./$(TEST_BIN); ./$(PROBE_BIN); ./$(PROBE_CLOSE_FAULT_BIN); ./$(RESUME_BIN); ./$(RESUME_SNAPSHOT_RACE_BIN); ./$(REPAIR_BIN); ./$(REPAIR_FIFO_RACE_BIN); ./$(REPAIR_SNAPSHOT_RACE_BIN); ./$(PUBLISH_BIN); ./$(PUBLISH_PROBE_SWAP_BIN); ./$(SUMMARY_BIN); ./$(SUMMARY_SOURCE_CHANGE_BIN); ./$(SUMMARY_POSTLINK_BIN); ./$(POSTLINK_CLOSE_FAULT_BIN); ./$(OWNER_BIN); ./$(RECOVERY_BIN); ./$(STARTUP_BIN); ./$(INTEGRATION_BIN); ./$(LIVE_INTEGRATION_BIN); ./$(RUNTIME_BIN); ./$(FLOW_BIN); ./$(SCREEN_BIN); ./$(SERVICE_LOOP_BIN); PYTHONDONTWRITEBYTECODE=1 python3 tests/test_record_journal.py
 
