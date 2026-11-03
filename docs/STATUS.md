@@ -21,9 +21,11 @@ MAP and unverified hardware/battery paths remain disabled/unknown.
 **Still missing:** migrate the default legacy direct START_STOP-to-STOP
 behavior without breaking existing callers; full-checkout test execution
 of the newly checked-in mocked/linked regression, make check/host-test and
-ARM build. Needs full-checkout run by owner. No new C test was executed in
-this run: the code container was unavailable (connection error). Static
-connector review only; GitHub Actions intentionally skipped (quota).
+ARM build. Added a paused-ride STOP cancel/rearm real-source replay fixture
+on 2026-11-03; it has not run. Needs full-checkout run by owner.
+No new C test was executed in this run: the code container was unavailable
+(connection error). Static connector review only; GitHub Actions intentionally
+skipped (quota).
 Physical GT-I5700 keys, GPS, storage, battery and recovery remain MANUAL.
 See evidence/WP-1-04-live-loop-optin-2026-11-03.md.
 

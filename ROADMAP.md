@@ -256,7 +256,8 @@ the guarded STOP warning, with bounded 500 ms refresh. The default legacy
 START_STOP-to-STOP path is still available for callers not yet migrated:
 migrate that default only after complete-checkout linked replay passes.
 Host mock and real-source integration regression fixtures are checked in,
-but this run could not execute them. Needs full-checkout run by owner.
+including a paused-ride STOP-cancel/rearm replay (2026-11-03);
+these new fixtures have not been executed here. Needs full-checkout run by owner.
 MAP requires WP-1-06, and physical GT-I5700 keys remain MANUAL.
 
 

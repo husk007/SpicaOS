@@ -607,9 +607,90 @@ static void test_guarded_key_dashboard_with_real_recorder(void)
     fixture_close();
 }
 
+
+/* WP-1-04: on the real recorder a paused ride is still active. A page
+ * change cancels STOP consent, CONFIRM without consent cannot publish,
+ * and STOP requires a fresh BACK release after re-arming. */
+static void test_guarded_paused_stop_cancel_and_confirm(void)
+{
+    spica_record_probe_t probe;
+    char summary[4096];
+
+    fixture_open();
+    start_loop();
+    assert(spica_record_service_loop_enable_keys(&test.loop) == SPICA_OK);
+    begin_ride();
+    test.sim.monotonic_ms = 1100u;
+    release_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    position(1500u, INT64_C(1700000000000), 52.0);
+
+    test.sim.monotonic_ms = 1700u;
+    queue_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(test.flow.runtime.owner.ride.metrics.state == SPICA_RIDE_PAUSED);
+    test.sim.monotonic_ms = 1710u;
+    release_key(SPICA_INPUT_START_STOP);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+
+    test.sim.monotonic_ms = 1720u;
+    queue_key(SPICA_INPUT_BACK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(spica_keys_owner_stop_pending(&test.loop.key_owner,
+                                         &test.flow.runtime));
+    test.sim.monotonic_ms = 1730u;
+    queue_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(!spica_keys_owner_stop_pending(&test.loop.key_owner,
+                                          &test.flow.runtime));
+    assert(test.loop.key_owner.keys.data_page == 1u);
+    test.sim.monotonic_ms = 1740u;
+    release_key(SPICA_INPUT_PAGE_NEXT);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    test.sim.monotonic_ms = 1750u;
+    release_key(SPICA_INPUT_BACK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+
+    test.sim.monotonic_ms = 1760u;
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    assert(test.flow.runtime.owner.ride.metrics.state == SPICA_RIDE_PAUSED);
+    test.sim.monotonic_ms = 1770u;
+    release_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+
+    test.sim.monotonic_ms = 1780u;
+    queue_key(SPICA_INPUT_BACK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    test.sim.monotonic_ms = 1790u;
+    queue_key(SPICA_INPUT_CONFIRM); /* BACK is still held: deny STOP. */
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_RECORDING);
+    test.sim.monotonic_ms = 1800u;
+    release_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    test.sim.monotonic_ms = 1810u;
+    release_key(SPICA_INPUT_BACK);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    test.sim.monotonic_ms = 1820u;
+    queue_key(SPICA_INPUT_CONFIRM);
+    assert(spica_record_service_loop_step(&test.loop) == SPICA_OK);
+    assert(test.flow.runtime.state == SPICA_RUNTIME_COMPLETE);
+    assert(spica_record_service_loop_stop(&test.loop) == SPICA_OK);
+    assert(spica_record_probe(test.dirfd, "ride.srl", &probe).code ==
+           SPICA_STORE_OK);
+    assert(probe.finished && probe.points == 1u);
+    file_text("ride.summary", summary, sizeof(summary));
+    assert(strstr(summary, "status=finished\n") != NULL);
+    fixture_close();
+}
+
 int main(void)
 {
     test_guarded_key_dashboard_with_real_recorder();
+    test_guarded_paused_stop_cancel_and_confirm();
     test_stale_gps_silence_splits_real_gpx();
     test_idle_gps_clock_checkpoints_real_journal();
     test_finish_with_real_recording();
