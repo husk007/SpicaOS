@@ -93,3 +93,12 @@ The intended first complete appliance experience includes:
 ## Other possible end uses
 
 After the base system is reliable, SpicaOS can also become a dedicated Home Assistant/MQTT panel, network monitor, remote control, GPS logger, offline media player or another lightweight appliance-style device.
+
+---
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/husk/husk-lockup-light.svg">
+  <img src="brand/husk/husk-lockup-dark.svg" alt="huSk" width="120">
+</picture>
+
+Zrobione przez **huSk**
